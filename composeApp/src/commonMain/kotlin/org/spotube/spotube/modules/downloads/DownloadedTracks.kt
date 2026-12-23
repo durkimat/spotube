@@ -97,9 +97,9 @@ class DownloadedTracks(
             logger.w { "Not indexing $trackId: $location is missing or empty" }
             return@locked
         }
-        // A download with the same artist and title overwrites the file, so it now belongs to us.
-        val others = load().filterValues { it.location != location }
-        save(others + (trackId to DownloadRecord(location, size, contentType)))
+        // The same song on two releases shares one file, so earlier records for it stay. One whose
+        // file has since been overwritten by something else no longer matches on size.
+        save(load() + (trackId to DownloadRecord(location, size, contentType)))
     }
 
     /**

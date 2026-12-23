@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.modules.plugin
 
+import org.koin.core.component.inject
+import org.spotube.spotube.core.offline.OfflineSnapshots
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import org.spotube.spotube.core.di.injectLogger
@@ -163,6 +165,8 @@ class PluginViewModel(
     private val pluginManager: PluginManager,
     private val webViewController: WebViewController,
     private val gitHubRepo: GitHubPluginRepository) : ViewModel(), KoinComponent {
+    private val offlineSnapshots: OfflineSnapshots by inject()
+
 
     private val logger by injectLogger<PluginViewModel>()
 
@@ -577,6 +581,8 @@ class PluginViewModel(
         val service = findServiceForPlugin(plugin.id) ?: return
         val task = pluginManager.launchTask {
             service.use { coreAPI.logout() }
+            // Don't show this account's library to whoever signs in next.
+            offlineSnapshots.clear(service.pluginId)
         }
         trackAuthTask(plugin.id, task) {
             webViewController.clearData(plugin.id)

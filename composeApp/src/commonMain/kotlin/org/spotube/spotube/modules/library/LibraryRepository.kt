@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.library
 
+import org.spotube.spotube.core.offline.OfflineSnapshots
 import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbum
 import org.spotube.plugin_interfaces.plugin_apis.metadata.artist.MetadataArtist
 import org.spotube.plugin_interfaces.plugin_apis.metadata.common.PaginationResult
@@ -39,7 +40,8 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryRepository(
-    val pluginManager: PluginManager
+    val pluginManager: PluginManager,
+    private val snapshots: OfflineSnapshots
 ) {
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
@@ -90,47 +92,59 @@ class LibraryRepository(
 
     suspend fun savedPlaylists(paginationStrategy: PaginationStrategy? = null) =
         authPlugin?.let { plugin ->
-            playlistCache.get(
-                key = paginationStrategy ?: PaginationStrategy.Offset(0, 20)
+            snapshots.fetch(
+                plugin.pluginId, "saved-playlists/$paginationStrategy",
+                PaginationResult.serializer(MetadataPlaylist.serializer())
             ) {
-                pluginManager.withScope {
-                    plugin.use {
-                        val result = metadataPlaylistAPI.savedPlaylists(paginationStrategy)
-                        savedPlaylistIds.value += result.items.map { it.id }.toSet()
-                        result
+                playlistCache.get(
+                    key = paginationStrategy ?: PaginationStrategy.Offset(0, 20)
+                ) {
+                    pluginManager.withScope {
+                        plugin.use {
+                            val result = metadataPlaylistAPI.savedPlaylists(paginationStrategy)
+                            result
+                        }
                     }
                 }
-            }
+            }.also { page -> savedPlaylistIds.value += page.items.map { item -> item.id }.toSet() }
         }
 
     suspend fun savedAlbums(paginationStrategy: PaginationStrategy? = null) =
         authPlugin?.let { plugin ->
-            albumCache.get(
-                key = paginationStrategy ?: PaginationStrategy.Offset(0, 20)
+            snapshots.fetch(
+                plugin.pluginId, "saved-albums/$paginationStrategy",
+                PaginationResult.serializer(MetadataAlbum.Detailed.serializer())
             ) {
-                pluginManager.withScope {
-                    plugin.use {
-                        val result = metadataAlbumAPI.savedAlbums(paginationStrategy)
-                        savedAlbumIds.value += result.items.map { it.id }.toSet()
-                        result
+                albumCache.get(
+                    key = paginationStrategy ?: PaginationStrategy.Offset(0, 20)
+                ) {
+                    pluginManager.withScope {
+                        plugin.use {
+                            val result = metadataAlbumAPI.savedAlbums(paginationStrategy)
+                            result
+                        }
                     }
                 }
-            }
+            }.also { page -> savedAlbumIds.value += page.items.map { item -> item.id }.toSet() }
         }
 
     suspend fun savedArtists(paginationStrategy: PaginationStrategy? = null) =
         authPlugin?.let { plugin ->
-            artistCache.get(
-                key = paginationStrategy ?: PaginationStrategy.Offset(0, 20)
+            snapshots.fetch(
+                plugin.pluginId, "saved-artists/$paginationStrategy",
+                PaginationResult.serializer(MetadataArtist.Detailed.serializer())
             ) {
-                pluginManager.withScope {
-                    plugin.use {
-                        val result = metadataArtistAPI.savedArtists(paginationStrategy)
-                        savedArtistIds.value += result.items.map { it.id }.toSet()
-                        result
+                artistCache.get(
+                    key = paginationStrategy ?: PaginationStrategy.Offset(0, 20)
+                ) {
+                    pluginManager.withScope {
+                        plugin.use {
+                            val result = metadataArtistAPI.savedArtists(paginationStrategy)
+                            result
+                        }
                     }
                 }
-            }
+            }.also { page -> savedArtistIds.value += page.items.map { item -> item.id }.toSet() }
         }
 
     suspend fun isSavedPlaylists(ids: List<String>): List<Boolean> {

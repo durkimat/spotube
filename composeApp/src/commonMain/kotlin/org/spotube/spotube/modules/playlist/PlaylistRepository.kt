@@ -17,6 +17,9 @@
 
 package org.spotube.spotube.modules.playlist
 
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.builtins.PairSerializer
+import org.spotube.spotube.core.offline.OfflineSnapshots
 import org.spotube.plugin_interfaces.plugin_apis.metadata.common.PaginationResult
 import org.spotube.plugin_interfaces.plugin_apis.metadata.common.PaginationStrategy
 import org.spotube.plugin_interfaces.plugin_apis.metadata.playlist.MetadataPlaylist
@@ -37,7 +40,8 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaylistRepository(
     val pluginManager: PluginManager,
-    private val libraryRepository: LibraryRepository) {
+    private val libraryRepository: LibraryRepository,
+    private val snapshots: OfflineSnapshots) {
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     val plugin
@@ -69,12 +73,17 @@ class PlaylistRepository(
     }
 
     suspend fun getPlaylistInfo(playlistId: String) = plugin?.let { plugin ->
-        playlistInfoCache.get(playlistId) {
-            pluginManager.withScope {
-                plugin.use {
-                    val playlist = metadataPlaylistAPI.getPlaylist(playlistId)
-                    val isSaved = libraryRepository.isSavedPlaylists(listOf(playlistId)).firstOrNull() ?: false
-                    playlist to isSaved
+        snapshots.fetch(
+            plugin.pluginId, "playlist/$playlistId",
+            PairSerializer(MetadataPlaylist.serializer(), Boolean.serializer())
+        ) {
+            playlistInfoCache.get(playlistId) {
+                pluginManager.withScope {
+                    plugin.use {
+                        val playlist = metadataPlaylistAPI.getPlaylist(playlistId)
+                        val isSaved = libraryRepository.isSavedPlaylists(listOf(playlistId)).firstOrNull() ?: false
+                        playlist to isSaved
+                    }
                 }
             }
         }
@@ -82,13 +91,18 @@ class PlaylistRepository(
 
     suspend fun getPlaylistTracks(playlistId: String, paginationStrategy: PaginationStrategy? = null) =
         plugin?.let { plugin ->
-            playlistTracksCache.get(playlistId to (paginationStrategy ?: PaginationStrategy.Offset(0, 20))) {
-                pluginManager.withScope {
-                    plugin.use {
-                        metadataPlaylistAPI.getPlaylistTracks(
-                            id = playlistId,
-                            pagination = paginationStrategy
-                        )
+            snapshots.fetch(
+                plugin.pluginId, "playlist-tracks/$playlistId/$paginationStrategy",
+                PaginationResult.serializer(MetadataTrack.serializer())
+            ) {
+                playlistTracksCache.get(playlistId to (paginationStrategy ?: PaginationStrategy.Offset(0, 20))) {
+                    pluginManager.withScope {
+                        plugin.use {
+                            metadataPlaylistAPI.getPlaylistTracks(
+                                id = playlistId,
+                                pagination = paginationStrategy
+                            )
+                        }
                     }
                 }
             }
