@@ -63,6 +63,10 @@ import org.spotube.spotube.modules.shell.ConnectStatusViewModel
 import org.spotube.spotube.modules.shell.NetworkStatusViewModel
 import org.spotube.spotube.modules.jam.JamViewModel
 import org.spotube.spotube.modules.downloads.DownloadManager
+import org.spotube.spotube.modules.downloads.DownloadedTracks
+import org.spotube.spotube.core.paths.Paths
+import okio.Path.Companion.toPath
+import org.spotube.spotube.modules.settings.downloadFolderPath
 import org.spotube.spotube.modules.downloads.DownloadsViewModel
 import org.spotube.spotube.modules.home.HomeScreenRepository
 import org.spotube.spotube.modules.home.HomeScreenViewModel
@@ -240,7 +244,14 @@ val sharedModules = module {
 
     // Downloads
     single {
-        DownloadManager(get(), get(), get(), get()) {
+        val settings = get<SettingsRepository>()
+        val paths = get<Paths>()
+        DownloadedTracks(
+            indexFile = "${paths.getApplicationDataDirPath()}/downloaded_tracks.json".toPath(),
+            downloadFolder = { settings.userSettings.value.downloadFolderPath(paths) })
+    }
+    single {
+        DownloadManager(get(), get(), get(), get(), get()) {
             get<LocalMediaLibraryCoordinator>().scheduleRefresh(reason = "download_completed")
         }
     }
@@ -377,7 +388,8 @@ val sharedModules = module {
         org.spotube.spotube.core.audioplayer.TrackPreloader(
             audioPlayer = get(),
             queue = get(),
-            streamingUrlRepository = get())
+            streamingUrlRepository = get(),
+            downloadedTracks = get())
     } withOptions { createdAtStart() }
     single { TrackAnalysisRepository(get<Database>().trackAnalysisDataStore) }
     single { TrackAnalysisService(get(), get(), get(), get(), get(), get()) } withOptions { createdAtStart() }

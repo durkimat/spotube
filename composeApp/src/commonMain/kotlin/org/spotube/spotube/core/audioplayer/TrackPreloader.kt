@@ -35,6 +35,7 @@ import org.spotube.spotube.core.audioplayer.analysis.entriesByMediaUrl
 import org.spotube.spotube.core.audioplayer.crossfade.naturalNextIndex
 import org.spotube.spotube.core.di.injectLogger
 import org.spotube.spotube.core.server.StreamingUrlRepository
+import org.spotube.spotube.modules.downloads.DownloadedTracks
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -61,10 +62,16 @@ class TrackPreloader(
         audioPlayer: AudioPlayerInterface,
         queue: AudioPlayerQueue,
         streamingUrlRepository: StreamingUrlRepository,
+        downloadedTracks: DownloadedTracks,
     ) : this(
         audioPlayer = audioPlayer,
         queue = queue,
-        resolveTrack = { track -> streamingUrlRepository.resolveStreamInfo(track) }
+        // A downloaded track plays from its file, so there is no URL to look up.
+        resolveTrack = { track ->
+            if (downloadedTracks.find(track.id, track) == null) {
+                streamingUrlRepository.resolveStreamInfo(track)
+            }
+        }
     )
 
     private val logger by injectLogger<TrackPreloader>()

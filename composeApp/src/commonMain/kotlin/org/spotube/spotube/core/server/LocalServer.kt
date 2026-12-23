@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.core.server
 
+import org.spotube.spotube.modules.downloads.DownloadedTracks
 import org.spotube.spotube.core.network.HttpClientFactory
 import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
 import org.spotube.spotube.core.di.injectLogger
@@ -59,6 +60,7 @@ class LocalServer(
     private val streamingUrlRepository: StreamingUrlRepository,
     private val audioPlayerQueue: AudioPlayerQueue,
     private val cacheManager: CacheManager,
+    private val downloadedTracks: DownloadedTracks,
     private val remoteControlHandler: RemoteControlHandler,
     httpClientFactory: HttpClientFactory) : KoinComponent {
 
@@ -95,6 +97,7 @@ class LocalServer(
             httpClient = httpClient,
             streamingUrlRepository = streamingUrlRepository,
             cacheManager = cacheManager,
+            downloadedTracks = downloadedTracks,
             audioPlayerQueue = audioPlayerQueue,
             isCachingEnabled = { cachedCacheEnabled.value },
             activePort = { activePort.value },

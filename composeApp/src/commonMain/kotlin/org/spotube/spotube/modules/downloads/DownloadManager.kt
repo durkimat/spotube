@@ -115,6 +115,7 @@ class DownloadManager(
     private val paths: Paths,
     private val streamingUrlRepository: StreamingUrlRepository,
     private val httpClientFactory: HttpClientFactory,
+    private val downloadedTracks: DownloadedTracks,
     private val onDownloadSaved: () -> Unit
 ) {
     companion object {
@@ -327,6 +328,7 @@ class DownloadManager(
                 runCatching { fileSystem.delete(stagedSidecar) }
             }
             runCatching { fileSystem.delete(stagedPath) }
+            downloadedTracks.record(track.id, savedLocation, mimeTypeForExtension(extension))
 
             // Publish public/custom downloads to Android's media library. App-private downloads
             // are indexed by Spotube's own local media scanner and should stay out of public media.
@@ -606,32 +608,13 @@ class DownloadManager(
         }
     }
 
-    private fun buildFilename(downloadItem: DownloadItem, streamInfo: StreamInfo): String {
-        val safeTitle = downloadItem.title.sanitizeFilename()
-        val safeArtist = downloadItem.artists.sanitizeFilename()
-        val extension = fileExtension(streamInfo)
-        return "$safeArtist - $safeTitle.$extension"
-    }
+    private fun buildFilename(downloadItem: DownloadItem, streamInfo: StreamInfo): String =
+        "${downloadBaseName(downloadItem.title, downloadItem.artists)}.${fileExtension(streamInfo)}"
 
     /** AAC in an MP4 container is audio-only, so give it the audio extension players expect. */
     private fun fileExtension(info: StreamInfo): String =
         if (info.codec.equals("aac", ignoreCase = true) && info.container.equals("mp4", ignoreCase = true)) "m4a"
         else info.container
-
-    private fun mimeTypeForExtension(extension: String): String = when (extension.lowercase()) {
-        "m4a", "mp4" -> "audio/mp4"
-        "mp3" -> "audio/mpeg"
-        "webm" -> "audio/webm"
-        "ogg", "opus" -> "audio/ogg"
-        "flac" -> "audio/flac"
-        "wav" -> "audio/wav"
-        "aac" -> "audio/aac"
-        else -> "audio/*"
-    }
-
-    private fun String.sanitizeFilename(): String {
-        return this.replace(Regex("[^a-zA-Z0-9.\\-_' ]"), "_").take(200)
-    }
 
     private data class Segment(val index: Int, val start: Long, val end: Long)
 }
