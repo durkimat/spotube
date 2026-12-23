@@ -41,6 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import org.spotube.spotube.core.audioplayer.AudioPlayerInterface
+import org.spotube.spotube.core.audioplayer.LoopState
 import org.spotube.spotube.core.audioplayer.MediaItem
 import org.spotube.spotube.core.audioplayer.PlayerState
 import org.spotube.spotube.core.network.connectivity.NetworkMonitor
@@ -67,6 +68,7 @@ class PlaybackRecoveryService(
     private val stallTimeout: Duration = 18.seconds,
     private val slowRetryInterval: Duration = 30.seconds,
     private val maxSlowRetries: Int = 10,
+    private val isAvailableOffline: suspend (trackId: String) -> Boolean = { false },
 ) {
     private val logger = Logger.withTag("PlaybackRecoveryService")
 
@@ -598,6 +600,9 @@ class PlaybackRecoveryService(
             var waitedForNetwork = false
 
             if (!networkMonitor.isOnline) {
+                // Rather than sit in silence, carry on with something already on the device.
+                if (skipToAvailableTrack(pending)) return
+
                 _state.value = PlaybackRecoveryState.WaitingForNetwork(
                     trackTitle = pending.mediaItem.title,
                     resumePosition = pending.resumePosition,
@@ -683,6 +688,9 @@ class PlaybackRecoveryService(
                     }
                     is ResumeResult.Error -> {
                         lastError = result.error
+                        // A weak signal can still report "online". Don't keep the listener waiting
+                        // for a track that never started; one already under way is worth retrying.
+                        if (pending.resumePosition < NOT_STARTED_LIMIT && skipToAvailableTrack(pending)) return
                         networkMonitor.refresh()
                         if (!networkMonitor.isOnline) {
                             wentOffline = true
@@ -703,6 +711,35 @@ class PlaybackRecoveryService(
             return
         }
     }
+
+    /**
+     * Plays the next queued track that needs no network, when the current one does.
+     * Returns false, leaving playback alone, if there is none.
+     */
+    private suspend fun skipToAvailableTrack(pending: PendingRecovery): Boolean {
+        val playlist = audioPlayer.playlistFlow.value
+        val current = playlist.indexOfFirst { it.url == pending.mediaItem.url }
+        if (current < 0 || isOnDevice(playlist[current])) return false
+
+        val wrapped = if (audioPlayer.loopStateFlow.value == LoopState.ALL) 0 until current else IntRange.EMPTY
+        val target = ((current + 1 until playlist.size) + wrapped)
+            .firstOrNull { isOnDevice(playlist[it]) }
+            ?: return false
+
+        logger.i { "Can't stream '${pending.mediaItem.title}', skipping to '${playlist[target].title}'" }
+        pendingRecovery = null
+        _state.value = PlaybackRecoveryState.Idle
+        isApplyingRecovery = true
+        try {
+            audioPlayer.jumpTo(target, autoPlay = true)
+        } finally {
+            isApplyingRecovery = false
+        }
+        return true
+    }
+
+    private suspend fun isOnDevice(item: MediaItem): Boolean =
+        !isNetworkBackedUrl(item.url) || extractTrackId(item.url)?.let { isAvailableOffline(it) } == true
 
     private suspend fun attemptResume(pending: PendingRecovery): ResumeResult = coroutineScope {
         val playlist = audioPlayer.playlistFlow.value
@@ -840,6 +877,7 @@ class PlaybackRecoveryService(
     }
 
     companion object {
+        private val NOT_STARTED_LIMIT = 5.seconds
         private val READY_TIMEOUT = 5.seconds
 
         internal fun isNetworkBackedUrl(url: String): Boolean =

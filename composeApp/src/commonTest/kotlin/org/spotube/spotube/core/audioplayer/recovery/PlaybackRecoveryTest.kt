@@ -45,6 +45,79 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaybackRecoveryTest {
 
+    private val queueOfThree = listOf("one", "two", "three").map {
+        mediaItem(title = it, url = "http://127.0.0.1:8080/stream/$it")
+    }
+
+    @Test
+    fun offlineSkipsAheadToTheNextTrackOnTheDevice() = runTest {
+        val player = FakeRecoveryAudioPlayer()
+        player.setPlaylist(queueOfThree)
+        player.setCurrentItem(queueOfThree[0])
+        player.setPlayerState(PlayerState.PLAYING)
+        val service = PlaybackRecoveryService(
+            audioPlayer = player,
+            networkMonitor = FakeNetworkMonitor(NetworkStatus.Offline),
+            invalidateStreamUrl = {},
+            scope = backgroundScope,
+            isAvailableOffline = { it == "three" },
+        )
+        runCurrent()
+
+        player.emitError(RuntimeException("Connection refused"))
+        runCurrent()
+
+        assertEquals(listOf(2 to true), player.jumpToCalls)
+        assertEquals(PlaybackRecoveryState.Idle, service.state.value)
+    }
+
+    @Test
+    fun offlineWaitsWhenTheFailingTrackIsItselfOnTheDevice() = runTest {
+        val player = FakeRecoveryAudioPlayer()
+        player.setPlaylist(queueOfThree)
+        player.setCurrentItem(queueOfThree[0])
+        player.setPlayerState(PlayerState.PLAYING)
+        val service = PlaybackRecoveryService(
+            audioPlayer = player,
+            networkMonitor = FakeNetworkMonitor(NetworkStatus.Offline),
+            invalidateStreamUrl = {},
+            scope = backgroundScope,
+            isAvailableOffline = { true },
+        )
+        runCurrent()
+
+        player.emitError(RuntimeException("Decoder failure"))
+        runCurrent()
+
+        assertTrue(player.jumpToCalls.isEmpty())
+        assertIs<PlaybackRecoveryState.WaitingForNetwork>(service.state.value)
+    }
+
+    @Test
+    fun weakSignalSkipsATrackThatNeverStartedAfterOneRetry() = runTest {
+        val player = FakeRecoveryAudioPlayer()
+        player.setPlaylist(queueOfThree)
+        player.setCurrentItem(queueOfThree[0])
+        player.setPlayerState(PlayerState.PLAYING)
+        player.onJumpTo = { index, _ ->
+            if (index == 0) player.emitError(RuntimeException("Socket timeout"))
+        }
+        PlaybackRecoveryService(
+            audioPlayer = player,
+            networkMonitor = FakeNetworkMonitor(NetworkStatus.Online),
+            invalidateStreamUrl = {},
+            scope = backgroundScope,
+            isAvailableOffline = { it == "two" },
+        )
+        runCurrent()
+
+        player.emitError(RuntimeException("Socket timeout"))
+        advanceTimeBy(2.seconds)
+        runCurrent()
+
+        assertEquals(listOf(0 to true, 1 to true), player.jumpToCalls)
+    }
+
     @Test
     fun errorWhileOfflineWaitsForNetworkAndResumesAtSavedPosition() = runTest {
         val player = FakeRecoveryAudioPlayer()
