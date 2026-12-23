@@ -17,6 +17,8 @@
 
 package org.spotube.spotube
 
+import org.spotube.spotube.spottyfly.spottyFlyEntries
+import org.spotube.spotube.spottyfly.SpottyFlyHost
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.Box
@@ -246,20 +248,22 @@ fun App(
                     }
 
                     Box(Modifier.fillMaxSize()) {
-                        AppShell(navigator, navigationState) {
-                            SharedTransitionLayout {
-                                CompositionLocalProvider(
-                                    LocalSharedTransitionScope provides this@SharedTransitionLayout
-                                ) {
-                                    Column {
-                                        NavDisplay(
-                                            modifier = Modifier.fillMaxSize(),
-                                            onBack = navigator::pop,
-                                            entries = navigationState.toEntries(koinEntryProvider()),
-                                            transitionSpec = navPushTransitionSpec,
-                                            popTransitionSpec = navPopTransitionSpec,
-                                            predictivePopTransitionSpec = navPredictivePopTransitionSpec
-                                        )
+                        SpottyFlyHost {
+                            AppShell(navigator, navigationState) {
+                                SharedTransitionLayout {
+                                    CompositionLocalProvider(
+                                        LocalSharedTransitionScope provides this@SharedTransitionLayout
+                                    ) {
+                                        Column {
+                                            NavDisplay(
+                                                modifier = Modifier.fillMaxSize(),
+                                                onBack = navigator::pop,
+                                                entries = navigationState.toEntries(spottyFlyEntries(koinEntryProvider())),
+                                                transitionSpec = navPushTransitionSpec,
+                                                popTransitionSpec = navPopTransitionSpec,
+                                                predictivePopTransitionSpec = navPredictivePopTransitionSpec
+                                            )
+                                        }
                                     }
                                 }
                             }

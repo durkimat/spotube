@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.settings
 
 
+import org.spotube.spotube.spottyfly.spottyFlySettingsSection
 import com.composeunstyled.currentWindowWidthBreakpoint
 import org.spotube.millennium.adaptive.WindowBreakpoints
 import androidx.compose.foundation.layout.Box
@@ -134,6 +135,7 @@ private fun CompactSettingsContent(
             contentPadding = contentPadding) {
             pluginsSection(
                 navigatorCommands = navigatorCommands)
+            spottyFlySettingsSection()
             if (settings != null) {
                 languageRegionSection(
                     settings = settings,

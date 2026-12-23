@@ -392,6 +392,16 @@ android {
             versionCode = nightlyBuildNumber
             versionNameSuffix = "-nightly.$nightlyBuildNumber"
         }
+        create("spottyfly") {
+            dimension = "channel"
+            applicationIdSuffix = ".spottyfly"
+            versionNameSuffix = "-spottyfly"
+        }
+    }
+    // Personal artwork kept outside the repository can replace the SpottyFly icon in local debug builds:
+    // set spottyfly.privateRes=/path/to/res in composeApp/local.properties.
+    localProps.getProperty("spottyfly.privateRes")?.let { privateRes ->
+        sourceSets.maybeCreate("spottyflyDebug").res.srcDir(privateRes)
     }
     packaging {
         resources {

@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.modules.shell
 
+import org.spotube.spotube.spottyfly.SpottyFlyBottomBar
+import org.spotube.spotube.spottyfly.LocalSpottyFly
 import com.composeunstyled.LocalTextStyle
 import com.composeunstyled.Text
 import org.spotube.millennium.composables.MillenniumBottomNavigationBar
@@ -39,6 +41,10 @@ fun AppBottombar(
     modifier: Modifier = Modifier,
     libraryBadge: @Composable () -> Unit = { DownloadBadgeIndicator() }
 ) {
+    if (LocalSpottyFly.current != null) {
+        SpottyFlyBottomBar(navigator, navigationState, modifier)
+        return
+    }
     MillenniumBottomNavigationBar(modifier = modifier) {
         bottombarTabs.filterIsInstance<NavigationItem.Tab<*>>()
             .forEach { tab ->
