@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.core.di
 
+import org.spotube.spotube.core.audioplayer.QueueEntry
 import org.spotube.spotube.core.audioplayer.crossfade.NowPlayingDisplay
 import kotlinx.coroutines.flow.map
 import org.spotube.spotube.core.audioplayer.crossfade.CrossfadeService
@@ -402,6 +403,14 @@ val sharedModules = module {
             audioPlayer = get(),
             networkMonitor = get(),
             invalidateStreamUrl = { get<StreamingUrlRepository>().invalidateCachedStreamUrl(it) },
+            isAvailableOffline = { trackId ->
+                val track = get<AudioPlayerQueue>().queueFlow.value
+                    .filterIsInstance<QueueEntry.StreamingTrack>()
+                    .firstOrNull { it.track.id == trackId }?.track
+                get<DownloadedTracks>().find(trackId, track) != null ||
+                    (get<SettingsRepository>().userSettings.value.enableMusicCaching &&
+                        get<CacheManager>().findCachedEntry(trackId) != null)
+            },
         )
     } withOptions {
         createdAtStart()
