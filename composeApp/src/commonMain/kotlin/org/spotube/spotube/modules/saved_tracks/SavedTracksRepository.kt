@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.modules.saved_tracks
 
+import kotlinx.serialization.builtins.serializer
+import org.spotube.spotube.core.offline.OfflineSnapshots
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.getAndUpdate
@@ -40,7 +42,8 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SavedTracksRepository(
-    val pluginManager: PluginManager
+    val pluginManager: PluginManager,
+    private val snapshots: OfflineSnapshots
 ) {
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
@@ -106,39 +109,48 @@ class SavedTracksRepository(
     suspend fun getSavedTracks(paginationStrategy: PaginationStrategy? = null) =
         authPlugin?.let { plugin ->
             val strategy = paginationStrategy ?: PaginationStrategy.Offset(0, 50)
-            savedTracksCache.get(strategy) {
-                val tracks = pluginManager.withScope {
-                    plugin.use {
-                        val tracks = metadataTrackAPI.savedTracks(paginationStrategy)
+            snapshots.fetch(
+                plugin.pluginId, "saved-tracks/$strategy",
+                PaginationResult.serializer(MetadataTrack.serializer())
+            ) {
+                savedTracksCache.get(strategy) {
+                    val tracks = pluginManager.withScope {
+                        plugin.use {
+                            val tracks = metadataTrackAPI.savedTracks(paginationStrategy)
+                            tracks
+                        }
+                    }
+                    val resolved = if (
+                        tracks.nextPagination == null &&
+                        paginationStrategy is PaginationStrategy.Offset &&
+                        tracks.items.size >= paginationStrategy.limit &&
+                        paginationStrategy.offset + tracks.items.size < tracks.totalCount
+                    ) {
+                        tracks.copy(
+                            nextPagination = PaginationStrategy.Offset(
+                                offset = paginationStrategy.offset + tracks.items.size,
+                                limit = paginationStrategy.limit
+                            )
+                        )
+                    } else {
                         tracks
                     }
+                    resolved
                 }
-                val resolved = if (
-                    tracks.nextPagination == null &&
-                    paginationStrategy is PaginationStrategy.Offset &&
-                    tracks.items.size >= paginationStrategy.limit &&
-                    paginationStrategy.offset + tracks.items.size < tracks.totalCount
-                ) {
-                    tracks.copy(
-                        nextPagination = PaginationStrategy.Offset(
-                            offset = paginationStrategy.offset + tracks.items.size,
-                            limit = paginationStrategy.limit
-                        )
-                    )
-                } else {
-                    tracks
-                }
-                savedTrackIds.value += resolved.items.map { it.id }.toSet()
-                resolved
-            }
+            }.also { page -> savedTrackIds.value += page.items.map { item -> item.id }.toSet() }
         }
 
     suspend fun getSavedTracksCount(): Int? = plugin?.let { plugin ->
-        totalCountCache.get("count") {
-            pluginManager.withScope {
-                plugin.use {
-                    val result = metadataTrackAPI.savedTracks(PaginationStrategy.Offset(0, 1))
-                    result.totalCount
+        snapshots.fetch(
+            plugin.pluginId, "saved-tracks-count",
+            Int.serializer()
+        ) {
+            totalCountCache.get("count") {
+                pluginManager.withScope {
+                    plugin.use {
+                        val result = metadataTrackAPI.savedTracks(PaginationStrategy.Offset(0, 1))
+                        result.totalCount
+                    }
                 }
             }
         }

@@ -204,7 +204,8 @@ class PlaylistViewModel(
         val playlistInfo = repository.getPlaylistInfo(playlistId)
         val tracksResult = repository.getPlaylistTracks(playlistId)
 
-        tracksResult?.items?.let { savedTracksRepository.isSavedTracks(it.map { item -> item.id }) }
+        // Only fills in the heart icons; failing to (offline) mustn't hide the playlist.
+        tracksResult?.items?.let { runCatching { savedTracksRepository.isSavedTracks(it.map { item -> item.id }) } }
         _state.value = PlaylistScreenState.Data.Loaded(
             playlist = playlistInfo?.first,
             isSaved = playlistInfo?.second ?: false,
@@ -221,7 +222,7 @@ class PlaylistViewModel(
             _state.value = currentState.toLoadingMore()
             val result = repository.getPlaylistTracks(playlistId, currentState.nextPagination)
 
-            result?.items?.let { savedTracksRepository.isSavedTracks(it.map { item -> item.id }) }
+            result?.items?.let { runCatching { savedTracksRepository.isSavedTracks(it.map { item -> item.id }) } }
             _state.value = PlaylistScreenState.Data.Loaded(
                 playlist = currentState.playlist,
                 isSaved = currentState.isSaved,

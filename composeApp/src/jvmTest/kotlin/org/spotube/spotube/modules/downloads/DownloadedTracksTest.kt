@@ -92,11 +92,22 @@ class DownloadedTracksTest {
     }
 
     @Test
-    fun overwrittenFileNoLongerBelongsToTheEarlierTrack() = runBlocking<Unit> {
+    fun sameSongOnTwoReleasesKeepsBothRecords() = runBlocking<Unit> {
         val saved = file("Artist - Song.m4a")
         val store = store()
         store.record("t1", saved.absolutePath, "audio/mp4")
-        saved.writeText("other")
+        store.record("t2", saved.absolutePath, "audio/mp4")
+
+        assertEquals(saved.absolutePath, store.find("t1")?.location)
+        assertEquals(saved.absolutePath, store.find("t2")?.location)
+    }
+
+    @Test
+    fun fileOverwrittenByDifferentAudioNoLongerBelongsToTheEarlierTrack() = runBlocking<Unit> {
+        val saved = file("Artist - Song.m4a")
+        val store = store()
+        store.record("t1", saved.absolutePath, "audio/mp4")
+        saved.writeText("different audio")
         store.record("t2", saved.absolutePath, "audio/mp4")
 
         assertNull(store.find("t1"))

@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.core.di
 
+import org.spotube.spotube.core.offline.OfflineSnapshots
 import org.spotube.spotube.core.audioplayer.QueueEntry
 import org.spotube.spotube.core.audioplayer.crossfade.NowPlayingDisplay
 import kotlinx.coroutines.flow.map
@@ -162,6 +163,9 @@ val sharedModules = module {
 
     // Library
     singleOf(::LibraryState)
+    single {
+        OfflineSnapshots("${get<Paths>().getApplicationDataDirPath()}/offline_library".toPath(), get())
+    }
     singleOf(::LibraryRepository)
     singleOf(::PlaylistTransferService)
     singleOf(::LocalMediaCacheRepository)

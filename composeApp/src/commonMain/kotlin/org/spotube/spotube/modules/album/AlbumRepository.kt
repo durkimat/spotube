@@ -17,6 +17,9 @@
 
 package org.spotube.spotube.modules.album
 
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.builtins.PairSerializer
+import org.spotube.spotube.core.offline.OfflineSnapshots
 import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbum
 import org.spotube.plugin_interfaces.plugin_apis.metadata.common.PaginationResult
 import org.spotube.plugin_interfaces.plugin_apis.metadata.common.PaginationStrategy
@@ -36,7 +39,8 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlbumRepository(
     val pluginManager: PluginManager,
-    private val libraryRepository: LibraryRepository) {
+    private val libraryRepository: LibraryRepository,
+    private val snapshots: OfflineSnapshots) {
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     val plugin
@@ -70,17 +74,22 @@ class AlbumRepository(
     }
 
     suspend fun getAlbumInfo(albumId: String) = plugin?.let { plugin ->
-        albumInfoCache.get(albumId) {
-            pluginManager.withScope {
-                plugin.use {
-                    val album = metadataAlbumAPI.getAlbum(albumId)
-                    val isSaved = if (isLoggedIn) {
-                        runCatching { libraryRepository.isSavedAlbums(listOf(albumId)).firstOrNull() ?: false }
-                            .getOrDefault(false)
-                    } else {
-                        false
+        snapshots.fetch(
+            plugin.pluginId, "album/$albumId",
+            PairSerializer(MetadataAlbum.Detailed.serializer(), Boolean.serializer())
+        ) {
+            albumInfoCache.get(albumId) {
+                pluginManager.withScope {
+                    plugin.use {
+                        val album = metadataAlbumAPI.getAlbum(albumId)
+                        val isSaved = if (isLoggedIn) {
+                            runCatching { libraryRepository.isSavedAlbums(listOf(albumId)).firstOrNull() ?: false }
+                                .getOrDefault(false)
+                        } else {
+                            false
+                        }
+                        album to isSaved
                     }
-                    album to isSaved
                 }
             }
         }
@@ -88,13 +97,18 @@ class AlbumRepository(
 
     suspend fun getAlbumTracks(albumId: String, paginationStrategy: PaginationStrategy? = null) =
         plugin?.let { plugin ->
-            albumTracksCache.get(albumId to (paginationStrategy ?: PaginationStrategy.Offset(0, 20))) {
-                pluginManager.withScope {
-                    plugin.use {
-                        metadataAlbumAPI.getAlbumTracks(
-                            id = albumId,
-                            pagination = paginationStrategy
-                        )
+            snapshots.fetch(
+                plugin.pluginId, "album-tracks/$albumId/$paginationStrategy",
+                PaginationResult.serializer(MetadataTrack.serializer())
+            ) {
+                albumTracksCache.get(albumId to (paginationStrategy ?: PaginationStrategy.Offset(0, 20))) {
+                    pluginManager.withScope {
+                        plugin.use {
+                            metadataAlbumAPI.getAlbumTracks(
+                                id = albumId,
+                                pagination = paginationStrategy
+                            )
+                        }
                     }
                 }
             }
