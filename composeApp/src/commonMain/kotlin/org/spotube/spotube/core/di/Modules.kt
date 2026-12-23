@@ -139,6 +139,7 @@ expect val platformModules: Module
 
 val sharedModules = module {
     includes(navigationModule)
+    includes(org.spotube.spotube.spottyfly.spottyFlyModule)
     singleOf(::Database)
     single { HttpClientFactory() } withOptions { onClose { it?.close() } }
 
