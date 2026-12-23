@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.jetbrains.compose.resources.stringResource
+import spotube.composeapp.generated.resources.*
 import org.spotube.spotube.core.ui.theming.AppTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,23 +51,30 @@ internal fun SpottyFlyBottomBar(
 ) {
     val colors = MillenniumTheme.colors
     val current = navigationState.topLevelRoute
+    val ui = LocalSpottyFly.current
+    // The Library tab always returns to SpottyFly's own list.
+    fun showOwnLibrary() {
+        ui?.standardLibrary = false
+        libraryState.onTabSelected(LibraryTab.Playlists)
+    }
     Row(
         modifier = modifier.background(colors.background).navigationBarsPadding()
             .padding(top = 8.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.SpaceAround,
     ) {
-        BarItem("Home", SpottyFlyIcons.Home, SpottyFlyIcons.HomeSelected, current == Routes.Home) {
+        BarItem(stringResource(Res.string.spottyfly_tab_home), SpottyFlyIcons.Home, SpottyFlyIcons.HomeSelected, current == Routes.Home) {
             navigator.navigate(Routes.Home)
         }
-        BarItem("Search", SpottyFlyIcons.Search, SpottyFlyIcons.SearchSelected, current == Routes.Search) {
+        BarItem(stringResource(Res.string.spottyfly_tab_search), SpottyFlyIcons.Search, SpottyFlyIcons.SearchSelected, current == Routes.Search) {
             navigator.navigate(Routes.Search)
         }
-        BarItem("Library", SpottyFlyIcons.Library, SpottyFlyIcons.LibrarySelected, current == Routes.Library) {
+        BarItem(stringResource(Res.string.spottyfly_tab_library_short), SpottyFlyIcons.Library, SpottyFlyIcons.LibrarySelected, current == Routes.Library) {
+            showOwnLibrary()
             navigator.navigate(Routes.Library)
         }
         // The library screen owns the new-playlist sheet; open it there.
-        BarItem("Create", SpottyFlyIcons.Create, SpottyFlyIcons.Create, false) {
-            libraryState.onTabSelected(LibraryTab.Playlists)
+        BarItem(stringResource(Res.string.spottyfly_tab_create), SpottyFlyIcons.Create, SpottyFlyIcons.Create, false) {
+            showOwnLibrary()
             navigator.navigate(Routes.Library)
             libraryState.showCreatePlaylist()
         }

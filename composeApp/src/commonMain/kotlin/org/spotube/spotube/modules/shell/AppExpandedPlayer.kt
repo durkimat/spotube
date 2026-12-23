@@ -18,6 +18,8 @@
 package org.spotube.spotube.modules.shell
 
 
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.spottyfly.SpottyFlyPlayerBody
 import org.spotube.spotube.core.ui.theming.appBackground
 import org.spotube.spotube.core.ui.theming.AppIcon
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -449,7 +451,23 @@ fun AppExpandedPlayer(
         val art = AppComponents.slot(PlayersSlots.ExpandedPlayerArtwork)[AppState.Default]
         val info = AppComponents.slot(PlayersSlots.ExpandedPlayerInfo)[AppState.Default]
         val transport = AppComponents.slot(PlayersSlots.ExpandedPlayerTransport)[AppState.Default]
-        Column(
+        if (LocalSpottyFly.current != null) SpottyFlyPlayerBody(
+            state = playerUiState,
+            seekProgress = seekProgress,
+            onSeek = { seekProgress = it; isSeeking = true },
+            onSeekFinished = { isSeeking = false; onSeekFinished() },
+            isJamGuest = isJamGuest,
+            onCollapse = onCollapse,
+            onMore = playerOptionsViewModel::showMoreOptionsSheet,
+            onQueue = onQueue,
+            onShuffle = ::onShuffleToggle,
+            onPrevious = ::onSkipPrevious,
+            onPlayPause = ::onPlayPause,
+            onNext = ::onSkipNext,
+            onLoop = ::onLoopToggle,
+            onArtist = { navigationCommands.navigateTo(Routes.Artist(it)); onCollapse() },
+            lyrics = { LyricsPreviewCard(Modifier.fillMaxWidth(), onExpandLyrics) },
+        ) else Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)

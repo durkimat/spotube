@@ -19,6 +19,7 @@ package org.spotube.spotube.core.ui.component
 
 
 
+import org.spotube.spotube.spottyfly.SpottyFlyDownloadBadge
 import org.spotube.spotube.core.ui.theming.engine.AppComponents
 import org.spotube.spotube.core.ui.theming.engine.AppState
 import org.spotube.spotube.core.ui.theming.engine.ContentSlots
@@ -696,11 +697,14 @@ private fun TrackListRow(
                 overflow = TextOverflow.Ellipsis)
         },
         subtitle = {
-            ArtistChips(
-                look = look,
-                artists = track.artists,
-                onArtistClick = onArtistClick,
-                onArtistsOverflowClick = onArtistsOverflowClick)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SpottyFlyDownloadBadge(track)
+                ArtistChips(
+                    look = look,
+                    artists = track.artists,
+                    onArtistClick = onArtistClick,
+                    onArtistsOverflowClick = onArtistsOverflowClick)
+            }
         },
         leading = {
             Row(

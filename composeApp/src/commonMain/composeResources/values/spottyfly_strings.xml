@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SpottyFly's own strings, kept apart from upstream's strings.xml so merges stay clean. -->
+    <string name="spottyfly_menu">Menu</string>
+    <string name="spottyfly_downloads">Downloads</string>
+    <string name="spottyfly_local_files">Local files</string>
+    <string name="spottyfly_devices">Devices</string>
+    <string name="spottyfly_jam">Jam</string>
+    <string name="spottyfly_plugins">Plugins and accounts</string>
+    <string name="spottyfly_appearance">Appearance</string>
+    <string name="spottyfly_settings">Settings</string>
+    <string name="spottyfly_import_export">Import or export playlists</string>
+    <string name="spottyfly_use_standard">Use the standard interface</string>
+    <string name="spottyfly_tab_home">Home</string>
+    <string name="spottyfly_tab_search">Search</string>
+    <string name="spottyfly_tab_library">Your Library</string>
+    <string name="spottyfly_tab_library_short">Library</string>
+    <string name="spottyfly_tab_create">Create</string>
+    <string name="spottyfly_setting_title">SpottyFly interface</string>
+    <string name="spottyfly_setting_subtitle">Turn off to use the standard Spotube layout</string>
+    <string name="spottyfly_liked_songs">Liked Songs</string>
+    <string name="spottyfly_featured">Featured</string>
+    <string name="spottyfly_offline">You are offline. Downloaded music still plays.</string>
+    <string name="spottyfly_go_to_downloads">Go to Downloads</string>
+    <string name="spottyfly_retry">Try again</string>
+    <string name="spottyfly_no_plugin">Add your music plugins and sign in to fill this page.</string>
+    <string name="spottyfly_add_plugins">Add plugins</string>
+    <string name="spottyfly_filter_playlists">Playlists</string>
+    <string name="spottyfly_filter_albums">Albums</string>
+    <string name="spottyfly_filter_artists">Artists</string>
+    <string name="spottyfly_filter_downloaded">Downloaded</string>
+    <string name="spottyfly_find">Find in Your Library</string>
+    <string name="spottyfly_close">Close</string>
+    <string name="spottyfly_type_playlist">Playlist</string>
+    <string name="spottyfly_type_album">Album</string>
+    <string name="spottyfly_type_artist">Artist</string>
+    <string name="spottyfly_on_device">On this phone</string>
+    <string name="spottyfly_nothing_here">Nothing here yet</string>
+    <string name="spottyfly_browse_all">Browse all</string>
+    <string name="spottyfly_back">Back</string>
+    <string name="spottyfly_download_all">Download all</string>
+    <string name="spottyfly_downloading_all">Adding to downloads…</string>
+    <string name="spottyfly_downloaded">Downloaded</string>
+    <string name="spottyfly_save">Save to library</string>
+    <string name="spottyfly_saved">Remove from library</string>
+    <string name="spottyfly_shuffle">Shuffle</string>
+    <string name="spottyfly_add_queue">Add to queue</string>
+    <string name="spottyfly_edit">Edit</string>
+    <string name="spottyfly_play_all">Play all</string>
+    <string name="spottyfly_download_progress">Download progress</string>
+    <string name="spottyfly_no_downloads">Songs you download appear here and play with no connection.</string>
+</resources>

@@ -17,6 +17,7 @@
 
 package org.spotube.spotube
 
+import org.spotube.spotube.spottyfly.SpottyFlyPrefs
 import org.spotube.spotube.spottyfly.spottyFlyEntries
 import org.spotube.spotube.spottyfly.SpottyFlyHost
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -24,6 +25,7 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -276,7 +278,9 @@ fun App(
                 }
                 content()
                 PluginTutorialOverlay(pluginTutorialController)
-                availableAppUpdate?.let { update ->
+                // Spotube's own app updates would install Spotube, not a newer SpottyFly.
+                val spottyFly by koinInject<SpottyFlyPrefs>().enabled.collectAsState()
+                availableAppUpdate?.takeUnless { spottyFly }?.let { update ->
                     AppUpdateDialog(
                         update = update,
                         onDismiss = appUpdateService::dismissUpdate,
