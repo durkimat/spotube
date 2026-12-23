@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.core.server
 
+import org.spotube.spotube.modules.downloads.DownloadedTrack
+import org.spotube.spotube.modules.downloads.DownloadedTracks
 import org.spotube.plugin_interfaces.plugin_apis.audio.StreamProtocol
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
@@ -66,6 +68,7 @@ internal class StreamProxy(
     private val httpClient: HttpClient,
     private val streamingUrlRepository: StreamingUrlRepository,
     private val cacheManager: CacheManager,
+    private val downloadedTracks: DownloadedTracks,
     private val audioPlayerQueue: AudioPlayerQueue,
     private val isCachingEnabled: () -> Boolean,
     private val activePort: () -> Int?,
@@ -104,6 +107,14 @@ internal class StreamProxy(
                 "connection=${call.request.headers[HttpHeaders.Connection]} caching=${isCachingEnabled()}"
         }
 
+        // A download always wins over the network: it works offline and doesn't stall on weak signal.
+        val download = downloadedTracks.find(trackId, getTrackMetadata(trackId))
+        if (download != null) {
+            logger.i { "Serving track $trackId from its download" }
+            serveDownload(call, trackId, download, requestMethod)
+            return
+        }
+
         if (isCachingEnabled()) {
             val cachedEntry = cacheManager.findCachedEntry(trackId)
             if (cachedEntry != null) {
@@ -122,6 +133,25 @@ internal class StreamProxy(
         // `StreamingUrlRepository` deduplicates concurrent URL resolutions via single-flight, and
         // `cacheWriters` guarantees only one request writes the `.part` cache file at a time.
         doStreamFromUpstream(call, trackId, requestMethod)
+    }
+
+    private suspend fun serveDownload(
+        call: ApplicationCall,
+        trackId: String,
+        download: DownloadedTrack,
+        requestMethod: HttpMethod
+    ) {
+        val entry = CacheEntry(
+            trackId = trackId,
+            filename = download.location,
+            sizeBytes = download.sizeBytes,
+            createdAtMs = 0,
+            contentType = download.contentType)
+        when (requestMethod) {
+            HttpMethod.Head -> cacheManager.serveCacheHead(call, entry)
+            HttpMethod.Get -> cacheManager.serveAudioGet(call, entry, download::copyTo)
+            else -> call.respond(HttpStatusCode.MethodNotAllowed)
+        }
     }
 
     private suspend fun doStreamFromUpstream(call: ApplicationCall, trackId: String, requestMethod: HttpMethod) {

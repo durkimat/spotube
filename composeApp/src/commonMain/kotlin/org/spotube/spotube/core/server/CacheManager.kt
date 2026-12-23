@@ -222,7 +222,17 @@ class CacheManager(
         })
     }
 
-    suspend fun serveCacheGet(call: ApplicationCall, filePath: Path, entry: CacheEntry) {
+    suspend fun serveCacheGet(call: ApplicationCall, filePath: Path, entry: CacheEntry) =
+        serveAudioGet(call, entry) { channel, start, length ->
+            streamFileRange(fileSystem, filePath, start, length, channel)
+        }
+
+    /** Answers a player's GET, honouring Range, with bytes supplied by [copy]. */
+    suspend fun serveAudioGet(
+        call: ApplicationCall,
+        entry: CacheEntry,
+        copy: suspend (channel: io.ktor.utils.io.ByteWriteChannel, start: Long, length: Long) -> Unit
+    ) {
         val fileSize = entry.sizeBytes
         val rangeHeader = call.request.headers[HttpHeaders.Range]
 
@@ -241,7 +251,7 @@ class CacheManager(
                         append(HttpHeaders.AcceptRanges, "bytes")
                     }.build()
                     override suspend fun writeTo(channel: io.ktor.utils.io.ByteWriteChannel) {
-                        streamFileRange(fileSystem, filePath, start, length, channel)
+                        copy(channel, start, length)
                     }
                 })
                 return
@@ -263,7 +273,7 @@ class CacheManager(
                 append(HttpHeaders.AcceptRanges, "bytes")
             }.build()
             override suspend fun writeTo(channel: io.ktor.utils.io.ByteWriteChannel) {
-                streamFileRange(fileSystem, filePath, 0, fileSize, channel)
+                copy(channel, 0, fileSize)
             }
         })
     }
