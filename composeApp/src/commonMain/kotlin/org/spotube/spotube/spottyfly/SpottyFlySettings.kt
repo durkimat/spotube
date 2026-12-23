@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.jetbrains.compose.resources.stringResource
+import spotube.composeapp.generated.resources.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -18,8 +20,8 @@ internal fun LazyListScope.spottyFlySettingsSection() {
             val prefs: SpottyFlyPrefs = koinInject()
             val enabled by prefs.enabled.collectAsState()
             SwitchSettingCard(
-                title = "SpottyFly interface",
-                subtitle = "Turn off to use the standard Spotube layout",
+                title = stringResource(Res.string.spottyfly_setting_title),
+                subtitle = stringResource(Res.string.spottyfly_setting_subtitle),
                 checked = enabled,
                 onCheckedChange = prefs::setEnabled,
             )

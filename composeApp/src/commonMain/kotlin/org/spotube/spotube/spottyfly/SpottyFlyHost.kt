@@ -4,6 +4,13 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.unit.Dp
+import org.jetbrains.compose.resources.stringResource
+import spotube.composeapp.generated.resources.*
 import org.spotube.spotube.core.ui.theming.AppTheme
 import com.composeunstyled.currentWindowWidthBreakpoint
 import org.spotube.millennium.adaptive.WindowBreakpoints
@@ -71,17 +78,38 @@ import org.spotube.spotube.modules.library.LibraryRepository
 import org.spotube.spotube.modules.library.LibraryState
 import org.spotube.spotube.modules.library.LibraryTab
 import org.spotube.spotube.modules.settings.SettingsRepository
-import spotube.composeapp.generated.resources.Res
 
 /** State shared by the SpottyFly chrome. Present only while the SpottyFly interface is in use. */
 internal class SpottyFlyUi {
     var menuOpen by mutableStateOf(false)
+    /** Shows Spotube's own library screen, for the tools SpottyFly's doesn't repeat. */
+    var standardLibrary by mutableStateOf(false)
+    var playerOpen by mutableStateOf(false)
     var user by mutableStateOf<MetadataUser?>(null)
 }
 
 internal val LocalSpottyFly = staticCompositionLocalOf<SpottyFlyUi?> { null }
 
 private const val THEME_ID = "green-room"
+
+/**
+ * Where the connection banner sits. Over the full player it drops to the bottom edge, so it
+ * doesn't cover the playback controls.
+ */
+@Composable
+internal fun spottyFlyBannerInset(normal: Dp): Dp =
+    if (LocalSpottyFly.current?.playerOpen == true) {
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    } else {
+        normal
+    }
+
+/** Tells SpottyFly whether the full player is covering the screen. */
+@Composable
+internal fun SpottyFlyPlayerState(open: Boolean) {
+    val ui = LocalSpottyFly.current ?: return
+    SideEffect { ui.playerOpen = open }
+}
 
 /** Wraps the app shell. Wide (tablet and desktop) layouts keep the standard interface. */
 @Composable
@@ -120,9 +148,9 @@ private fun InstallTheme(prefs: SpottyFlyPrefs, enabled: Boolean) {
     }
 }
 
-/** The row above Home, Search and Library: the profile picture opens the menu. */
+/** The profile picture at the top left of the main tabs; tapping it opens the menu. */
 @Composable
-internal fun SpottyFlyHeader() {
+internal fun SpottyFlyMenuAvatar() {
     val ui = LocalSpottyFly.current ?: return
     val library: LibraryRepository = koinInject()
     LaunchedEffect(Unit) {
@@ -134,18 +162,27 @@ internal fun SpottyFlyHeader() {
             Logger.withTag("SpottyFly").d(e) { "No profile picture" }
         }
     }
+    val menu = stringResource(Res.string.spottyfly_menu)
+    Avatar(ui.user, 36, Modifier.clickable { ui.menuOpen = true }.semantics { contentDescription = menu })
+}
+
+/** The row above Search and Library. */
+@Composable
+internal fun SpottyFlyHeader(title: String? = null) {
+    val ui = LocalSpottyFly.current ?: return
     Row(
         Modifier.fillMaxWidth().background(MillenniumTheme.colors.background).statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Avatar(ui.user, 36, Modifier.clickable { ui.menuOpen = true }.semantics { contentDescription = "Menu" })
+        SpottyFlyMenuAvatar()
+        if (title != null) Label(title, 22, FontWeight.ExtraBold)
     }
 }
 
 @Composable
-private fun Avatar(user: MetadataUser?, size: Int, modifier: Modifier = Modifier) {
+internal fun Avatar(user: MetadataUser?, size: Int, modifier: Modifier = Modifier) {
     val name = user?.displayName?.takeIf { it.isNotBlank() } ?: user?.username
     val image = user?.thumbnails?.firstOrNull()?.url
     Box(
@@ -161,7 +198,7 @@ private fun Avatar(user: MetadataUser?, size: Int, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun Label(text: String, size: Int, weight: FontWeight, color: Color = MillenniumTheme.colors.text) {
+internal fun Label(text: String, size: Int, weight: FontWeight, color: Color = MillenniumTheme.colors.text) {
     BasicText(
         text,
         maxLines = 1,
@@ -219,14 +256,18 @@ private fun SideMenu(ui: SpottyFlyUi, prefs: SpottyFlyPrefs) {
                 Label(ui.user?.displayName ?: ui.user?.username ?: "SpottyFly", 18, FontWeight.Bold)
             }
             Spacer(Modifier.height(12.dp))
-            MenuItem("Downloads") { openLibrary(LibraryTab.Downloads) }
-            MenuItem("Local files") { openLibrary(LibraryTab.LocalTracks) }
-            MenuItem("Devices") { open(Routes.Devices) }
-            MenuItem("Jam") { open(Routes.Jam) }
-            MenuItem("Plugins and accounts") { open(Routes.Plugins) }
-            MenuItem("Appearance") { open(Routes.ThemeSettings) }
-            MenuItem("Settings") { open(Routes.Settings) }
-            MenuItem("Use the standard interface") {
+            MenuItem(stringResource(Res.string.spottyfly_downloads)) { openLibrary(LibraryTab.Downloads) }
+            MenuItem(stringResource(Res.string.spottyfly_local_files)) { openLibrary(LibraryTab.LocalTracks) }
+            MenuItem(stringResource(Res.string.spottyfly_import_export)) {
+                ui.standardLibrary = true
+                openLibrary(LibraryTab.Playlists)
+            }
+            MenuItem(stringResource(Res.string.spottyfly_devices)) { open(Routes.Devices) }
+            MenuItem(stringResource(Res.string.spottyfly_jam)) { open(Routes.Jam) }
+            MenuItem(stringResource(Res.string.spottyfly_plugins)) { open(Routes.Plugins) }
+            MenuItem(stringResource(Res.string.spottyfly_appearance)) { open(Routes.ThemeSettings) }
+            MenuItem(stringResource(Res.string.spottyfly_settings)) { open(Routes.Settings) }
+            MenuItem(stringResource(Res.string.spottyfly_use_standard)) {
                 close()
                 prefs.setEnabled(false)
             }

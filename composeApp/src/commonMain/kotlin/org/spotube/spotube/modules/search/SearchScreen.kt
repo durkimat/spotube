@@ -18,6 +18,8 @@
 package org.spotube.spotube.modules.search
 
 
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.spottyfly.SpottyFlyBrowse
 import org.spotube.spotube.core.ui.theming.appBackground
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
@@ -195,6 +197,8 @@ fun SearchScreen(viewModel: SearchScreenViewModel = koinViewModel()) {
     val isExpanded =
         currentWindowWidthBreakpoint() isAtLeast WindowBreakpoints.Expanded && getPlatform().isDesktop()
 
+    val spottyFlyIdle = LocalSpottyFly.current != null && state.query.isBlank()
+
     fun isTrackBlacklisted(track: MetadataTrack): Boolean {
         val trackIds = blacklistedTracks.map { it.id }.toSet()
         val artistIds = blacklistedArtists.map { it.id }.toSet()
@@ -369,7 +373,7 @@ fun SearchScreen(viewModel: SearchScreenViewModel = koinViewModel()) {
                     )
                 }
 
-                if (state.supportedSearchTypes.isNotEmpty()) {
+                if (state.supportedSearchTypes.isNotEmpty() && !spottyFlyIdle) {
                     SearchTabs(
                         types = state.supportedSearchTypes,
                         selectedType = selectedType,
@@ -380,6 +384,8 @@ fun SearchScreen(viewModel: SearchScreenViewModel = koinViewModel()) {
 
             val searchTabStateHolder = rememberSaveableStateHolder()
             when {
+                spottyFlyIdle -> SpottyFlyBrowse(Modifier.fillMaxSize())
+
                 state.isLoadingSearchTypes -> {
                     SearchLoadingIndicator(
                         modifier = Modifier

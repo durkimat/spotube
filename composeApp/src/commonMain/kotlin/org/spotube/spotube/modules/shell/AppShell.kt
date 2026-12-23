@@ -17,6 +17,9 @@
 
 package org.spotube.spotube.modules.shell
 
+import org.spotube.spotube.spottyfly.SpottyFlyPlayerState
+import org.spotube.spotube.spottyfly.spottyFlyBannerInset
+import org.spotube.spotube.spottyfly.SpottyFlyBack
 import org.spotube.spotube.core.ui.theming.engine.AppComponents
 import org.spotube.spotube.core.ui.theming.engine.AppSlots
 import org.spotube.spotube.core.ui.theming.engine.AppState
@@ -355,6 +358,7 @@ fun AppShell(
                             LyricsScreen(
                                 modifier = Modifier.fillMaxSize(),
                                 onClose = { viewModel.hideLyricsOverlay() })
+                            SpottyFlyBack(true) { viewModel.hideLyricsOverlay() }
                         }
                     }
                 }
@@ -365,7 +369,7 @@ fun AppShell(
         NetworkStatusBanner(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = bottomOverlayInset)
+                .padding(bottom = spottyFlyBannerInset(bottomOverlayInset))
         )
 
         // Drawn last so it floats above the players/sheets, just above the
@@ -520,6 +524,9 @@ internal fun CompactPlayerOverlay(
                 .graphicsLayer {
                     alpha = viewModel.floatingPlayerAlpha(progress)
                 })
+
+        SpottyFlyPlayerState(expandedPlayerVisible)
+        SpottyFlyBack(expandedPlayerVisible) { scope.launch { sheetState.animateTo(partialDetent) } }
     }
 }
 

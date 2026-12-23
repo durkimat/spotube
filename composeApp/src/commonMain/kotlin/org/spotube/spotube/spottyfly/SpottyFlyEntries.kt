@@ -4,6 +4,15 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+import org.spotube.spotube.modules.library.LibraryState
+import org.spotube.spotube.modules.library.LibraryTab
+import spotube.composeapp.generated.resources.*
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -16,24 +25,45 @@ import org.spotube.spotube.core.navigation.Routes
 
 /**
  * Lets SpottyFly decorate or replace screens without editing upstream's navigation module.
- * Screens it doesn't list are passed through untouched.
+ * Screens it doesn't list, and everything while the standard interface is on, pass through.
  */
 fun spottyFlyEntries(base: (NavKey) -> NavEntry<NavKey>): (NavKey) -> NavEntry<NavKey> = { key ->
     val entry = base(key)
     when (key) {
-        Routes.Home, Routes.Search, Routes.Library -> withHeader(key, entry)
+        Routes.Home -> replacing(key, entry) { SpottyFlyHome() }
+        Routes.Search -> replacing(key, entry) {
+            Column {
+                SpottyFlyHeader(stringResource(Res.string.spottyfly_tab_search))
+                BelowHeader(entry)
+            }
+        }
+        Routes.Library -> replacing(key, entry) { LibraryRoute(entry) }
         else -> entry
     }
 }
 
-private fun withHeader(key: NavKey, entry: NavEntry<NavKey>) =
+private fun replacing(key: NavKey, entry: NavEntry<NavKey>, content: @Composable () -> Unit) =
     NavEntry(key, contentKey = entry.contentKey, metadata = entry.metadata) {
-        val active = LocalSpottyFly.current != null
+        if (LocalSpottyFly.current != null) content() else entry.Content()
+    }
+
+/** SpottyFly's library, except where Spotube's own screen is needed. */
+@Composable
+private fun LibraryRoute(entry: NavEntry<NavKey>, libraryState: LibraryState = koinInject()) {
+    val tab by libraryState.currentTab.collectAsState()
+    val standard = LocalSpottyFly.current?.standardLibrary == true
+    if (standard || tab == LibraryTab.LocalTracks) {
         Column {
             SpottyFlyHeader()
-            // The header has already taken the status bar, so the screen below mustn't again.
-            Box(if (active) Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars) else Modifier.weight(1f)) {
-                entry.Content()
-            }
+            BelowHeader(entry)
         }
+    } else {
+        SpottyFlyLibrary()
     }
+}
+
+/** The header has already taken the status bar, so the screen below mustn't again. */
+@Composable
+private fun ColumnScope.BelowHeader(entry: NavEntry<NavKey>) {
+    Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { entry.Content() }
+}

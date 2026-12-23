@@ -18,6 +18,8 @@
 package org.spotube.spotube.core.ui.component
 
 
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.spottyfly.SpottyFlyCollectionHeader
 import org.spotube.spotube.core.ui.theming.engine.AppComponents
 import org.spotube.spotube.core.ui.theming.engine.AppState
 import org.spotube.spotube.core.ui.theming.engine.ContentSlots
@@ -179,6 +181,12 @@ fun CollectionView(
                                 isJamGuest = isJamGuest,
                                 onAddToJam = { onAddToJam(tracks) })
                         }
+                    } else if (LocalSpottyFly.current != null) {
+                        SpottyFlyCollectionHeader(
+                            title, description, imageURL, imageResource, ownerName, ownerImageURL, onOwnerClick,
+                            onPlay, onShufflePlay, onAddToQueue, isPlaying, isFollowing, isFollowLoading,
+                            onFollowClick, showFollowButton, onEdit, isJamGuest,
+                            tracks, hasMore, isLoadingNextPage, onLoadNextPage, onBulkDownload)
                     } else {
                         CollectionDetails(
                             title = title,

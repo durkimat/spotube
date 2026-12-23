@@ -1,0 +1,103 @@
+/*
+ * SpottyFly, a fork of Spotube. Licensed under the GNU Affero General Public License v3 or later.
+ */
+
+package org.spotube.spotube.spottyfly
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import co.touchlab.kermit.Logger
+import kotlinx.coroutines.CancellationException
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+import org.spotube.millennium.theme.MillenniumTheme
+import org.spotube.plugin_interfaces.plugin_apis.metadata.browse.MetadataBrowseGenre
+import org.spotube.plugin_interfaces.plugin_apis.metadata.browse.MetadataBrowseSection
+import org.spotube.spotube.modules.home.HomeScreenRepository
+import org.spotube.spotube.modules.shell.LocalAppShellBottomInset
+import org.spotube.spotube.resources.iconsax.Iconsax
+import org.spotube.spotube.resources.iconsax.ArrowLeft3
+import spotube.composeapp.generated.resources.*
+
+private val TileColours = listOf(
+    0xFFDC148C, 0xFF006450, 0xFF8400E7, 0xFF1E3264, 0xFFE8115B, 0xFF148A08, 0xFFBC5900, 0xFF477D95,
+).map { Color(it) }
+
+/** What Search shows before anything is typed: the plugin's categories as coloured tiles. */
+@Composable
+internal fun SpottyFlyBrowse(modifier: Modifier = Modifier) {
+    val repository: HomeScreenRepository = koinInject()
+    var genres by remember { mutableStateOf<List<MetadataBrowseGenre>>(emptyList()) }
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    var sections by remember { mutableStateOf<List<MetadataBrowseSection>>(emptyList()) }
+
+    suspend fun <T> attempt(block: suspend () -> T): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.withTag("SpottyFly").d(e) { "Couldn't load categories" }
+        null
+    }
+    LaunchedEffect(Unit) { genres = attempt { repository.genres() } ?: emptyList() }
+    LaunchedEffect(openId) {
+        sections = emptyList()
+        val id = openId ?: return@LaunchedEffect
+        sections = attempt { repository.list(id)?.items } ?: emptyList()
+    }
+    SpottyFlyBack(openId != null) { openId = null }
+
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(top = 12.dp, bottom = LocalAppShellBottomInset.current + 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val open = genres.firstOrNull { it.id == openId }
+        if (open != null) {
+            item {
+                Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RoundButton(Iconsax.ArrowLeft3, stringResource(Res.string.spottyfly_back)) { openId = null }
+                    Words(open.name, 22, weight = FontWeight.ExtraBold)
+                }
+            }
+            items(sections) { Shelf(it.title, it.items) }
+        } else if (genres.isNotEmpty()) {
+            item {
+                Words(stringResource(Res.string.spottyfly_browse_all), 16, Modifier.padding(horizontal = 16.dp), FontWeight.Bold)
+            }
+            items(genres.withIndex().chunked(2)) { pair ->
+                Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    pair.forEach { (index, genre) ->
+                        Box(
+                            Modifier.weight(1f).height(96.dp).clip(RoundedCornerShape(6.dp))
+                                .background(TileColours[index % TileColours.size])
+                                .clickable { openId = genre.id }.padding(12.dp),
+                        ) {
+                            Words(genre.name, 17, weight = FontWeight.Bold, color = Color.White, lines = 2)
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        } else {
+            item {
+                Words(
+                    stringResource(Res.string.spottyfly_no_plugin), 14, Modifier.padding(16.dp),
+                    color = MillenniumTheme.colors.muted, lines = 3,
+                )
+            }
+        }
+    }
+}
