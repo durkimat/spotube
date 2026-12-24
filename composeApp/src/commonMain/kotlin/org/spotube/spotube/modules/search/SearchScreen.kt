@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.search
 
 
+import org.spotube.spotube.spottyfly.spottyFlyOffline
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.spottyfly.SpottyFlyBrowse
 import org.spotube.spotube.core.ui.theming.appBackground
@@ -197,7 +198,7 @@ fun SearchScreen(viewModel: SearchScreenViewModel = koinViewModel()) {
     val isExpanded =
         currentWindowWidthBreakpoint() isAtLeast WindowBreakpoints.Expanded && getPlatform().isDesktop()
 
-    val spottyFlyIdle = LocalSpottyFly.current != null && state.query.isBlank()
+    val spottyFlyIdle = LocalSpottyFly.current != null && (state.query.isBlank() || spottyFlyOffline())
 
     fun isTrackBlacklisted(track: MetadataTrack): Boolean {
         val trackIds = blacklistedTracks.map { it.id }.toSet()

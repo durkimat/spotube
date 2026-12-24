@@ -88,7 +88,7 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
                 contentPadding = PaddingValues(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(data?.genres.orEmpty()) { genre ->
+                items(data?.genres.orEmpty().takeIf { networkStatus == NetworkStatus.Online }.orEmpty().filter { spottyFlyPlayable(it.name) }) { genre ->
                     FilterChip(genre.name, genre.id == data?.selectedGenreId) { viewModel.selectGenre(genre.id) }
                 }
             }
@@ -98,6 +98,7 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
             onOpenJam = { navigation.navigateTo(Routes.Jam) },
         )
         val sections = data?.selectedGenreId?.let { data.browseSections[it] }.orEmpty()
+            .filter { spottyFlyPlayable(it.title) && it.items.isNotEmpty() }
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxWidth().weight(1f),
@@ -111,10 +112,11 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
                 }
             }
             item(key = "shortcuts") { Shortcuts(playlists, navigation) }
-            when (val current = state) {
+            // Without a connection the shelves lead nowhere, so only what still works is shown.
+            if (networkStatus == NetworkStatus.Online) when (val current = state) {
                 is HomeScreenState.Loading -> item(key = "loading") { PlaceholderRow() }
                 is HomeScreenState.Error -> item(key = "error") {
-                    Notice(current.message, stringResource(Res.string.spottyfly_retry), viewModel::refresh)
+                    SpottyFlyError(current.message, viewModel::refresh)
                 }
                 is HomeScreenState.Data -> {
                     if (current.genres.isEmpty() && current.featuredItems.isEmpty()) item(key = "empty") {

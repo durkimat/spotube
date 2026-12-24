@@ -18,6 +18,8 @@
 package org.spotube.spotube.modules.artist
 
 
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.spottyfly.SpottyFlyOfflinePage
 import org.spotube.spotube.core.ui.theming.appBackground
 import org.spotube.spotube.core.ui.misc.itemsWithUniqueKeys
 import org.spotube.spotube.core.ui.theming.AppIcon
@@ -136,7 +138,10 @@ fun ArtistScreen(
                 }
 
                 is ArtistScreenState.Error -> {
-                    ArtistErrorContent(
+                    if (LocalSpottyFly.current != null) SpottyFlyOfflinePage(
+                        matching = { track -> track.artists.any { it.id == viewModel.artistId } },
+                        onRetry = { viewModel.refresh() }
+                    ) else ArtistErrorContent(
                         message = currentState.message,
                         onRetry = { viewModel.refresh() }
                     )

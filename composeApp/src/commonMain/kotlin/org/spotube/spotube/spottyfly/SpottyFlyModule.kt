@@ -4,6 +4,11 @@
 
 package org.spotube.spotube.spottyfly
 
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import org.spotube.spotube.core.network.HttpClientFactory
+import org.spotube.spotube.core.network.connectivity.NetworkMonitor
+import org.spotube.spotube.core.network.connectivity.NetworkStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -15,10 +20,18 @@ import org.spotube.spotube.core.paths.Paths
 val spottyFlyModule = module {
     single { SpottyFlyPrefs("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
     single(createdAtStart = true) {
-        SpottyFlyDownloadIndex(
-            "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath(),
-            get<DownloadManager>().downloadsFlow,
-            CoroutineScope(SupervisorJob() + Dispatchers.Default),
-        )
+        val dir = "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        SpottyFlyCovers.dir = dir / "covers"
+        val index = SpottyFlyDownloadIndex(dir, get<DownloadManager>().downloadsFlow, scope)
+        val network = get<NetworkMonitor>()
+        val client = get<HttpClientFactory>().default
+        // Also catches up on songs downloaded before covers were kept, once there's a connection.
+        scope.launch {
+            combine(index.tracks, network.status) { tracks, status -> tracks to status }.collect { (tracks, status) ->
+                if (status == NetworkStatus.Online) SpottyFlyCovers.save(tracks, client)
+            }
+        }
+        index
     }
 }

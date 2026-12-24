@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -51,13 +52,18 @@ internal fun SpottyFlyBrowse(modifier: Modifier = Modifier) {
         Logger.withTag("SpottyFly").d(e) { "Couldn't load categories" }
         null
     }
-    LaunchedEffect(Unit) { genres = attempt { repository.genres() } ?: emptyList() }
+    LaunchedEffect(Unit) { genres = attempt { repository.genres() }.orEmpty().filter { spottyFlyPlayable(it.name) } }
     LaunchedEffect(openId) {
         sections = emptyList()
         val id = openId ?: return@LaunchedEffect
-        sections = attempt { repository.list(id)?.items } ?: emptyList()
+        sections = attempt { repository.list(id)?.items }.orEmpty()
+            .filter { spottyFlyPlayable(it.title) && it.items.isNotEmpty() }
     }
     SpottyFlyBack(openId != null) { openId = null }
+    if (spottyFlyOffline()) {
+        Words(stringResource(Res.string.spottyfly_needs_connection), 16, modifier.padding(16.dp), lines = 4)
+        return
+    }
 
     LazyColumn(
         modifier = modifier,

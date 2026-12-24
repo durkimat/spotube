@@ -2,6 +2,10 @@
 <resources>
     <!-- SpottyFly's own strings, kept apart from upstream's strings.xml so merges stay clean. -->
     <string name="spottyfly_menu">Menu</string>
+    <string name="spottyfly_needs_connection">You're offline. This needs a connection; your downloads still play.</string>
+    <string name="spottyfly_load_failed">Couldn't load this. Check your signal and try again.</string>
+    <string name="spottyfly_page_unavailable">This page can't load without a connection. Your downloaded songs from it still play.</string>
+    <string name="spottyfly_none_here">You haven't downloaded any of these songs.</string>
     <string name="spottyfly_tutorial_plugins_body">SpottyFly uses plugins for your music catalog and audio playback. Tap here to open the Plugins page.</string>
     <string name="spottyfly_name">SpottyFly</string>
     <string name="spottyfly_welcome_description">Built on Spotube, the open-source player.\nYour playlists, with music that still plays when the signal drops.</string>
