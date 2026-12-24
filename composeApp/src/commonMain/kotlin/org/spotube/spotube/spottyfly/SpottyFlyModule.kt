@@ -7,6 +7,7 @@ package org.spotube.spotube.spottyfly
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.spotube.spotube.core.network.HttpClientFactory
+import org.spotube.spotube.core.server.CacheManager
 import org.spotube.spotube.core.network.connectivity.NetworkMonitor
 import org.spotube.spotube.core.network.connectivity.NetworkStatus
 import kotlinx.coroutines.CoroutineScope
@@ -35,8 +36,24 @@ val spottyFlyModule = module {
         index
     }
     single {
-        val backups = SpottyFlyBackupServices(get())
-        SpottyFlyFallback(get<SpottyFlyPrefs>().backupSources, backups::get)
+        val prefs = get<SpottyFlyPrefs>()
+        val extras = SpottyFlyBackupServices(get())
+        val network = get<NetworkMonitor>()
+        val device = getOrNull<SpottyFlyDevice>()
+        SpottyFlySources(
+            saved = { prefs.sources.value },
+            backups = { prefs.backupSources.value },
+            services = extras::get,
+            levelFor = { download ->
+                val (wifi, mobile, downloads) = prefs.levels.value
+                if (download) downloads else if (device?.isMetered() == true) mobile else wifi
+            },
+            mayRefetch = { network.status.value == NetworkStatus.Online && device?.isMetered() != true },
+            dir = "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath(),
+        ).also { sources ->
+            val cache = get<CacheManager>()
+            CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { cache.committed.collect(sources::stored) }
+        }
     }
     single {
         val prefs = get<SpottyFlyPrefs>()

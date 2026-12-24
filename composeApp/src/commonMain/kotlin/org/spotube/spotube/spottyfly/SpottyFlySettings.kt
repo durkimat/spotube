@@ -10,6 +10,7 @@ import com.composeunstyled.Text
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import org.spotube.spotube.modules.settings.components.SelectionSettingCard
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.spotube.spotube.modules.plugin.PluginAbility
@@ -47,7 +48,14 @@ internal fun LazyListScope.spottyFlySettingsSection() {
             )
         })
     )
-    settingsSectionCard(items = listOf({ BackupSources() }))
+    settingsSectionCard(items = listOf({ MusicSources() }))
+    settingsSectionCard(
+        items = listOf(
+            { QualityChoice(0, stringResource(Res.string.spottyfly_quality_wifi)) },
+            { QualityChoice(1, stringResource(Res.string.spottyfly_quality_mobile)) },
+            { QualityChoice(2, stringResource(Res.string.spottyfly_quality_downloads)) },
+        )
+    )
     settingsSectionCard(
         items = listOf({ SpottyFlyUpdateStatus() })
     )
@@ -78,40 +86,79 @@ internal fun LazyListScope.spottyFlySettingsSection() {
     )
 }
 
-/** Which other audio plugins to try, in the order they were switched on. */
+/** The music sources, dragged into order of preference. */
 @Composable
-private fun BackupSources() {
+private fun MusicSources() {
     val prefs: SpottyFlyPrefs = koinInject()
     val plugins: PluginManager = koinInject()
     val installed by plugins.audioPlugins.collectAsState()
     val state by plugins.state.collectAsState()
-    val chosen by prefs.backupSources.collectAsState()
-    val main = (state as? PluginManagerStates.Data)?.selectedPlugins?.get(PluginAbility.AUDIO)
-    val others = installed.filter { it.id != main?.id }
-    // The order among the ones that are installed and not currently the main source.
-    val order = chosen.filter { id -> others.any { it.id == id } }
+    val saved by prefs.sources.collectAsState()
+    val backups by prefs.backupSources.collectAsState()
+    val main = (state as? PluginManagerStates.Data)?.selectedPlugins?.get(PluginAbility.AUDIO)?.id
+
+    val listed = saved ?: (listOfNotNull(main) + backups).map { SpottyFlySource(it, true) }
+    val known = listed.filter { source -> installed.any { it.id == source.id } }.distinctBy { it.id }
+    var rows = known + installed.filter { plugin -> known.none { it.id == plugin.id } }
+        .map { SpottyFlySource(it.id, false) }
+    // A source picked on the plugins page leads the list.
+    rows.firstOrNull { it.id == main }?.let { rows = listOf(it.copy(on = true)) + (rows - it) }
+
+    fun save(value: List<SpottyFlySource>) {
+        if (value.none { it.on }) return
+        prefs.setSources(value)
+        val first = value.first { it.on }.id
+        if (first != main) installed.firstOrNull { it.id == first }?.let {
+            plugins.setSelectedPlugin(PluginAbility.AUDIO, it)
+        }
+    }
+
     Column {
         Text(
-            stringResource(Res.string.spottyfly_backup_title),
+            stringResource(Res.string.spottyfly_sources_title),
             Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
             style = AppTheme.typography.titleSmall,
         )
         Text(
-            if (others.isEmpty()) stringResource(Res.string.spottyfly_backup_none)
-            else stringResource(Res.string.spottyfly_backup_help, main?.name.orEmpty()),
+            stringResource(Res.string.spottyfly_sources_help),
             Modifier.padding(16.dp),
             style = AppTheme.typography.bodySmall,
             color = AppTheme.colors.onSurfaceVariant,
         )
-        others.forEach { plugin ->
-            val position = order.indexOf(plugin.id)
+        SpottyFlyDragList(
+            rows,
+            key = { it.id },
+            // Switched-off sources drop to the bottom, so the order shown is the order used.
+            onMoved = { moved -> save(moved.sortedByDescending { it.on }) },
+        ) { source ->
             SwitchSettingCard(
-                title = plugin.name,
-                subtitle = if (position < 0) stringResource(Res.string.spottyfly_backup_off)
-                else stringResource(Res.string.spottyfly_backup_position, position + 1),
-                checked = position >= 0,
-                onCheckedChange = { prefs.setBackupSource(plugin.id, it) },
+                title = installed.firstOrNull { it.id == source.id }?.name ?: source.id,
+                subtitle = if (!source.on) stringResource(Res.string.spottyfly_sources_off)
+                else stringResource(Res.string.spottyfly_sources_position, rows.filter { it.on }.indexOf(source) + 1),
+                checked = source.on,
+                onCheckedChange = { on ->
+                    save(rows.map { if (it.id == source.id) it.copy(on = on) else it }.sortedByDescending { it.on })
+                },
             )
         }
     }
+}
+
+@Composable
+private fun QualityChoice(at: Int, title: String) {
+    val prefs: SpottyFlyPrefs = koinInject()
+    val levels by prefs.levels.collectAsState()
+    val names = mapOf(
+        SpottyFlyLevel.DataSaver to stringResource(Res.string.spottyfly_level_saver),
+        SpottyFlyLevel.High to stringResource(Res.string.spottyfly_level_high),
+        SpottyFlyLevel.Lossless to stringResource(Res.string.spottyfly_level_lossless),
+    )
+    SelectionSettingCard(
+        title = title,
+        subtitle = names.getValue(levels[at]),
+        selectedOption = levels[at],
+        options = SpottyFlyLevel.entries,
+        optionLabel = { names.getValue(it) },
+        onOptionSelected = { prefs.setLevel(at, it) },
+    )
 }
