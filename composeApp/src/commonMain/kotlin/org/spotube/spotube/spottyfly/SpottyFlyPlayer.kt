@@ -18,8 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.composeunstyled.AnchorAlignment
-import com.composeunstyled.AnchorSide
 import org.jetbrains.compose.resources.stringResource
 import org.spotube.millennium.theme.MillenniumTheme
 import org.spotube.spotube.core.audioplayer.LoopState
@@ -27,7 +25,6 @@ import org.spotube.spotube.modules.shell.PlayerHeartButton
 import org.spotube.spotube.modules.shell.PlayerSeekBar
 import org.spotube.spotube.modules.shell.PlayerUiState
 import org.spotube.spotube.modules.shell.formatPlayerTime
-import org.spotube.spotube.modules.shell.output.AudioOutputButton
 import org.spotube.spotube.resources.iconsax.*
 import spotube.composeapp.generated.resources.*
 
@@ -155,7 +152,7 @@ internal fun SpottyFlyPlayerBody(
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AudioOutputButton(side = AnchorSide.Top, alignment = AnchorAlignment.Start)
+                SpottyFlyDevicesButton()
                 Spacer(Modifier.weight(1f))
                 RoundButton(Iconsax.IconsaxMusicFilter, stringResource(Res.string.queue_title), onClick = onQueue)
             }

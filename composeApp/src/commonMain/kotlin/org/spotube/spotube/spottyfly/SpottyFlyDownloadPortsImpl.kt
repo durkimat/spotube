@@ -22,6 +22,7 @@ import org.spotube.spotube.modules.downloads.DownloadedTracks
 interface SpottyFlyDevice {
     fun isMetered(): Boolean
     fun showWork(done: Int, total: Int?)
+    fun openBluetoothSettings()
 }
 
 internal class AppDownloadPorts(private val koin: Scope) : SpottyFlyDownloadPorts {

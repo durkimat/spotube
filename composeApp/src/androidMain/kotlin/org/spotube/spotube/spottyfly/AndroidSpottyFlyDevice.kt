@@ -15,6 +15,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -34,6 +35,14 @@ class AndroidSpottyFlyDevice(private val context: Context) : SpottyFlyDevice {
 
     override fun isMetered(): Boolean =
         context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
+
+    override fun openBluetoothSettings() {
+        try {
+            context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            Logger.withTag("SpottyFly").w(e) { "Couldn't open Bluetooth settings" }
+        }
+    }
 
     override fun showWork(done: Int, total: Int?) {
         val service = Intent(context, SpottyFlyDownloadService::class.java)

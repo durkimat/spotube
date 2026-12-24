@@ -57,8 +57,10 @@ internal fun SpottyFlyBottomBar(
         ui?.standardLibrary = false
         libraryState.onTabSelected(LibraryTab.Playlists)
     }
+    Column(modifier.background(colors.background)) {
+    SpottyFlySpeakerBanner()
     Row(
-        modifier = modifier.background(colors.background).navigationBarsPadding()
+        modifier = Modifier.fillMaxWidth().navigationBarsPadding()
             .padding(top = 8.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.SpaceAround,
     ) {
@@ -78,6 +80,7 @@ internal fun SpottyFlyBottomBar(
             navigator.navigate(Routes.Library)
             libraryState.showCreatePlaylist()
         }
+    }
     }
 }
 
