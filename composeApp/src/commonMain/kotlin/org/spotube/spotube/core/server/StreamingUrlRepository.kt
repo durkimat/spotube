@@ -17,7 +17,9 @@
 
 package org.spotube.spotube.core.server
 
-import org.spotube.spotube.spottyfly.SpottyFlyFallback
+import org.spotube.spotube.spottyfly.SpottyFlySources
+import org.spotube.spotube.spottyfly.SpottyFlyOffer
+import org.spotube.spotube.spottyfly.spottyFlyPick
 import io.github.reactivecircus.cache4k.Cache
 import org.spotube.plugin_interfaces.plugin_apis.audio.AudioSource
 import org.spotube.plugin_interfaces.plugin_apis.audio.AudioFormat
@@ -86,7 +88,7 @@ class StreamingUrlRepository(
     private val matchedTracksRepository: TrackSourceRepository,
     private val settingsRepository: UserSettingsSource,
     private val streamUrlCacheTtlMs: Long = 20.minutes.inWholeMilliseconds,
-    private val fallback: SpottyFlyFallback? = null) : KoinComponent {
+    private val sources: SpottyFlySources? = null) : KoinComponent {
 
     private data class InFlightKey(
         val trackId: String,
@@ -144,35 +146,81 @@ class StreamingUrlRepository(
             return null
         }
 
-        val candidates = fallback?.candidates(trackId, audioPlugin) ?: listOf(audioPlugin)
-        if (candidates.size == 1) {
-            return resolveWith(audioPlugin, matchedTracksRepository, track, forceRefresh, request)
+        val sources = sources ?: return resolveWith(audioPlugin, track, forceRefresh, request)
+        return resolveByLevel(sources, audioPlugin, track, forceRefresh, request)
+    }
+
+    /** SpottyFly: the quality asked for picks the copy, and the user's source order breaks ties. */
+    private suspend fun resolveByLevel(
+        sources: SpottyFlySources,
+        main: org.spotube.spotube.core.zipline.PluginService,
+        track: MetadataTrack,
+        forceRefresh: Boolean,
+        request: StreamRequest?
+    ): StreamInfo? = sources.turnFor(track.id).withLock {
+        val trackId = track.id
+        val settings = settingsRepository.userSettings.value
+        val level = sources.level(download = request != null)
+        val format = request?.format ?: settings.streamingMusicFormat
+        val candidates = sources.candidates(trackId, main)
+        if (request == null && !forceRefresh) {
+            val cached = getCachedStreamUrlEntry(trackId)
+            if (cached != null && cached.preferredQuality == level.nominal &&
+                cached.expiresAtMs > Clock.System.now().toEpochMilliseconds() &&
+                candidates.any { it.pluginId == cached.pluginId }
+            ) return@withLock StreamInfo(cached.url, cached.protocol, cached.codec, cached.container)
         }
-        for (candidate in candidates) {
-            // Only the main plugin's matches are remembered, so a backup can't overwrite a choice.
-            val matches = if (candidate.pluginId == audioPlugin.pluginId) matchedTracksRepository else NoTrackSources
+
+        class Found(val info: StreamInfo, val source: AudioSource.Streamed, val stream: AudioStream)
+
+        val offer = sources.choose(trackId, level, candidates) { plugin ->
+            var chosen: Triple<AudioSource.Streamed, AudioStream, org.spotube.spotube.spottyfly.SpottyFlyRank>? = null
             val info = try {
                 withTimeoutOrNull(BACKUP_SOURCE_TIMEOUT) {
-                    resolveWith(candidate, matches, track, forceRefresh, request)
+                    resolveUncached(
+                        // Only the main source's matches are remembered, so another can't overwrite a choice.
+                        matches = if (plugin.pluginId == main.pluginId) matchedTracksRepository else NoTrackSources,
+                        track = track,
+                        audioPlugin = plugin,
+                        preferredFormat = format,
+                        preferredQuality = level.nominal,
+                        useUrlCache = false,
+                        select = { source, origin ->
+                            val streams = if (request?.progressiveOnly == true) {
+                                source.streams.filter { it.protocol == StreamProtocol.PROGRESSIVE }
+                            } else source.streams
+                            val picked = spottyFlyPick(streams, level, request?.format?.container)
+                            logger.i {
+                                "[Resolve $trackId] ${plugin.pluginId} ($origin) offers for $level: " +
+                                    streams.joinToString("; ") { it.describeForLog() } +
+                                    " -> ${picked?.first?.describeForLog()} tier=${picked?.second?.tier}"
+                            }
+                            chosen = picked?.let { Triple(source, it.first, it.second) }
+                            picked?.first
+                        })
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logger.w(e) { "[Resolve $trackId] source ${candidate.pluginId} failed" }
+                logger.w(e) { "[Resolve $trackId] source ${plugin.pluginId} failed" }
                 null
             }
-            if (info != null) {
-                fallback?.worked(trackId, candidate.pluginId)
-                return info
-            }
-            logger.w { "[Resolve $trackId] nothing from ${candidate.pluginId}, trying the next source" }
+            val (source, stream, rank) = chosen ?: return@choose null
+            info?.let { SpottyFlyOffer(Found(it, source, stream), rank, plugin.pluginId) }
+        } ?: return@withLock null
+
+        val found = offer.value
+        if (request == null) {
+            cacheStreamInfo(trackId, found.info, format, level.nominal, found.source, found.stream, offer.pluginId)
         }
-        return null
+        found.info
     }
+
+    /** SpottyFly: the cached copy is poorer than what is now wanted and can be fetched again. */
+    fun isCachedBelowWanted(trackId: String): Boolean = sources?.isCachedBelow(trackId) == true
 
     private suspend fun resolveWith(
         audioPlugin: org.spotube.spotube.core.zipline.PluginService,
-        matches: TrackSourceRepository,
         track: MetadataTrack,
         forceRefresh: Boolean,
         request: StreamRequest?
@@ -243,7 +291,7 @@ class StreamingUrlRepository(
                 val deferred = created!!
                 try {
                     val result = resolveUncached(
-                        matches = matches,
+                        matches = matchedTracksRepository,
                         track = track,
                         audioPlugin = audioPlugin,
                         preferredFormat = preferredFormat,
@@ -269,7 +317,7 @@ class StreamingUrlRepository(
         }
 
         return resolveUncached(
-            matches = matches,
+            matches = matchedTracksRepository,
             track = track,
             audioPlugin = audioPlugin,
             preferredFormat = preferredFormat,
@@ -506,11 +554,11 @@ class StreamingUrlRepository(
 
     /** The audio we resolved for [trackId] was refused, so another source should have a go. */
     fun sourceFailed(trackId: String) {
-        fallback?.failed(trackId)
+        sources?.failed(trackId)
     }
 
     suspend fun invalidateCachedAlternatives(trackId: String) {
-        fallback?.forget(trackId)
+        sources?.pin(trackId)
         alternativesCache.invalidate(trackId)
     }
 

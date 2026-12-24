@@ -44,14 +44,41 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
         else emptyList()
     )
 
-    /** Ids of the audio plugins to try when the main one fails, in the order to try them. */
+    /** The backup sources chosen in builds before the ordered list; they seed it. */
     val backupSources: StateFlow<List<String>> = _backupSources.asStateFlow()
 
-    fun setBackupSource(id: String, on: Boolean) {
-        val value = _backupSources.value - id + (if (on) listOf(id) else emptyList())
+    private val sourceList = dir / "sources"
+    private val _sources = MutableStateFlow(
+        if (fileSystem.exists(sourceList)) fileSystem.read(sourceList) { readUtf8() }.lines()
+            .filter { it.isNotBlank() }
+            .map { SpottyFlySource(it.removePrefix("-"), !it.startsWith("-")) }
+        else null
+    )
+
+    /** The music sources in order of preference, or null if the list has never been changed. */
+    val sources: StateFlow<List<SpottyFlySource>?> = _sources.asStateFlow()
+
+    fun setSources(value: List<SpottyFlySource>) {
         fileSystem.createDirectories(dir)
-        fileSystem.write(backups) { writeUtf8(value.joinToString("\n")) }
-        _backupSources.value = value
+        fileSystem.write(sourceList) { writeUtf8(value.joinToString("\n") { if (it.on) it.id else "-" + it.id }) }
+        _sources.value = value
+    }
+
+    private val levelsFile = dir / "quality"
+    private val _levels = MutableStateFlow(
+        (if (fileSystem.exists(levelsFile)) fileSystem.read(levelsFile) { readUtf8() }.lines() else emptyList()).let { lines ->
+            List(3) { at -> SpottyFlyLevel.entries.firstOrNull { it.name == lines.getOrNull(at) } ?: SpottyFlyLevel.High }
+        }
+    )
+
+    /** Quality for streaming on Wi-Fi, streaming on mobile data, and downloads. */
+    val levels: StateFlow<List<SpottyFlyLevel>> = _levels.asStateFlow()
+
+    fun setLevel(at: Int, level: SpottyFlyLevel) {
+        val value = _levels.value.toMutableList().also { it[at] = level }
+        fileSystem.createDirectories(dir)
+        fileSystem.write(levelsFile) { writeUtf8(value.joinToString("\n") { it.name }) }
+        _levels.value = value
     }
 
     private val assistant = dir / "music_assistant"

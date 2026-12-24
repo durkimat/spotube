@@ -87,6 +87,12 @@ internal fun SpottyFlyCollectionHeader(
         RemoveDownloadsDialog(
             count,
             onDismiss = { toRemove = null },
+            onAgain = if (downloader.canFetchNow()) {
+                {
+                    toRemove = null
+                    if (list != null) downloader.launchRedownload(list)
+                }
+            } else null,
             onConfirm = {
                 toRemove = null
                 // Not tied to this page: leaving it mustn't stop the removal halfway.
@@ -182,7 +188,7 @@ private fun DownloadStatusLine(progress: SpottyFlyListProgress, onRetry: () -> U
 }
 
 @Composable
-private fun RemoveDownloadsDialog(count: Int, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+private fun RemoveDownloadsDialog(count: Int, onDismiss: () -> Unit, onAgain: (() -> Unit)?, onConfirm: () -> Unit) {
     MillenniumDialog(visible = true, onDismissRequest = onDismiss) {
         MillenniumDialogHeader {
             MillenniumDialogTitle(text = stringResource(Res.string.spottyfly_remove_title))
@@ -193,6 +199,13 @@ private fun RemoveDownloadsDialog(count: Int, onDismiss: () -> Unit, onConfirm: 
                 else stringResource(Res.string.spottyfly_remove_body, count),
                 14,
                 lines = 6,
+            )
+            if (count > 0 && onAgain != null) Words(
+                stringResource(Res.string.spottyfly_again),
+                14,
+                Modifier.padding(top = 16.dp).clickable(onClick = onAgain),
+                color = MillenniumTheme.colors.accent,
+                lines = 3,
             )
         }
         MillenniumDialogFooter {

@@ -179,6 +179,23 @@ class SpottyFlyDownloader(
         scope.launch { turnOff(list) }
     }
 
+    /** Whether a song removed now could be fetched again straight away. */
+    fun canFetchNow(): Boolean = ports.network.value == NetworkStatus.Online &&
+        (!ports.isMetered() || ports.allowMobileData.value)
+
+    /** Fetches a list's songs afresh, for instance after choosing better quality. */
+    suspend fun redownload(list: SpottyFlyListId) {
+        // Never delete what can't be replaced.
+        if (!canFetchNow()) return
+        val shown = _lists.value.firstOrNull { it.list == list }?.tracks ?: return
+        turnOff(list)
+        turnOn(list, shown)
+    }
+
+    fun launchRedownload(list: SpottyFlyListId) {
+        scope.launch { redownload(list) }
+    }
+
     suspend fun retryFailed() {
         lock.withLock { attempts.clear(); retryAt.clear() }
         wake.trySend(Unit)

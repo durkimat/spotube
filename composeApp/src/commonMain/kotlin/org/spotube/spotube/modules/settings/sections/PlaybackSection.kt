@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.settings.sections
 
 
+import org.spotube.spotube.spottyfly.SPOTTYFLY_LEVELS
 import org.spotube.spotube.core.audioplayer.crossfade.CROSSFADE_MAX_SECONDS
 import org.spotube.spotube.modules.settings.components.StepSliderSettingCard
 import org.spotube.spotube.core.audioplayer.crossfade.CROSSFADE_SECONDS_OPTIONS
@@ -75,6 +76,8 @@ internal fun LazyListScope.playbackSection(
         current = settings.streamingMusicQuality)
 
     val cards: List<@Composable () -> Unit> = buildList {
+        // SpottyFly: quality levels replace the format and bitrate choices.
+        if (!SPOTTYFLY_LEVELS) {
         add {
             SelectionSettingCard(
                 title = stringResource(Res.string.settings_streaming_format_title),
@@ -116,6 +119,7 @@ internal fun LazyListScope.playbackSection(
                     }
                 }
             )
+        }
         }
         add {
             val isEqualizerOpen by settingsViewModel.isEqualizerOpen.collectAsStateWithLifecycle()

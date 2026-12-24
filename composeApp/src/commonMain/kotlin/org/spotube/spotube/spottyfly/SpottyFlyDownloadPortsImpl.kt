@@ -58,7 +58,7 @@ internal class AppDownloadPorts(private val koin: Scope) : SpottyFlyDownloadPort
 
     override fun forget(trackIds: Set<String>) = index.remove(trackIds)
 
-    override fun sourceFailed(trackId: String) = koin.get<SpottyFlyFallback>().failed(trackId)
+    override fun sourceFailed(trackId: String) = koin.get<SpottyFlySources>().failed(trackId)
 
     // Looked up when first needed: it pulls in the player, which needn't start just for this.
     override suspend fun fetch(list: SpottyFlyListId): List<MetadataTrack> =

@@ -1,0 +1,147 @@
+package org.spotube.spotube.spottyfly
+
+import co.touchlab.kermit.Logger
+import kotlinx.coroutines.test.runTest
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.dsl.module
+import org.spotube.plugin_interfaces.plugin_apis.audio.AudioSource
+import org.spotube.plugin_interfaces.plugin_apis.audio.AudioStream
+import org.spotube.spotube.core.server.FakeAudioAPI
+import org.spotube.spotube.core.server.FakeAudioPluginService
+import org.spotube.spotube.core.server.FakeAudioPluginSource
+import org.spotube.spotube.core.server.FakeStreamingAudioPlayerQueue
+import org.spotube.spotube.core.server.FakeTrackSourceRepository
+import org.spotube.spotube.core.server.FakeUserSettingsSource
+import org.spotube.spotube.core.server.StreamingUrlRepository
+import org.spotube.spotube.core.ui.component.previewTracks
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class SpottyFlySourcesTest {
+    private val track = previewTracks().first()
+
+    private fun lossy(url: String, kbps: Int, container: String = "webm") =
+        AudioStream.Lossy(url = url, codec = "opus", bitrate = kbps * 1000, container = container)
+    private fun flac(url: String, rate: Int = 44_100) =
+        AudioStream.Lossless(url = url, codec = "flac", container = "flac", sampleRate = rate, channels = 2)
+
+    private fun source(name: String, vararg streams: AudioStream) = FakeAudioPluginService(
+        name,
+        FakeAudioAPI(onGetStreamsByTrack = {
+            listOf(AudioSource.Streamed(name, "t", "a", null, emptyList(), null, 1f, streams.toList()))
+        }),
+    )
+
+    private var level = SpottyFlyLevel.High
+    private var refetch = true
+
+    private fun sources(vararg others: FakeAudioPluginService) = SpottyFlySources(
+        saved = { null },
+        backups = { others.map { it.pluginId } },
+        services = { ids -> ids.map { id -> others.first { it.pluginId == id } } },
+        levelFor = { level },
+        mayRefetch = { refetch },
+    )
+
+    private suspend fun url(sources: SpottyFlySources, main: FakeAudioPluginService) = StreamingUrlRepository(
+        pluginManager = FakeAudioPluginSource(main),
+        audioPlayerQueue = FakeStreamingAudioPlayerQueue(),
+        matchedTracksRepository = FakeTrackSourceRepository(),
+        settingsRepository = FakeUserSettingsSource(),
+        sources = sources,
+    ).resolveStreamInfo(track)?.url
+
+    @BeforeTest
+    fun setup() {
+        startKoin { modules(module { factory { (tag: String?) -> Logger.withTag(tag ?: "test") } }) }
+    }
+
+    @AfterTest
+    fun teardown() = stopKoin()
+
+    @Test
+    fun aLaterSourceWithTheQualityBeatsAnEarlierOneWithout() = runTest {
+        val first = source("first", lossy("first128", 128))
+        val second = source("second", lossy("second256", 256), lossy("second96", 96))
+        assertEquals("second256", url(sources(second), first))
+    }
+
+    @Test
+    fun theOrderDecidesBetweenSourcesThatBothMeetIt() = runTest {
+        var asked = 0
+        val first = source("first", lossy("first256", 256))
+        val second = FakeAudioPluginService("second", FakeAudioAPI(onGetStreamsByTrack = { asked++; emptyList() }))
+        assertEquals("first256", url(sources(second), first))
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun withNothingAtTheLevelTheBestBelowIsUsedAndBiggerIsLast() = runTest {
+        val flacOnly = source("flac", flac("big"))
+        val low = source("low", lossy("low96", 96), lossy("low160", 160))
+        val lower = source("lower", lossy("other192", 192))
+        // The order of the sources comes before how far below they are.
+        assertEquals("low160", url(sources(low, lower), flacOnly))
+        assertEquals("big", url(sources(), flacOnly))
+    }
+
+    @Test
+    fun losslessTakesCdQualityFromWhicheverSourceHasIt() = runTest {
+        level = SpottyFlyLevel.Lossless
+        val first = source("first", lossy("first320", 320))
+        val second = source("second", flac("hires", 192_000), flac("cd"))
+        assertEquals("cd", url(sources(second), first))
+        assertEquals("first320", url(sources(), first))
+    }
+
+    @Test
+    fun dataSaverAvoidsLargerCopies() = runTest {
+        level = SpottyFlyLevel.DataSaver
+        val first = source("first", lossy("big", 256), lossy("tiny", 48), lossy("saver", 128))
+        assertEquals("saver", url(sources(), first))
+    }
+
+    @Test
+    fun aRefusedSourceGivesWayToAnother() = runTest {
+        val first = source("first", lossy("first", 256))
+        val second = source("second", lossy("second", 256))
+        val sources = sources(second)
+        assertEquals("first", url(sources, first))
+        sources.failed(track.id)
+        assertEquals("second", url(sources, first))
+    }
+
+    @Test
+    fun aHandPickedVersionStaysOnTheMainSource() = runTest {
+        val first = source("first", lossy("mine", 128))
+        val second = source("second", lossy("better", 256))
+        val sources = sources(second)
+        sources.pin(track.id)
+        assertEquals("mine", url(sources, first))
+    }
+
+    @Test
+    fun cachedSongsAreFetchedAgainOnlyForBetterQualityAndOnAFreeConnection() = runTest {
+        val sources = sources()
+        assertEquals(false, sources.isCachedBelow("old"))
+        level = SpottyFlyLevel.Lossless
+        assertEquals(true, sources.isCachedBelow("old"))
+        url(sources, source("first", flac("cd")))
+        sources.stored(track.id)
+        assertEquals(false, sources.isCachedBelow(track.id))
+        refetch = false
+        assertEquals(false, sources.isCachedBelow("old"))
+    }
+
+    @Test
+    fun bitratesInKilobitsAreUnderstood() {
+        val small = AudioStream.Lossy(url = "u", codec = "mp3", bitrate = 256, container = "mp3")
+        assertEquals(0, spottyFlyRank(small, SpottyFlyLevel.High).tier)
+        // For downloads, a file type that keeps its tags wins between copies of about the same size.
+        val picked = spottyFlyPick(listOf(lossy("webm", 160), lossy("m4a", 128, "mp4")), SpottyFlyLevel.High, "mp4")
+        assertEquals("m4a", picked?.first?.url)
+    }
+}

@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.settings.sections
 
 
+import org.spotube.spotube.spottyfly.SPOTTYFLY_LEVELS
 import org.spotube.millennium.composables.MillenniumButton
 import org.spotube.millennium.composables.MillenniumButtonStyle
 import org.spotube.millennium.composables.MillenniumIconButton
@@ -83,7 +84,7 @@ internal fun LazyListScope.downloadsSection(
         settingsSectionHeader(Res.string.settings_section_downloads)
     }
     settingsSectionCard(
-        items = listOf(
+        items = listOf<@Composable () -> Unit>(
             {
                 SelectionSettingCard(
                     title = stringResource(Res.string.settings_download_storage_title),
@@ -179,6 +180,8 @@ internal fun LazyListScope.downloadsSection(
                     }
                 )
             })
+            // SpottyFly: its quality levels replace the format and quality choices, the last two.
+            .let { if (SPOTTYFLY_LEVELS) it.dropLast(2) else it }
     )
 }
 
