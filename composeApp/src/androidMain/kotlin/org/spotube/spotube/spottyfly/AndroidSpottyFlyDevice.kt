@@ -19,7 +19,9 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import co.touchlab.kermit.Logger
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.spotube.spotube.core.i18n.getString
 import org.spotube.spotube.R
@@ -41,6 +43,19 @@ class AndroidSpottyFlyDevice(private val context: Context) : SpottyFlyDevice {
             context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) {
             Logger.withTag("SpottyFly").w(e) { "Couldn't open Bluetooth settings" }
+        }
+    }
+
+    override fun install(file: String) {
+        try {
+            val uri = FileProvider.getUriForFile(context, context.packageName + ".spottyfly.updates", File(file))
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            )
+        } catch (e: Exception) {
+            Logger.withTag("SpottyFly").w(e) { "Couldn't open the installer" }
         }
     }
 

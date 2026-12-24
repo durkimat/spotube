@@ -49,6 +49,9 @@ internal fun LazyListScope.spottyFlySettingsSection() {
     )
     settingsSectionCard(items = listOf({ BackupSources() }))
     settingsSectionCard(
+        items = listOf({ SpottyFlyUpdateStatus() })
+    )
+    settingsSectionCard(
         items = listOf({
             val prefs: SpottyFlyPrefs = koinInject()
             val server by prefs.musicAssistant.collectAsState()

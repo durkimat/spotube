@@ -93,4 +93,16 @@
     <string name="spottyfly_assistant_token">Music Assistant token</string>
     <string name="spottyfly_assistant_token_help">In Music Assistant: your profile, then create a long-lived token</string>
     <string name="spottyfly_assistant_token_saved">Saved</string>
+    <string name="spottyfly_update_row">SpottyFly build %1$d</string>
+    <string name="spottyfly_update_tap">Tap to check for a new build</string>
+    <string name="spottyfly_update_checking">Checking...</string>
+    <string name="spottyfly_update_current">You have the latest build. Tap to check again.</string>
+    <string name="spottyfly_update_waiting">Build %1$d is available. Tap to download it on mobile data.</string>
+    <string name="spottyfly_update_downloading">Downloading build %1$d: %2$d%%</string>
+    <string name="spottyfly_update_tap_install">Build %1$d is ready. Tap to install.</string>
+    <string name="spottyfly_update_failed">Couldn't check for updates. Tap to try again.</string>
+    <string name="spottyfly_update_title">Update ready</string>
+    <string name="spottyfly_update_ready">Build %1$d has been downloaded. Android will ask before installing it.</string>
+    <string name="spottyfly_update_later">Later</string>
+    <string name="spottyfly_update_install">Install</string>
 </resources>

@@ -127,7 +127,7 @@ private fun Section(title: String) {
 }
 
 @Composable
-private fun DeviceRow(
+internal fun DeviceRow(
     name: String,
     detail: String?,
     modifier: Modifier = Modifier.fillMaxWidth(),
