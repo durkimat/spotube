@@ -663,7 +663,7 @@ class MediaBrowseHelper(
 
     private suspend fun buildStreamingUrl(trackId: String): String? {
         val settings = settingsRepository.userSettings.first()
-        val port = settings.playbackProxyServerPort
+        val port = org.spotube.spotube.core.server.ActiveProxyPort.value ?: settings.playbackProxyServerPort
         if (port == 0) return null
         return "http://127.0.0.1:$port/stream/$trackId"
     }

@@ -59,7 +59,7 @@ class HomeScreenRepository(
         scope.launch {
             pluginManager.selectedMetadataPlugin
                 .filterNotNull()
-                .flatMapLatest { it.loggedInFlow }
+                .flatMapLatest { plugin -> plugin.loggedInFlow.map { plugin to it } }
                 .distinctUntilChanged()
                 .collect {
                     invalidateCaches()

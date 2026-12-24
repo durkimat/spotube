@@ -18,6 +18,8 @@
 package org.spotube.spotube.core.ui.component
 
 
+import org.spotube.spotube.spottyfly.ClearableFieldPadding
+import org.spotube.spotube.spottyfly.ClearableField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -239,13 +241,15 @@ private fun AdaptiveBottomSheetContent(
 
             if (filter != null) {
                 Spacer(modifier = Modifier.height(8.dp))
-                MillenniumTextField(
-                    state = queryState,
-                    label = "",
-                    placeholder = stringResource(Res.string.search_filter_placeholder),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp))
+                ClearableField(queryState, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) { fieldModifier ->
+                    MillenniumTextField(
+                        state = queryState,
+                        label = "",
+                        placeholder = stringResource(Res.string.search_filter_placeholder),
+                        modifier = fieldModifier,
+                        contentPadding = ClearableFieldPadding,
+                    )
+                }
             }
 
             val dropdownListState = androidx.compose.foundation.lazy.rememberLazyListState()

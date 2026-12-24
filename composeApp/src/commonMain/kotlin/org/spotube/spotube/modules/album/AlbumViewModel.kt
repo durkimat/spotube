@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.album
 
+import kotlinx.coroutines.flow.map
 import org.spotube.spotube.spottyfly.spottyFlyStartRadio
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -148,7 +149,7 @@ class AlbumViewModel(
         viewModelScope.launch {
             repository.pluginManager.selectedMetadataPlugin
                 .filterNotNull()
-                .flatMapLatest { it.loggedInFlow }
+                .flatMapLatest { plugin -> plugin.loggedInFlow.map { plugin to it } }
                 .distinctUntilChanged()
                 .collect {
                     loadInitialData()

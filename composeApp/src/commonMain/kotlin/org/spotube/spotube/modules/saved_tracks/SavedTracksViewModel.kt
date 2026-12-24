@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.saved_tracks
 
+import kotlinx.coroutines.flow.map
 import org.spotube.spotube.spottyfly.spottyFlyStartRadio
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -143,7 +144,7 @@ class SavedTracksViewModel(
             combine(
                 repository.pluginManager.selectedMetadataPlugin
                     .filterNotNull()
-                    .flatMapLatest { it.loggedInFlow }
+                    .flatMapLatest { plugin -> plugin.loggedInFlow.map { plugin to it } }
                     .distinctUntilChanged(),
                 repository.libraryChanges
             ) { _, _ -> }.collect {

@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.search
 
 
+import org.spotube.spotube.spottyfly.ClearableField
 import org.spotube.spotube.spottyfly.FilterChip
 import org.spotube.spotube.spottyfly.SpottyFlySearchResults
 import org.spotube.spotube.spottyfly.SpottyFlySongActions
@@ -586,53 +587,58 @@ private fun SearchBar(
         }
     }
 
-    MillenniumAutocomplete(
-        state = searchState,
-        suggestions = recentSearchSuggestions,
-        onSuggestionSelected = onRecentSearchClick,
-        suggestionLabel = { it },
-        leadingContent = {
-            AppIcon(
-                imageVector = Iconsax.InconsaxClock,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = AppTheme.colors.onSurfaceVariant
-            )
-        },
-        placeholder = stringResource(Res.string.search_placeholder),
-        modifier = Modifier
+    ClearableField(
+        searchState,
+        Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .padding(bottom = 8.dp),
-        menuHeader = if (hasRecentSearchSuggestions) {
-            {
-                MillenniumListTile(
-                    title = {
-                        MillenniumText(
-                            text = stringResource(Res.string.search_clear_history),
-                            color = AppTheme.colors.error,
-                            style = AppTheme.typography.bodyMedium
-                        )
-                    },
-                    leading = {
-                        AppIcon(
-                            imageVector = Iconsax.IconsaxTrash,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = AppTheme.colors.error
-                        )
-                    },
-                    onClick = onClearAllRecentSearches,
-                    minimumHeight = 36.dp,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    leadingSpacing = 8.dp,
-                    shape = AppTheme.shapes.small
+            .padding(bottom = 8.dp)
+    ) { fieldModifier ->
+        MillenniumAutocomplete(
+            state = searchState,
+            suggestions = recentSearchSuggestions,
+            onSuggestionSelected = onRecentSearchClick,
+            suggestionLabel = { it },
+            leadingContent = {
+                AppIcon(
+                    imageVector = Iconsax.InconsaxClock,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = AppTheme.colors.onSurfaceVariant
                 )
+            },
+            placeholder = stringResource(Res.string.search_placeholder),
+            modifier = fieldModifier,
+            menuHeader = if (hasRecentSearchSuggestions) {
+                {
+                    MillenniumListTile(
+                        title = {
+                            MillenniumText(
+                                text = stringResource(Res.string.search_clear_history),
+                                color = AppTheme.colors.error,
+                                style = AppTheme.typography.bodyMedium
+                            )
+                        },
+                        leading = {
+                            AppIcon(
+                                imageVector = Iconsax.IconsaxTrash,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = AppTheme.colors.error
+                            )
+                        },
+                        onClick = onClearAllRecentSearches,
+                        minimumHeight = 36.dp,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        leadingSpacing = 8.dp,
+                        shape = AppTheme.shapes.small
+                    )
+                }
+            } else {
+                null
             }
-        } else {
-            null
-        }
-    )
+        )
+    }
 }
 
 @Composable

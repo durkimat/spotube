@@ -91,11 +91,14 @@ private fun ColumnScope.BelowHeader(entry: NavEntry<NavKey>) {
 private fun ColumnScope.DownloadSearch() {
     val query = rememberTextFieldState()
     val text = query.text.toString()
-    MillenniumTextField(
-        state = query,
-        placeholder = stringResource(Res.string.spottyfly_search_downloads),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-    )
+    ClearableField(query, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { fieldModifier ->
+        MillenniumTextField(
+            state = query,
+            placeholder = stringResource(Res.string.spottyfly_search_downloads),
+            modifier = fieldModifier,
+            contentPadding = ClearableFieldPadding,
+        )
+    }
     SpottyFlyOfflineNotice(Modifier.padding(vertical = 8.dp))
     Box(Modifier.weight(1f)) {
         Downloaded(matching = { track ->

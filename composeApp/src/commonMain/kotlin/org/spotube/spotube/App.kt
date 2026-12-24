@@ -17,7 +17,6 @@
 
 package org.spotube.spotube
 
-import org.spotube.spotube.spottyfly.SpottyFlyPrefs
 import org.spotube.spotube.spottyfly.spottyFlyEntries
 import org.spotube.spotube.spottyfly.SpottyFlyHost
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -56,8 +55,6 @@ import org.spotube.spotube.modules.shell.AppShell
 import org.spotube.spotube.modules.support.LocalSupportPrompt
 import org.spotube.spotube.modules.support.SupportDialog
 import org.spotube.spotube.modules.support.SupportReminderIntervalMillis
-import org.spotube.spotube.modules.update.AppUpdateDialog
-import org.spotube.spotube.modules.update.AppUpdateService
 import org.spotube.spotube.modules.plugin.components.PluginPermissionDialog
 import org.spotube.spotube.modules.update.PluginUpdateDialog
 import org.spotube.spotube.modules.update.PluginUpdateService
@@ -175,11 +172,9 @@ fun App(
     } else {
         emptyMap()
     }
-    val appUpdateService: AppUpdateService = koinInject()
     val pluginUpdateService: PluginUpdateService = koinInject()
     val themeUpdateService: ThemeUpdateService = koinInject()
     val availableThemeUpdate by themeUpdateService.prompt.collectAsStateWithLifecycle()
-    val availableAppUpdate by appUpdateService.availableUpdate.collectAsStateWithLifecycle()
     val availablePluginUpdate by pluginUpdateService.availableUpdate.collectAsStateWithLifecycle()
     val pluginPermissionReview by pluginUpdateService.permissionReview.collectAsStateWithLifecycle()
 
@@ -278,18 +273,6 @@ fun App(
                 }
                 content()
                 PluginTutorialOverlay(pluginTutorialController)
-                // Spotube's own app updates would install Spotube, not a newer SpottyFly.
-                val spottyFly by koinInject<SpottyFlyPrefs>().enabled.collectAsState()
-                availableAppUpdate?.takeUnless { spottyFly }?.let { update ->
-                    AppUpdateDialog(
-                        update = update,
-                        onDismiss = appUpdateService::dismissUpdate,
-                        onIgnore = appUpdateService::ignoreUpdate,
-                        onUpdate = {
-                            runCatching { openUrlInBrowser("https://spotube.org/downloads/") }
-                            appUpdateService.dismissUpdate()
-                        })
-                }
                 availablePluginUpdate?.let { update ->
                     PluginUpdateDialog(
                         update = update,

@@ -175,6 +175,7 @@ class LocalServer(
             }
             serverState.value = bound.engine
             activePort.value = bound.port
+            ActiveProxyPort.value = bound.port
             activeHost.value = host
             logger.i { "Playback proxy server started at ${baseUrl.value ?: "http://$host:${bound.port}"}" }
         }
@@ -193,6 +194,7 @@ class LocalServer(
         }
         serverState.value = null
         activePort.value = null
+        ActiveProxyPort.value = null
         activeHost.value = null
     }
 

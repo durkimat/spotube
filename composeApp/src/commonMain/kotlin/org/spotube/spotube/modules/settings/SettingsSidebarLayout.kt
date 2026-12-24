@@ -18,6 +18,9 @@
 package org.spotube.spotube.modules.settings
 
 
+import org.spotube.spotube.spottyfly.spottyFlySettingsSection
+import spotube.composeapp.generated.resources.spottyfly_settings_ours
+import spotube.composeapp.generated.resources.spottyfly_settings_spotube
 import org.spotube.spotube.core.ui.theming.appPanelBrush
 import org.spotube.millennium.composables.MillenniumCircularProgress
 import org.spotube.spotube.core.ui.theming.AppIcon
@@ -75,7 +78,6 @@ import org.spotube.spotube.modules.settings.sections.languageRegionSection
 import org.spotube.spotube.modules.settings.sections.playbackSection
 import org.spotube.spotube.modules.settings.sections.supportSection
 import org.spotube.spotube.modules.settings.sections.SettingsPageTitle
-import org.spotube.spotube.modules.settings.sections.updatesSection
 import org.spotube.spotube.modules.shell.LocalAppShellBottomInset
 import org.spotube.spotube.resources.iconsax.Iconsax
 import org.spotube.spotube.resources.iconsax.IconsaxBoxAdd
@@ -86,7 +88,6 @@ import org.spotube.spotube.resources.iconsax.IconsaxDocumentDownload
 import org.spotube.spotube.resources.iconsax.IconsaxForbidden
 import org.spotube.spotube.resources.iconsax.IconsaxHeart2
 import org.spotube.spotube.resources.iconsax.IconsaxImportArrow2
-import org.spotube.spotube.resources.iconsax.IconsaxInformation
 import org.spotube.spotube.resources.iconsax.IconsaxLanguageSquare
 import org.spotube.spotube.resources.iconsax.IconsaxMusicPlay
 import org.spotube.spotube.resources.iconsax.IconsaxSoundTwotone
@@ -98,7 +99,6 @@ import spotube.composeapp.generated.resources.Res
 import spotube.composeapp.generated.resources.common_close
 import spotube.composeapp.generated.resources.settings_blacklist_title
 import spotube.composeapp.generated.resources.settings_screen_title
-import spotube.composeapp.generated.resources.settings_section_about
 import spotube.composeapp.generated.resources.settings_section_appearance
 import spotube.composeapp.generated.resources.settings_section_caching
 import spotube.composeapp.generated.resources.settings_section_desktop
@@ -120,6 +120,7 @@ private val SettingsSidebarWidth = 236.dp
 internal enum class SettingsTab(
     val titleRes: StringResource,
     val icon: ImageVector) {
+    SpottyFly(Res.string.spottyfly_settings_ours, Iconsax.IconsaxMusicPlay),
     Plugins(Res.string.settings_section_plugins, Iconsax.IconsaxBoxAdd),
     LanguageRegion(Res.string.settings_section_language_region, Iconsax.IconsaxLanguageSquare),
     Appearance(Res.string.settings_section_appearance, Iconsax.IconsaxColorSwatch),
@@ -130,7 +131,6 @@ internal enum class SettingsTab(
     Downloads(Res.string.settings_section_downloads, Iconsax.IconsaxDirectboxReceive),
     Desktop(Res.string.settings_section_desktop, Iconsax.IconsaxImportArrow2),
     Support(Res.string.settings_section_support, Iconsax.IconsaxHeart2),
-    About(Res.string.settings_section_about, Iconsax.IconsaxInformation),
 }
 
 /**
@@ -257,6 +257,13 @@ private fun SettingsSidebar(
             )
         }
         items(tabs, key = { it.name }) { tab ->
+            // Everything after our own page is Spotube's.
+            if (tab == SettingsTab.Plugins) Text(
+                stringResource(Res.string.spottyfly_settings_spotube),
+                style = AppTheme.typography.labelMedium,
+                color = AppTheme.colors.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
+            )
             MillenniumSidebarItem(
                 label = stringResource(tab.titleRes),
                 onClick = { onSelect(tab) },
@@ -306,6 +313,8 @@ private fun SettingsTabContent(
                             .verticalScrollbar(contentListState),
                         contentPadding = contentPadding) {
                         when (tab) {
+                            SettingsTab.SpottyFly -> spottyFlySettingsSection()
+
                             SettingsTab.LanguageRegion ->
                                 languageRegionSection(settings, settingsViewModel, includeHeader = false)
 
@@ -335,9 +344,6 @@ private fun SettingsTabContent(
                                     settings = settings,
                                     settingsViewModel = settingsViewModel,
                                     includeHeader = false)
-
-                            SettingsTab.About ->
-                                updatesSection(settings, settingsViewModel, includeHeader = false)
                         }
                     }
                 }

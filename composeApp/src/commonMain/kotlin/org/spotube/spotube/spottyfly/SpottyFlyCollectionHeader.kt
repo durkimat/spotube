@@ -4,6 +4,10 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.modules.downloads.DownloadStatus
+import org.spotube.spotube.modules.downloads.DownloadManager
+import org.spotube.spotube.core.ui.theming.AppTheme
+import androidx.compose.ui.semantics.Role
 import org.spotube.millennium.composables.MillenniumDialogHeader
 import org.spotube.millennium.composables.MillenniumDialogTitle
 import org.spotube.millennium.composables.MillenniumDialogBody
@@ -145,11 +149,12 @@ internal fun SpottyFlyCollectionHeader(
                     enabled = !isFollowLoading,
                     onClick = onFollowClick,
                 )
-                if (list != null) RoundButton(
-                    SpottyFlyIcons.Download,
-                    stringResource(if (downloading) Res.string.spottyfly_download_remove else Res.string.spottyfly_download_all),
-                    tint = if (downloading) accent else muted,
+                if (list != null) ListDownloadButton(
+                    progress = progress.takeIf { downloading },
+                    tracks = lists.firstOrNull { it.list == list }?.tracks.orEmpty(),
                     enabled = downloading || tracks.isNotEmpty(),
+                    downloading = downloading,
+                    onRetry = { scope.launch { downloader.retryFailed() } },
                 ) {
                     scope.launch {
                         if (downloading) toRemove = downloader.removable(list)
@@ -183,6 +188,52 @@ internal fun SpottyFlyCollectionHeader(
                 scope.launch { downloader.retryFailed() }
             }
         }
+    }
+}
+
+/** The list's switch: a ring filling as songs arrive, red when some would not come. */
+@Composable
+private fun ListDownloadButton(
+    progress: SpottyFlyListProgress?,
+    tracks: List<MetadataTrack>,
+    enabled: Boolean,
+    downloading: Boolean,
+    onRetry: () -> Unit,
+    onClick: () -> Unit,
+) {
+    val manager: DownloadManager = koinInject()
+    val items by manager.downloadsFlow.collectAsState()
+    val description = stringResource(if (downloading) Res.string.spottyfly_download_remove else Res.string.spottyfly_download_all)
+    val unfinished = progress != null && progress.done < progress.total
+    if (progress == null || !unfinished) {
+        RoundButton(
+            SpottyFlyIcons.Download, description,
+            tint = if (downloading) MillenniumTheme.colors.accent else MillenniumTheme.colors.muted,
+            enabled = enabled, onClick = onClick,
+        )
+        return
+    }
+    val stuck = progress.failed > 0 && progress.done + progress.failed >= progress.total &&
+        progress.waiting == SpottyFlyWait.None
+    val ids = tracks.mapTo(HashSet()) { it.id }
+    val partial = items.filter { it.status == DownloadStatus.Downloading && it.track?.id in ids }
+        .sumOf { spottyFlyFraction(it).toDouble() }.toFloat()
+    val fraction = ((progress.done + partial) / progress.total.coerceAtLeast(1)).coerceIn(0f, 1f)
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = if (stuck) onRetry else onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        DownloadRing(
+            fraction,
+            when {
+                stuck -> AppTheme.colors.error
+                progress.waiting != SpottyFlyWait.None -> MillenniumTheme.colors.muted
+                else -> MillenniumTheme.colors.accent
+            },
+            if (stuck) stringResource(Res.string.spottyfly_download_retry) else description,
+            Modifier.size(24.dp),
+            pulsing = !stuck && progress.waiting == SpottyFlyWait.None,
+        )
     }
 }
 

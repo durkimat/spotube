@@ -106,11 +106,14 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
             }
         }
         if (toolbar.searchMode) {
-            MillenniumTextField(
-                state = toolbar.searchState,
-                placeholder = stringResource(Res.string.spottyfly_find),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            )
+            ClearableField(toolbar.searchState, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { fieldModifier ->
+                MillenniumTextField(
+                    state = toolbar.searchState,
+                    placeholder = stringResource(Res.string.spottyfly_find),
+                    modifier = fieldModifier,
+                    contentPadding = ClearableFieldPadding,
+                )
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             LazyRow(

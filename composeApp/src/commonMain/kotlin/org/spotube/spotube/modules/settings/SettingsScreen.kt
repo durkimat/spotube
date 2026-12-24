@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.settings
 
 
+import org.spotube.spotube.spottyfly.settingsAreaTitle
 import org.spotube.spotube.spottyfly.spottyFlySettingsSection
 import com.composeunstyled.currentWindowWidthBreakpoint
 import org.spotube.millennium.adaptive.WindowBreakpoints
@@ -54,7 +55,6 @@ import org.spotube.spotube.modules.settings.sections.languageRegionSection
 import org.spotube.spotube.modules.settings.sections.playbackSection
 import org.spotube.spotube.modules.settings.sections.pluginsSection
 import org.spotube.spotube.modules.settings.sections.supportSection
-import org.spotube.spotube.modules.settings.sections.updatesSection
 import org.spotube.spotube.modules.shell.LocalAppShellBottomInset
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -133,9 +133,11 @@ private fun CompactSettingsContent(
                 .align(Alignment.TopCenter)
                 .verticalScrollbar(listState),
             contentPadding = contentPadding) {
+            settingsAreaTitle(Res.string.spottyfly_settings_ours, Res.string.spottyfly_settings_ours_help)
+            spottyFlySettingsSection()
+            settingsAreaTitle(Res.string.spottyfly_settings_spotube, Res.string.spottyfly_settings_spotube_help)
             pluginsSection(
                 navigatorCommands = navigatorCommands)
-            spottyFlySettingsSection()
             if (settings != null) {
                 languageRegionSection(
                     settings = settings,
@@ -164,9 +166,6 @@ private fun CompactSettingsContent(
                         settingsViewModel = settingsViewModel)
                 }
                 supportSection(
-                    settings = settings,
-                    settingsViewModel = settingsViewModel)
-                updatesSection(
                     settings = settings,
                     settingsViewModel = settingsViewModel)
             }

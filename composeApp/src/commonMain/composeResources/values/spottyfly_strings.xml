@@ -168,4 +168,12 @@
     <string name="spottyfly_kind_playlist">Playlist</string>
     <string name="spottyfly_page_failed">This page couldn't be loaded. Your downloaded songs from it still play.</string>
     <string name="spottyfly_radio_queued">Similar songs are already in your queue</string>
+    <string name="spottyfly_download_queued">Waiting to download</string>
+    <string name="spottyfly_download_active">Downloading</string>
+    <string name="spottyfly_download_retry">Download failed. Tap to try again</string>
+    <string name="spottyfly_clear_text">Clear</string>
+    <string name="spottyfly_settings_ours">SpottyFly</string>
+    <string name="spottyfly_settings_ours_help">Added by SpottyFly: its interface, downloads, sources and updates.</string>
+    <string name="spottyfly_settings_spotube">Spotube</string>
+    <string name="spottyfly_settings_spotube_help">From Spotube, the app SpottyFly is built on.</string>
 </resources>

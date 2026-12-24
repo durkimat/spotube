@@ -4,6 +4,10 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.millennium.theme.MillenniumTheme
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import org.jetbrains.compose.resources.StringResource
 import org.spotube.spotube.modules.settings.components.TextInputSettingCard
 import org.spotube.spotube.core.ui.theming.AppTheme
 import com.composeunstyled.Text
@@ -179,4 +183,14 @@ private fun QualityChoice(at: Int, title: String) {
         optionLabel = { names.getValue(it) },
         onOptionSelected = { prefs.setLevel(at, it) },
     )
+}
+
+/** The large heading that says whose settings follow. */
+internal fun LazyListScope.settingsAreaTitle(title: StringResource, help: StringResource) {
+    item {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+            Words(stringResource(title), 22, weight = FontWeight.ExtraBold)
+            Words(stringResource(help), 13, color = MillenniumTheme.colors.muted, lines = 2)
+        }
+    }
 }

@@ -18,6 +18,8 @@
 package org.spotube.spotube.modules.shell.player_queue
 
 
+import org.spotube.spotube.spottyfly.ClearableFieldPadding
+import org.spotube.spotube.spottyfly.ClearableField
 import org.spotube.millennium.composables.MillenniumDropdownMenuItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -187,12 +189,15 @@ fun PlayerQueueContent(
                 LaunchedEffect(filterState.text) {
                     viewModel.setQueueFilter(filterState.text.toString())
                 }
-                MillenniumTextField(
-                    state = filterState,
-                    label = "",
-                    placeholder = stringResource(Res.string.queue_filter_queue),
-                    modifier = Modifier.weight(1f)
-                )
+                ClearableField(filterState, Modifier.weight(1f)) { fieldModifier ->
+                    MillenniumTextField(
+                        state = filterState,
+                        label = "",
+                        placeholder = stringResource(Res.string.queue_filter_queue),
+                        modifier = fieldModifier,
+                        contentPadding = ClearableFieldPadding,
+                    )
+                }
                 if (state.canSaveAsPlaylist) {
                     MillenniumTooltip(stringResource(Res.string.queue_save_as_playlist)) {
                         MillenniumIconButton(
