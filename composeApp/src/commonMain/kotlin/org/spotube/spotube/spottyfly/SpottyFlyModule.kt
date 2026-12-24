@@ -38,6 +38,14 @@ val spottyFlyModule = module {
         val backups = SpottyFlyBackupServices(get())
         SpottyFlyFallback(get<SpottyFlyPrefs>().backupSources, backups::get)
     }
+    single {
+        val prefs = get<SpottyFlyPrefs>()
+        SpottyFlySpeakers(
+            SpottyFlyMusicAssistant(get<HttpClientFactory>().default) { prefs.musicAssistant.value },
+            AppPhonePlayer(get(), get()),
+            CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        )
+    }
     single(createdAtStart = true) {
         SpottyFlyDownloader(
             "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath(),

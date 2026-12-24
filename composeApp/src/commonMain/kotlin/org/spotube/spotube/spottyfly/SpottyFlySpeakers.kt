@@ -1,0 +1,227 @@
+/*
+ * SpottyFly, a fork of Spotube. Licensed under the GNU Affero General Public License v3 or later.
+ */
+
+package org.spotube.spotube.spottyfly
+
+import co.touchlab.kermit.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+
+enum class SpottyFlySpeakerProblem { None, Unreachable, Refused, NothingFound, Failed }
+
+data class SpottyFlySpeakersState(
+    val speakers: List<SpottyFlySpeaker> = emptyList(),
+    /** The speaker the music is being played on, or null for this phone. */
+    val active: String? = null,
+    val busy: Boolean = false,
+    val problem: SpottyFlySpeakerProblem = SpottyFlySpeakerProblem.None,
+    /** Songs left out of the last send because Music Assistant couldn't find them. */
+    val missing: Int = 0,
+) {
+    val activeSpeaker get() = speakers.firstOrNull { it.id == active }
+}
+
+/** The phone's own player, as far as playing elsewhere cares about it. */
+interface SpottyFlyPhonePlayer {
+    /** The queued songs from the current one on. */
+    fun upcoming(): List<SpottyFlySong>
+
+    /** Changes when a different song is chosen, and is true while the phone is making sound. */
+    val current: Flow<Pair<Any?, Boolean>>
+    suspend fun pause()
+}
+
+/**
+ * Plays on a Music Assistant speaker. While one is chosen, choosing a song on the phone sends it
+ * there, and the phone's play button pauses and resumes the speaker.
+ */
+class SpottyFlySpeakers(
+    private val assistant: SpottyFlyMusicAssistant,
+    private val phone: SpottyFlyPhonePlayer,
+    private val scope: CoroutineScope,
+    private val settleMillis: Long = 500,
+) {
+    private val state_ = MutableStateFlow(SpottyFlySpeakersState())
+    val state: StateFlow<SpottyFlySpeakersState> = state_.asStateFlow()
+
+    private val sending = Mutex()
+    private var rest: Job? = null
+    private var follow: Job? = null
+    private var poll: Job? = null
+
+    suspend fun refresh() = attempt {
+        val speakers = assistant.speakers()
+        state_.update { it.copy(speakers = speakers, problem = SpottyFlySpeakerProblem.None) }
+    }
+
+    /** Moves the music to [speaker]. */
+    suspend fun playOn(speaker: String) {
+        stopFollowing()
+        val previous = state_.value.active
+        if (previous != null && previous != speaker) attempt { assistant.stop(previous) }
+        state_.update { it.copy(active = speaker, problem = SpottyFlySpeakerProblem.None, missing = 0) }
+        send(speaker)
+        // Nothing got there, so don't keep taking the phone's songs away.
+        if (state_.value.problem !in listOf(SpottyFlySpeakerProblem.None, SpottyFlySpeakerProblem.NothingFound)) {
+            state_.update { it.copy(active = null) }
+            return
+        }
+        follow = scope.launch { followPhone(speaker) }
+        poll = scope.launch {
+            while (isActive) {
+                delay(3_000)
+                refresh()
+            }
+        }
+    }
+
+    fun launchPlayOn(speaker: String) {
+        scope.launch { playOn(speaker) }
+    }
+
+    /** Stops the speaker; the phone is left paused, ready for its own play button. */
+    suspend fun backToPhone() {
+        val speaker = state_.value.active ?: return
+        stopFollowing()
+        state_.update { it.copy(active = null) }
+        attempt { assistant.stop(speaker) }
+    }
+
+    suspend fun playPause() = onActive { assistant.playPause(it) }
+    suspend fun next() = onActive { assistant.next(it) }
+    suspend fun previous() = onActive { assistant.previous(it) }
+
+    suspend fun changeVolume(by: Int) = onActive { id ->
+        val volume = state_.value.activeSpeaker?.volume ?: return@onActive
+        assistant.setVolume(id, volume + by)
+    }
+
+    private suspend fun onActive(action: suspend (String) -> Unit) {
+        val speaker = state_.value.active ?: return
+        attempt { action(speaker) }
+        refresh()
+    }
+
+    private fun stopFollowing() {
+        follow?.cancel()
+        poll?.cancel()
+        rest?.cancel()
+    }
+
+    private suspend fun followPhone(speaker: String) {
+        phone.pause()
+        var chosen: Any? = NOT_SEEN
+        var sent: TimeMark? = null
+        phone.current.distinctUntilChanged().collect { (song, playing) ->
+            val changed = chosen !== NOT_SEEN && song != chosen
+            chosen = song
+            if (!changed && !playing) return@collect
+            // A new list arrives as several changes; wait for them to settle.
+            delay(settleMillis)
+            val (latest, _) = phone.current.first()
+            if (latest != song) return@collect
+            phone.pause()
+            when {
+                changed -> {
+                    send(speaker)
+                    sent = TimeSource.Monotonic.markNow()
+                }
+                // A slow song may start on the phone well after it was sent; that isn't a button press.
+                sent?.let { it.elapsedNow() < LATE_START } == true -> Unit
+                else -> onActive { assistant.playPause(it) }
+            }
+        }
+    }
+
+    private suspend fun send(speaker: String) = sending.withLock {
+        rest?.cancel()
+        val songs = phone.upcoming().take(MAX_SONGS)
+        if (songs.isEmpty()) return@withLock
+        state_.update { it.copy(busy = true, missing = 0) }
+        try {
+            attempt {
+                var index = 0
+                var started = false
+                // Start the first song that can be had before looking for the others.
+                while (!started && index < songs.size && index < SEARCH_FOR_FIRST) {
+                    started = playOne(speaker, songs[index], replace = true)
+                    if (!started) state_.update { it.copy(missing = it.missing + 1) }
+                    index++
+                }
+                if (!started) {
+                    state_.update { it.copy(problem = SpottyFlySpeakerProblem.NothingFound) }
+                    return@attempt
+                }
+                val remaining = songs.drop(index)
+                rest = scope.launch {
+                    for (song in remaining) {
+                        attempt {
+                            if (!playOne(speaker, song, replace = false)) {
+                                state_.update { it.copy(missing = it.missing + 1) }
+                            }
+                        }
+                    }
+                }
+            }
+        } finally {
+            state_.update { it.copy(busy = false) }
+        }
+        refresh()
+    }
+
+    private suspend fun playOne(speaker: String, song: SpottyFlySong, replace: Boolean): Boolean {
+        val direct = spottyFlyDirectUri(song.link)
+        if (direct != null) {
+            try {
+                assistant.play(speaker, listOf(direct), replace)
+                return true
+            } catch (e: SpottyFlyMusicAssistantError) {
+                // Music Assistant may have no Spotify account set up; look the song up instead.
+                if (e.status == 401 || e.status == 403) throw e
+            }
+        }
+        val found = assistant.find(song) ?: return false
+        assistant.play(speaker, listOf(found), replace)
+        return true
+    }
+
+    private suspend fun attempt(action: suspend () -> Unit) {
+        try {
+            action()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SpottyFlyMusicAssistantError) {
+            Logger.withTag("SpottyFly").w { "Music Assistant said ${e.status}: ${e.message}" }
+            val problem = if (e.status == 401 || e.status == 403) SpottyFlySpeakerProblem.Refused
+            else SpottyFlySpeakerProblem.Failed
+            state_.update { it.copy(problem = problem) }
+        } catch (e: Exception) {
+            Logger.withTag("SpottyFly").w(e) { "Couldn't reach Music Assistant" }
+            state_.update { it.copy(problem = SpottyFlySpeakerProblem.Unreachable) }
+        }
+    }
+
+    private companion object {
+        const val MAX_SONGS = 30
+        const val SEARCH_FOR_FIRST = 5
+        val NOT_SEEN = Any()
+        val LATE_START = 5.seconds
+    }
+}

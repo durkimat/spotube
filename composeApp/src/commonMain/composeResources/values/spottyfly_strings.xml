@@ -73,4 +73,24 @@
     <string name="spottyfly_backup_none">Add a second audio plugin to use this.</string>
     <string name="spottyfly_backup_off">Not used</string>
     <string name="spottyfly_backup_position">Backup %1$d</string>
+    <string name="spottyfly_devices_title">Connect to a device</string>
+    <string name="spottyfly_devices_phone">This phone</string>
+    <string name="spottyfly_this_phone">Phone speaker</string>
+    <string name="spottyfly_automatic">Automatic</string>
+    <string name="spottyfly_bluetooth">Bluetooth</string>
+    <string name="spottyfly_bluetooth_help">Pair or connect a speaker, including an Echo</string>
+    <string name="spottyfly_devices_assistant">Music Assistant</string>
+    <string name="spottyfly_playing_on">Playing on %1$s</string>
+    <string name="spottyfly_assistant_setup">To see your speakers, add the Music Assistant address and token in Settings.</string>
+    <string name="spottyfly_assistant_unreachable">Music Assistant can't be reached. Check you are on your home Wi-Fi and the address is right.</string>
+    <string name="spottyfly_assistant_refused">Music Assistant refused the token. Make a new one and paste it in Settings.</string>
+    <string name="spottyfly_assistant_nothing">Music Assistant couldn't find these songs in its music sources.</string>
+    <string name="spottyfly_assistant_failed">Music Assistant couldn't do that.</string>
+    <string name="spottyfly_assistant_sending">Sending...</string>
+    <string name="spottyfly_assistant_missing">Songs Music Assistant couldn't find: %1$d</string>
+    <string name="spottyfly_assistant_address">Music Assistant address</string>
+    <string name="spottyfly_assistant_address_help">The IP address of your Home Assistant, to play on its speakers</string>
+    <string name="spottyfly_assistant_token">Music Assistant token</string>
+    <string name="spottyfly_assistant_token_help">In Music Assistant: your profile, then create a long-lived token</string>
+    <string name="spottyfly_assistant_token_saved">Saved</string>
 </resources>

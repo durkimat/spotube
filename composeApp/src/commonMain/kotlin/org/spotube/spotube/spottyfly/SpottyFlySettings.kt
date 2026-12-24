@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.modules.settings.components.TextInputSettingCard
 import org.spotube.spotube.core.ui.theming.AppTheme
 import com.composeunstyled.Text
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,31 @@ internal fun LazyListScope.spottyFlySettingsSection() {
         })
     )
     settingsSectionCard(items = listOf({ BackupSources() }))
+    settingsSectionCard(
+        items = listOf({
+            val prefs: SpottyFlyPrefs = koinInject()
+            val server by prefs.musicAssistant.collectAsState()
+            TextInputSettingCard(
+                title = stringResource(Res.string.spottyfly_assistant_address),
+                subtitle = server.first.ifBlank { stringResource(Res.string.spottyfly_assistant_address_help) },
+                value = server.first,
+                onValueSaved = { prefs.setMusicAssistant(it, prefs.musicAssistant.value.second) },
+                placeholder = "192.168.1.10",
+            )
+        }, {
+            val prefs: SpottyFlyPrefs = koinInject()
+            val server by prefs.musicAssistant.collectAsState()
+            TextInputSettingCard(
+                title = stringResource(Res.string.spottyfly_assistant_token),
+                subtitle = stringResource(
+                    if (server.second.isBlank()) Res.string.spottyfly_assistant_token_help
+                    else Res.string.spottyfly_assistant_token_saved
+                ),
+                value = server.second,
+                onValueSaved = { prefs.setMusicAssistant(prefs.musicAssistant.value.first, it) },
+            )
+        })
+    )
 }
 
 /** Which other audio plugins to try, in the order they were switched on. */

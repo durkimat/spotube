@@ -54,6 +54,24 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
         _backupSources.value = value
     }
 
+    private val assistant = dir / "music_assistant"
+    private val _musicAssistant = MutableStateFlow(
+        if (fileSystem.exists(assistant)) {
+            val lines = fileSystem.read(assistant) { readUtf8() }.lines()
+            lines.getOrElse(0) { "" } to lines.getOrElse(1) { "" }
+        } else "" to ""
+    )
+
+    /** Music Assistant's address and sign-in token, as typed. */
+    val musicAssistant: StateFlow<Pair<String, String>> = _musicAssistant.asStateFlow()
+
+    fun setMusicAssistant(address: String, token: String) {
+        val value = address.trim() to token.trim()
+        fileSystem.createDirectories(dir)
+        fileSystem.write(assistant) { writeUtf8(value.first + "\n" + value.second) }
+        _musicAssistant.value = value
+    }
+
     /** Whether the bundled theme has been applied once; afterwards the user's choice wins. */
     var themeInstalled: Boolean
         get() = fileSystem.exists(themed)
