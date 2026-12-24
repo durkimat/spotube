@@ -36,6 +36,8 @@ import spotube.composeapp.generated.resources.welcome_guide_signin_desc
 import spotube.composeapp.generated.resources.welcome_guide_signin_title
 import spotube.composeapp.generated.resources.welcome_guide_subtitle
 import spotube.composeapp.generated.resources.welcome_guide_title
+import spotube.composeapp.generated.resources.spottyfly_guide_title
+import org.spotube.spotube.spottyfly.LocalSpottyFly
 
 /**
  * The onboarding guide: a short, concrete answer to "how do I actually use this app?".
@@ -51,7 +53,7 @@ fun HowItWorksPage(modifier: Modifier = Modifier, contentPadding: Dp = 28.dp) {
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                stringResource(Res.string.welcome_guide_title),
+                stringResource(if (LocalSpottyFly.current != null) Res.string.spottyfly_guide_title else Res.string.welcome_guide_title),
                 style = AppTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Serif))
             Text(
                 stringResource(Res.string.welcome_guide_subtitle),

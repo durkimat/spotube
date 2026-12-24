@@ -95,6 +95,10 @@ import spotube.composeapp.generated.resources.plugin_tutorial_select_body
 import spotube.composeapp.generated.resources.plugin_tutorial_select_title
 import spotube.composeapp.generated.resources.plugin_tutorial_skip
 import spotube.composeapp.generated.resources.plugin_tutorial_step_counter
+import org.spotube.spotube.spottyfly.SpottyFlyPrefs
+import spotube.composeapp.generated.resources.spottyfly_tutorial_plugins_body
+import androidx.compose.runtime.collectAsState
+import org.koin.compose.koinInject
 import kotlin.math.roundToInt
 
 val LocalPluginTutorialController = staticCompositionLocalOf<PluginTutorialController?> { null }
@@ -314,13 +318,14 @@ private fun TutorialCoachCard(
     onSkip: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val spottyFly by koinInject<SpottyFlyPrefs>().enabled.collectAsState()
     val titleRes = when (step) {
         PluginTutorialStep.OPEN_PLUGINS -> Res.string.plugin_tutorial_open_plugins_title
         PluginTutorialStep.DISCOVER_AND_INSTALL -> Res.string.plugin_tutorial_discover_title
         PluginTutorialStep.SELECT_DEFAULTS -> Res.string.plugin_tutorial_select_title
     }
     val bodyRes = when (step) {
-        PluginTutorialStep.OPEN_PLUGINS -> Res.string.plugin_tutorial_open_plugins_body
+        PluginTutorialStep.OPEN_PLUGINS -> if (spottyFly) Res.string.spottyfly_tutorial_plugins_body else Res.string.plugin_tutorial_open_plugins_body
         PluginTutorialStep.DISCOVER_AND_INSTALL -> Res.string.plugin_tutorial_discover_body
         PluginTutorialStep.SELECT_DEFAULTS -> Res.string.plugin_tutorial_select_body
     }

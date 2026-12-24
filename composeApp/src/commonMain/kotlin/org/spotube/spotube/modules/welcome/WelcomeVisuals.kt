@@ -33,6 +33,8 @@ import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.stringResource
 import org.spotube.millennium.theme.MillenniumTheme
 import spotube.composeapp.generated.resources.*
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.spottyfly.SpottyFlyWordmark
 
 /**
  * Reapplies the Millennium theme for the onboarding pages using the app's active configuration,
@@ -66,6 +68,7 @@ fun WelcomeWordmark(
     modifier: Modifier = Modifier,
     fontSize: TextUnit = AppTheme.typography.displaySmall.fontSize
 ) {
+    if (LocalSpottyFly.current != null) return SpottyFlyWordmark(modifier, fontSize)
     Text(
         stringResource(Res.string.welcome_app_name),
         modifier = modifier,
