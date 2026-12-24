@@ -75,6 +75,17 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
         _offline.value = value
     }
 
+    private val noInfoFlag = dir / "no_online_info"
+    private val _onlineInfo = MutableStateFlow(!fileSystem.exists(noInfoFlag))
+
+    /** Whether the player looks up artists and songs on Wikipedia and MusicBrainz. */
+    val onlineInfo: StateFlow<Boolean> = _onlineInfo.asStateFlow()
+
+    fun setOnlineInfo(value: Boolean) {
+        setFlag(noInfoFlag, !value)
+        _onlineInfo.value = value
+    }
+
     private val gridFlag = dir / "library_grid"
     private val _libraryGrid = MutableStateFlow(fileSystem.exists(gridFlag))
 

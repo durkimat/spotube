@@ -28,6 +28,55 @@ internal object SpottyFlyIcons {
     private const val LENS = "M4 10.5 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0 M15.5 15.5 L21 21"
     private const val SHELVES = "M4 3 V21 M10 3 V21 M15 4 L20.5 20.5"
 
+    // Player and page controls: solid, single-colour shapes that read at a glance.
+    val Play = icon("play", "M7 4 L20 12 L7 20 Z", filled = true, width = 1.5f)
+    val Pause = icon("pause", "M6 4 H9.5 V20 H6 Z M14.5 4 H18 V20 H14.5 Z", filled = true, width = 1.5f)
+    val Next = icon("next", "M5 5 L15 12 L5 19 Z M18 5 V19", filled = true)
+    val Previous = icon("previous", "M19 5 L9 12 L19 19 Z M6 5 V19", filled = true)
+    val Shuffle = icon("shuffle", "M3 7 H6 C11 7 12 17 17 17 H21 M18 14 L21 17 L18 20 M3 17 H6 C8 17 9.3 15.6 10.3 14 M13 10 C14 8.400 15.3 7 17 7 H21 M18 4 L21 7 L18 10")
+    private const val LOOP = "M4 12 V11 A4 4 0 0 1 8 7 H19 M16 4 L19 7 L16 10 M20 12 V13 A4 4 0 0 1 16 17 H5 M8 14 L5 17 L8 20"
+    val Repeat = icon("repeat", LOOP)
+    val RepeatOne = icon("repeatOne", "$LOOP M11 10.8 L12.5 10 V14.5", width = 1.8f)
+    val Queue = icon("queue", "M5 4 H19 V10 H5 Z M4 15 H20 M4 20 H20")
+    val Devices = icon("devices", "M10 3 H20 V21 H10 Z M15 16 a2 2 0 1 0 0.01 0 M15 7 h0.01 M7 6 H3 V17 H7")
+    val Down = icon("down", "M5 9 L12 16 L19 9", width = 2.4f)
+    val Back = icon("back", "M20 12 H4 M11 5 L4 12 L11 19", width = 2.2f)
+    val More = icon("more", "M5 12 h0.01 M12 12 h0.01 M19 12 h0.01", width = 3.6f)
+    val Add = icon("add", "M12 3 a9 9 0 1 0 0.01 0 Z M12 8 V16 M8 12 H16", width = 1.8f)
+    val Added = icon("added", "M12 3 a9 9 0 1 0 0.01 0 Z M8 12.3 L11 15.2 L16.3 9.5", width = 2f)
+    val Disc = icon("disc", "M12 2 a10 10 0 1 0 0.01 0 Z", filled = true, width = 0.5f)
+    val Check = icon("check", "M7 12.3 L10.5 15.7 L17 9", width = 2.6f)
+    val Download = icon("download", "M12 3 a9 9 0 1 0 0.01 0 Z M12 7.5 V16 M8.5 12.8 L12 16.3 L15.5 12.8", width = 1.8f)
+    val Close = icon("close", "M6 6 L18 18 M18 6 L6 18")
+    val Find = icon("find", LENS)
+    val Edit = icon("edit", "M4 20 V16 L16 4 L20 8 L8 20 Z M13.5 6.5 L17.5 10.5", width = 1.8f)
+
+    val Sort = icon("sort", "M8 20 V4 M4 8 L8 4 L12 8 M16 4 V20 M12 16 L16 20 L20 16")
+    val Trash = icon("trash", "M4 7 H20 M9 7 V4 H15 V7 M6 7 L7 21 H17 L18 7 M10 11 V17 M14 11 V17", width = 1.8f)
+
+    /**
+     * Stands in for the app's two-tone icons wherever SpottyFly is in use, so menus and sheets
+     * match the player.
+     */
+    fun replacing(icon: ImageVector): ImageVector = when (icon.name) {
+        "IconsaxPlay", "IconsaxPlayCircle2" -> Play
+        "IconsaxPause", "IconsaxPauseCircle" -> Pause
+        "IconsaxNext" -> Next
+        "IconsaxPrevious" -> Previous
+        "IconsaxShuffle" -> Shuffle
+        "Iconsax3DotsMore" -> More
+        "IconsaxMusicFilter" -> Queue
+        "IconsaxSort" -> Sort
+        "IconsaxTrash" -> Trash
+        "ArrowLeft3" -> Back
+        "IconsaxArrowDown4" -> Down
+        "IconsaxAddSquare" -> Add
+        "IconsaxCloseSquare" -> Close
+        "IconsaxDirectboxReceive" -> Download
+        "IconsaxSearchNormal", "IconsaxSearchBroken" -> Find
+        else -> icon
+    }
+
     val Home = icon("home", HOUSE)
     val HomeSelected = icon("homeSelected", HOUSE, filled = true)
     val Search = icon("search", LENS)

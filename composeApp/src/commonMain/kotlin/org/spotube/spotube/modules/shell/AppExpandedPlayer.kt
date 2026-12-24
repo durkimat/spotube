@@ -467,6 +467,7 @@ fun AppExpandedPlayer(
             onLoop = ::onLoopToggle,
             onArtist = { navigationCommands.navigateTo(Routes.Artist(it)); onCollapse() },
             lyrics = { LyricsPreviewCard(Modifier.fillMaxWidth(), onExpandLyrics) },
+            onOpen = { navigationCommands.navigateTo(it); onCollapse() },
         ) else Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -731,6 +732,9 @@ private fun LyricsPreviewCard(
             }
         }
 
+        // In SpottyFly the whole card opens the lyrics, and a drag over it scrolls the page.
+        val spottyFly = LocalSpottyFly.current != null
+        Box {
         LyricsView(
             lines = uiState.lines,
             focusIndex = uiState.focusIndex,
@@ -743,8 +747,10 @@ private fun LyricsPreviewCard(
             onSeek = { onExpand() },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(lyrics.previewHeight)
+                .height(if (spottyFly) 380.dp else lyrics.previewHeight)
         )
+        if (spottyFly) Box(Modifier.matchParentSize().clickable(onClick = onExpand))
+        }
     }
 }
 

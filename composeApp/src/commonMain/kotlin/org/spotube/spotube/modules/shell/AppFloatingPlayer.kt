@@ -230,7 +230,12 @@ internal fun FloatingPlayerContent(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     heartButton()
                     Spacer(modifier = Modifier.size(root.controlsSpacing))
-                    MillenniumIconButton(
+                    val spottyFly = LocalSpottyFly.current != null
+                    if (spottyFly) org.spotube.spotube.spottyfly.SpottyFlyPlayButton(
+                        playing = playerUiState.isPlaying || playerUiState.isBuffering,
+                        enabled = playerUiState.queue.isNotEmpty(),
+                        onClick = onPlayPause,
+                    ) else MillenniumIconButton(
                         onClick = onPlayPause,
                         enabled = playerUiState.queue.isNotEmpty(),
                         style = MillenniumIconButtonStyle.Secondary

@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,6 +13,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import org.spotube.spotube.core.navigation.Routes
+import org.spotube.spotube.core.ui.theming.AppIcon
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -22,7 +26,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.spotube.millennium.theme.MillenniumTheme
 import org.spotube.spotube.core.audioplayer.LoopState
 import org.spotube.spotube.modules.shell.PlayerHeartButton
-import org.spotube.spotube.modules.shell.PlayerSeekBar
 import org.spotube.spotube.modules.shell.PlayerUiState
 import org.spotube.spotube.modules.shell.formatPlayerTime
 import org.spotube.spotube.resources.iconsax.*
@@ -54,6 +57,7 @@ internal fun SpottyFlyPlayerBody(
     onLoop: () -> Unit,
     onArtist: (String) -> Unit,
     lyrics: @Composable () -> Unit,
+    onOpen: (Routes) -> Unit,
 ) {
     val colors = MillenniumTheme.colors
     Box(Modifier.fillMaxSize()) {
@@ -65,7 +69,7 @@ internal fun SpottyFlyPlayerBody(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RoundButton(
-                    Iconsax.IconsaxArrowDown4, stringResource(Res.string.player_collapse_content_description),
+                    SpottyFlyIcons.Down, stringResource(Res.string.player_collapse_content_description),
                     onClick = onCollapse,
                 )
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -73,7 +77,7 @@ internal fun SpottyFlyPlayerBody(
                     Words(state.album, 13, weight = FontWeight.Bold)
                 }
                 RoundButton(
-                    Iconsax.Iconsax3DotsMore, stringResource(Res.string.player_options_content_description),
+                    SpottyFlyIcons.More, stringResource(Res.string.player_options_content_description),
                     onClick = onMore,
                 )
             }
@@ -95,7 +99,7 @@ internal fun SpottyFlyPlayerBody(
                 PlayerHeartButton()
             }
             Column {
-                PlayerSeekBar(
+                SpottyFlySeekBar(
                     value = seekProgress,
                     bufferedProgress = state.bufferedProgress,
                     isBuffering = state.isBuffering,
@@ -116,32 +120,32 @@ internal fun SpottyFlyPlayerBody(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RoundButton(
-                    Iconsax.IconsaxShuffle,
+                    SpottyFlyIcons.Shuffle,
                     stringResource(if (state.isShuffling) Res.string.player_disable_shuffle_content_description else Res.string.player_enable_shuffle_content_description),
                     tint = if (state.isShuffling) colors.accent else colors.text,
                     enabled = !isJamGuest,
                     onClick = onShuffle,
                 )
                 RoundButton(
-                    Iconsax.IconsaxPrevious, stringResource(Res.string.player_previous_content_description),
+                    SpottyFlyIcons.Previous, stringResource(Res.string.player_previous_content_description),
                     size = 56.dp, iconSize = 32.dp, enabled = !isJamGuest, onClick = onPrevious,
                 )
                 val showPause = state.isPlaying || state.isBuffering
                 RoundButton(
-                    if (showPause) Iconsax.IconsaxPause else Iconsax.IconsaxPlay,
+                    if (showPause) SpottyFlyIcons.Pause else SpottyFlyIcons.Play,
                     stringResource(if (showPause) Res.string.player_pause_content_description else Res.string.player_play_content_description),
                     size = 68.dp, iconSize = 32.dp, background = colors.text, tint = colors.background,
                     onClick = onPlayPause,
                 )
                 RoundButton(
-                    Iconsax.IconsaxNext, stringResource(Res.string.player_next_content_description),
+                    SpottyFlyIcons.Next, stringResource(Res.string.player_next_content_description),
                     size = 56.dp, iconSize = 32.dp, enabled = !isJamGuest, onClick = onNext,
                 )
                 RoundButton(
                     when (state.loopState) {
-                        LoopState.NONE -> Iconsax.IconsaxRepeateMusic
-                        LoopState.ONE -> Iconsax.IconsaxRepeateOne
-                        LoopState.ALL -> Iconsax.IconsaxRepeatMusic
+                        LoopState.NONE -> SpottyFlyIcons.Repeat
+                        LoopState.ONE -> SpottyFlyIcons.RepeatOne
+                        LoopState.ALL -> SpottyFlyIcons.Repeat
                     },
                     stringResource(
                         when (state.loopState) {
@@ -158,9 +162,19 @@ internal fun SpottyFlyPlayerBody(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SpottyFlyDevicesButton()
                 Spacer(Modifier.weight(1f))
-                RoundButton(Iconsax.IconsaxMusicFilter, stringResource(Res.string.queue_title), onClick = onQueue)
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(colors.raised).clickable(onClick = onQueue)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AppIcon(SpottyFlyIcons.Queue, null, Modifier.size(20.dp), tint = colors.text)
+                    Words(stringResource(Res.string.queue_title), 13, weight = FontWeight.Bold)
+                }
             }
             lyrics()
+            SpottyFlyPlayerInfo(!isJamGuest, onQueue, onOpen)
+            Spacer(Modifier.height(24.dp))
         }
     }
 }

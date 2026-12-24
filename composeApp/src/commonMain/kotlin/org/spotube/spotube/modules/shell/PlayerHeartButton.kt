@@ -60,6 +60,16 @@ fun PlayerHeartButton(
         isInSavedIds
     }
 
+    // SpottyFly: a plus in a circle, which turns into a tick once the song is saved.
+    if (org.spotube.spotube.spottyfly.LocalSpottyFly.current != null) {
+        org.spotube.spotube.spottyfly.SpottyFlyLikeButton(
+            liked = isLiked,
+            enabled = currentTrackId != null && currentTrackId !in pendingSavedTrackIds,
+            description = stringResource(if (isLiked) Res.string.player_unlike_content_description else Res.string.player_like_content_description),
+        ) { currentTrackId?.let { repository.toggleSavedTrack(it, isLiked) } }
+        return
+    }
+
     MillenniumIconButton(
         onClick = { currentTrackId?.let { repository.toggleSavedTrack(it, isLiked) } },
         enabled = currentTrackId != null,

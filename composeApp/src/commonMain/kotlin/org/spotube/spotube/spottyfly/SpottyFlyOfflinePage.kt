@@ -18,7 +18,9 @@ import spotube.composeapp.generated.resources.*
 internal fun SpottyFlyOfflinePage(matching: (MetadataTrack) -> Boolean, onRetry: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Words(stringResource(Res.string.spottyfly_page_unavailable), 14, color = MillenniumTheme.colors.muted, lines = 4)
+            // Only blame the connection when there isn't one.
+            val why = if (spottyFlyOffline()) Res.string.spottyfly_page_unavailable else Res.string.spottyfly_page_failed
+            Words(stringResource(why), 14, color = MillenniumTheme.colors.muted, lines = 4)
             FilterChip(stringResource(Res.string.common_retry), false, onRetry)
         }
         Box(Modifier.weight(1f)) { Downloaded(matching = matching) }
