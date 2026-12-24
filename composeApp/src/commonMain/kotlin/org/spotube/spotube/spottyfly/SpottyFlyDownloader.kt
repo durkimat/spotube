@@ -66,6 +66,9 @@ interface SpottyFlyDownloadPorts {
     suspend fun delete(location: String)
     fun forget(trackIds: Set<String>)
 
+    /** A download of this song failed, so another source should be tried if there is one. */
+    fun sourceFailed(trackId: String)
+
     /** The whole of a list as it is now, or empty if it can't be read. */
     suspend fun fetch(list: SpottyFlyListId): List<MetadataTrack>
 
@@ -248,6 +251,7 @@ class SpottyFlyDownloader(
                 is DownloadStatus.Failed, DownloadStatus.Cancelled -> if (requested.remove(id) != null) {
                     // Losing the signal is not the song's fault, so it doesn't use up a try.
                     if (online && item.status is DownloadStatus.Failed) {
+                        ports.sourceFailed(id)
                         val count = (attempts[id] ?: 0) + 1
                         attempts[id] = count
                         retryAt[id] = now() + (FIRST_RETRY_MILLIS shl (count - 1)).coerceAtMost(MAX_RETRY_MILLIS)
