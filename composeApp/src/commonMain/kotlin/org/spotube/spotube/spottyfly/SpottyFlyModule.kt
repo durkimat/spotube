@@ -46,6 +46,12 @@ val spottyFlyModule = module {
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
         )
     }
+    single {
+        SpottyFlyUpdater(
+            get<HttpClientFactory>().default,
+            "${get<Paths>().getApplicationDataDirPath()}/spottyfly/update".toPath(),
+        )
+    }
     single(createdAtStart = true) {
         SpottyFlyDownloader(
             "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath(),

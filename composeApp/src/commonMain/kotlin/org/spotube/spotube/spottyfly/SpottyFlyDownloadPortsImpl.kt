@@ -23,6 +23,8 @@ interface SpottyFlyDevice {
     fun isMetered(): Boolean
     fun showWork(done: Int, total: Int?)
     fun openBluetoothSettings()
+    /** Hands a downloaded app file to Android's installer, which asks before using it. */
+    fun install(file: String)
 }
 
 internal class AppDownloadPorts(private val koin: Scope) : SpottyFlyDownloadPorts {

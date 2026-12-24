@@ -125,6 +125,7 @@ fun SpottyFlyHost(
         Box(Modifier.fillMaxSize()) {
             content()
             if (active) SideMenu(ui, prefs)
+            SpottyFlyUpdatePrompt()
         }
     }
 }
