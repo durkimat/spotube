@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.saved_tracks
 
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.serializer
 import org.spotube.spotube.core.offline.OfflineSnapshots
 import co.touchlab.kermit.Logger
@@ -86,9 +87,9 @@ class SavedTracksRepository(
         scope.launch {
             pluginManager.selectedMetadataPlugin
                 .filterNotNull()
-                .flatMapLatest { it.loggedInFlow }
+                .flatMapLatest { plugin -> plugin.loggedInFlow.map { plugin to it } }
                 .distinctUntilChanged()
-                .collect { loggedIn ->
+                .collect { (_, loggedIn) ->
                     isLoggedIn = loggedIn
                     invalidateCaches()
                 }

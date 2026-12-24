@@ -104,7 +104,15 @@ class SpottyFlyDownloader(
     private val _progress = MutableStateFlow<Map<SpottyFlyListId, SpottyFlyListProgress>>(emptyMap())
     val progress: StateFlow<Map<SpottyFlyListId, SpottyFlyListProgress>> = _progress.asStateFlow()
 
+    /** Songs of switched-on lists still to come, and those given up on. */
+    private val _pending = MutableStateFlow<Set<String>>(emptySet())
+    val pending: StateFlow<Set<String>> = _pending.asStateFlow()
+    private val _failed = MutableStateFlow<Set<String>>(emptySet())
+    val failed: StateFlow<Set<String>> = _failed.asStateFlow()
+
     private var items: List<DownloadItem> = emptyList()
+    /** Songs downloaded one at a time, counted until the last of them is finished. */
+    private val singles = HashSet<String>()
     private val saved = HashSet<String>()
     /** Songs already looked for on the phone; a long list is too costly to search every few seconds. */
     private val checked = HashSet<String>()
@@ -215,6 +223,16 @@ class SpottyFlyDownloader(
         wake.trySend(Unit)
     }
 
+    /** Tries one song again, however often it has failed. */
+    suspend fun retry(trackId: String) {
+        lock.withLock { attempts -= trackId; retryAt -= trackId }
+        wake.trySend(Unit)
+    }
+
+    fun launchRetry(trackId: String) {
+        scope.launch { retry(trackId) }
+    }
+
     /** Track id to file, for files no other switched-on list needs. */
     private suspend fun filesOnlyIn(list: SpottyFlyListId): Map<String, String> {
         val marked = _lists.value.firstOrNull { it.list == list } ?: return emptyMap()
@@ -263,10 +281,28 @@ class SpottyFlyDownloader(
                     waiting = waiting,
                 )
             }
-            val left = wanted.count { it.id !in saved && (attempts[it.id] ?: 0) < MAX_ATTEMPTS }
-            if (left == 0 || waiting != SpottyFlyWait.None) ports.showWork(0, null)
-            else ports.showWork(wanted.count { it.id in saved }, wanted.size)
+            val missing = wanted.filter { it.id !in saved }.map { it.id }
+            val (givenUp, coming) = missing.partition { (attempts[it] ?: 0) >= MAX_ATTEMPTS }
+            _failed.value = givenUp.toSet()
+            _pending.value = coming.toSet()
+            showProgress(ids, saved = wanted.count { it.id in saved }, left = if (waiting == SpottyFlyWait.None) coming.size else 0)
         }
+    }
+
+    /** One notification for everything on its way: switched-on lists and songs picked one at a time. */
+    private fun showProgress(listed: Set<String>, saved: Int, left: Int) {
+        val others = items.filter { it.track?.id !in listed }
+        val busy = others.filter { it.isWaiting() }
+        if (busy.isEmpty()) singles.clear() else singles += busy.map { it.id }
+        if (left == 0 && busy.isEmpty()) {
+            ports.showWork(0, null)
+            return
+        }
+        val finished = others.count { it.id in singles && !it.isWaiting() }
+        // Lists that are complete or held back don't belong in the count.
+        val listDone = if (left > 0) saved else 0
+        val listTotal = if (left > 0) listed.size else 0
+        ports.showWork(listDone + finished, listTotal + singles.size)
     }
 
     /** Reads what has happened to the downloads we asked for. */

@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.modules.library
 
+import org.spotube.spotube.spottyfly.ClearableFieldPadding
+import org.spotube.spotube.spottyfly.ClearableField
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -394,11 +396,13 @@ private fun LibraryFilterField(
     LaunchedEffect(autoFocus) {
         if (autoFocus) focusRequester.requestFocus()
     }
-    MillenniumTextField(
-        state = state,
-        placeholder = stringResource(placeholder),
-        minimumHeight = 36.dp,
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-        modifier = modifier.padding(vertical = 4.dp).focusRequester(focusRequester)
-    )
+    ClearableField(state, modifier.padding(vertical = 4.dp)) { fieldModifier ->
+        MillenniumTextField(
+            state = state,
+            placeholder = stringResource(placeholder),
+            minimumHeight = 36.dp,
+            contentPadding = ClearableFieldPadding,
+            modifier = fieldModifier.focusRequester(focusRequester)
+        )
+    }
 }

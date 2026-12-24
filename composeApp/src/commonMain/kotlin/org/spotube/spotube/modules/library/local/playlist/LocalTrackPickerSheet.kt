@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.modules.library.local.playlist
 
+import org.spotube.spotube.spottyfly.ClearableFieldPadding
+import org.spotube.spotube.spottyfly.ClearableField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -120,10 +122,14 @@ fun LocalTrackPickerSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppIcon(imageVector = Iconsax.IconsaxFilterSearch, contentDescription = null)
-                MillenniumTextField(
-                    state = searchState,
-                    modifier = Modifier.weight(1f),
-                    placeholder = stringResource(Res.string.local_playlist_add_tracks_search_placeholder))
+                ClearableField(searchState, Modifier.weight(1f)) { fieldModifier ->
+                    MillenniumTextField(
+                        state = searchState,
+                        modifier = fieldModifier,
+                        placeholder = stringResource(Res.string.local_playlist_add_tracks_search_placeholder),
+                        contentPadding = ClearableFieldPadding,
+                    )
+                }
             }
 
             // Bounded height like AddToPlaylistPicker: the sheet's own scroll must not meet an

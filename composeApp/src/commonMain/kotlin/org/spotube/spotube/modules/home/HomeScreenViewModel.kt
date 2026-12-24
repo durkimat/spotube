@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.home
 
+import kotlinx.coroutines.flow.map
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import org.spotube.plugin_interfaces.plugin_apis.metadata.browse.MetadataBrowseGenre
@@ -87,7 +88,7 @@ class HomeScreenViewModel(
         viewModelScope.launch {
             pluginManager.selectedMetadataPlugin
                 .filterNotNull()
-                .flatMapLatest { it.loggedInFlow }
+                .flatMapLatest { plugin -> plugin.loggedInFlow.map { plugin to it } }
                 .distinctUntilChanged().collect {
                     loadInitialData()
                 }

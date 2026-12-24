@@ -47,7 +47,8 @@ class SpottyFlyDownloaderTest {
         override fun forget(trackIds: Set<String>) = Unit
         override fun sourceFailed(trackId: String) = Unit
         override suspend fun fetch(list: SpottyFlyListId) = remote[list].orEmpty()
-        override fun showWork(done: Int, total: Int?) = Unit
+        var shown: Pair<Int, Int?>? = null
+        override fun showWork(done: Int, total: Int?) { shown = done to total }
 
         fun finish() {
             downloads.value = downloads.value.map {
@@ -74,6 +75,39 @@ class SpottyFlyDownloaderTest {
     }
 
     private suspend fun SpottyFlyDownloader.runToEnd() = repeat(8) { tick(); phone.finish(); tick() }
+
+    @Test
+    fun saysWhatIsStillToComeAndRetriesAGivenUpSong() = runBlocking {
+        val downloader = downloader()
+        downloader.turnOn(first, tracks.take(1))
+        downloader.tick()
+        assertEquals(setOf(tracks[0].id), downloader.pending.value)
+        repeat(SpottyFlyDownloader.MAX_ATTEMPTS * 2) { phone.fail(); downloader.tick(); time += 3_600_000L; downloader.tick() }
+        assertEquals(setOf(tracks[0].id), downloader.failed.value)
+        assertEquals(emptySet(), downloader.pending.value)
+        val before = phone.asked.size
+        downloader.retry(tracks[0].id)
+        downloader.tick()
+        assertEquals(before + 1, phone.asked.size)
+        assertEquals(emptySet(), downloader.failed.value)
+    }
+
+    @Test
+    fun songsPickedOneAtATimeAreCountedInTheNotification() = runBlocking {
+        val downloader = downloader()
+        phone.enqueue(tracks[0])
+        phone.enqueue(tracks[1])
+        downloader.tick()
+        assertEquals(0 to 2, phone.shown)
+        phone.downloads.value = phone.downloads.value.mapIndexed { index, item ->
+            if (index == 0) item.copy(status = DownloadStatus.Completed) else item
+        }
+        downloader.tick()
+        assertEquals(1 to 2, phone.shown)
+        phone.finish()
+        downloader.tick()
+        assertEquals(0 to null, phone.shown)
+    }
 
     @Test
     fun downloadsTheWholeListTwoAtATime() = runBlocking {

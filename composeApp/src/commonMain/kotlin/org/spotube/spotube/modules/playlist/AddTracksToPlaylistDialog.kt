@@ -18,6 +18,8 @@
 package org.spotube.spotube.modules.playlist
 
 
+import org.spotube.spotube.spottyfly.ClearableFieldPadding
+import org.spotube.spotube.spottyfly.ClearableField
 import org.spotube.spotube.core.ui.misc.itemsWithUniqueKeys
 import org.spotube.spotube.core.ui.component.AdaptiveDialogBottomSheet
 import org.spotube.millennium.composables.MillenniumCircularProgress
@@ -102,10 +104,14 @@ fun AddTracksToPlaylistDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                MillenniumTextField(
-                    state = state.queryState,
-                    modifier = Modifier.weight(1f),
-                    placeholder = stringResource(Res.string.playlist_add_tracks_search_placeholder))
+                ClearableField(state.queryState, Modifier.weight(1f)) { fieldModifier ->
+                    MillenniumTextField(
+                        state = state.queryState,
+                        modifier = fieldModifier,
+                        placeholder = stringResource(Res.string.playlist_add_tracks_search_placeholder),
+                        contentPadding = ClearableFieldPadding,
+                    )
+                }
                 MillenniumIconButton(
                     icon = Iconsax.IconsaxSearch,
                     contentDescription = stringResource(Res.string.playlist_add_tracks_search_content_description),

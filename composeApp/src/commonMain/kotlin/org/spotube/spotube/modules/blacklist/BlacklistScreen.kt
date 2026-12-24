@@ -18,6 +18,8 @@
 package org.spotube.spotube.modules.blacklist
 
 
+import org.spotube.spotube.spottyfly.ClearableFieldPadding
+import org.spotube.spotube.spottyfly.ClearableField
 import org.spotube.spotube.core.ui.theming.AppIcon
 import org.spotube.millennium.composables.MillenniumIconButton
 import org.spotube.millennium.composables.MillenniumIconButtonStyle
@@ -130,11 +132,15 @@ internal fun BlacklistContent(
             .fillMaxSize()
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        MillenniumTextField(
-            state = filterState,
-            label = "",
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = stringResource(Res.string.blacklist_filter_placeholder))
+        ClearableField(filterState, Modifier.fillMaxWidth()) { fieldModifier ->
+            MillenniumTextField(
+                state = filterState,
+                label = "",
+                modifier = fieldModifier,
+                placeholder = stringResource(Res.string.blacklist_filter_placeholder),
+                contentPadding = ClearableFieldPadding,
+            )
+        }
 
         if (isEmpty) {
             Box(

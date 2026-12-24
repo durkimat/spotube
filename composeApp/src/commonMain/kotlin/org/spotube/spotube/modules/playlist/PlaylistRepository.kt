@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.playlist
 
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.builtins.PairSerializer
 import org.spotube.spotube.core.offline.OfflineSnapshots
@@ -56,9 +57,9 @@ class PlaylistRepository(
         scope.launch {
             pluginManager.selectedMetadataPlugin
                 .filterNotNull()
-                .flatMapLatest { it.loggedInFlow }
+                .flatMapLatest { plugin -> plugin.loggedInFlow.map { plugin to it } }
                 .distinctUntilChanged()
-                .collect { loggedIn ->
+                .collect { (_, loggedIn) ->
                     isLoggedIn = loggedIn
                     invalidateCaches()
                 }

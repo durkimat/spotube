@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.artist
 
+import kotlinx.coroutines.flow.map
 import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbum
 import org.spotube.plugin_interfaces.plugin_apis.metadata.artist.MetadataArtist
 import org.spotube.plugin_interfaces.plugin_apis.metadata.artist.MetadataArtistOverview
@@ -60,7 +61,7 @@ class ArtistRepository(
         scope.launch {
             pluginManager.selectedMetadataPlugin
                 .filterNotNull()
-                .flatMapLatest { it.loggedInFlow }
+                .flatMapLatest { plugin -> plugin.loggedInFlow.map { plugin to it } }
                 .distinctUntilChanged()
                 .collect {
                     invalidateCaches()

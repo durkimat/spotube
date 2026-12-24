@@ -18,6 +18,8 @@
 package org.spotube.spotube.modules.library.playlist
 
 
+import org.spotube.spotube.spottyfly.ClearableFieldPadding
+import org.spotube.spotube.spottyfly.ClearableField
 import org.spotube.spotube.core.ui.misc.itemsWithUniqueKeys
 import org.spotube.spotube.core.ui.component.AdaptiveDialogBottomSheet
 import org.spotube.spotube.core.ui.theming.AppIcon
@@ -141,11 +143,14 @@ fun AddToPlaylistPicker(
                 AppIcon(
                     imageVector = Iconsax.IconsaxFilterSearch,
                     contentDescription = stringResource(Res.string.library_add_to_playlist_search_content_description))
-                MillenniumTextField(
-                    state = searchState,
-                    
-                    modifier = Modifier.weight(1f),
-                    placeholder = stringResource(Res.string.library_add_to_playlist_search_placeholder))
+                ClearableField(searchState, Modifier.weight(1f)) { fieldModifier ->
+                    MillenniumTextField(
+                        state = searchState,
+                        modifier = fieldModifier,
+                        placeholder = stringResource(Res.string.library_add_to_playlist_search_placeholder),
+                        contentPadding = ClearableFieldPadding,
+                    )
+                }
             }
 
             PlaylistPickerContent(

@@ -19,6 +19,8 @@ package org.spotube.spotube.core.ui.component
 
 
 
+import org.spotube.spotube.spottyfly.ClearableFieldPadding
+import org.spotube.spotube.spottyfly.ClearableField
 import org.spotube.millennium.theme.MillenniumTheme
 import kotlinx.coroutines.launch
 import spotube.composeapp.generated.resources.spottyfly_added_queue
@@ -450,13 +452,15 @@ fun TrackList(
                 modifier = Modifier
                     .weight(1f)
             ) {
-                MillenniumTextField(
-                    state = filterState,
-                    label = "",
-                    placeholder = stringResource(Res.string.track_list_filter_placeholder),
-                    modifier = Modifier
-                        .widthIn(max = 400.dp)
-                        .align(Alignment.CenterEnd))
+                ClearableField(filterState, Modifier.widthIn(max = 400.dp).align(Alignment.CenterEnd)) { fieldModifier ->
+                    MillenniumTextField(
+                        state = filterState,
+                        label = "",
+                        placeholder = stringResource(Res.string.track_list_filter_placeholder),
+                        modifier = fieldModifier,
+                        contentPadding = ClearableFieldPadding,
+                    )
+                }
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
