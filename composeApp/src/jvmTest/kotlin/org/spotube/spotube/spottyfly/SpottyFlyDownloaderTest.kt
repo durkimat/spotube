@@ -45,6 +45,7 @@ class SpottyFlyDownloaderTest {
             files.values.removeAll { it == location }
         }
         override fun forget(trackIds: Set<String>) = Unit
+        override fun sourceFailed(trackId: String) = Unit
         override suspend fun fetch(list: SpottyFlyListId) = remote[list].orEmpty()
         override fun showWork(done: Int, total: Int?) = Unit
 

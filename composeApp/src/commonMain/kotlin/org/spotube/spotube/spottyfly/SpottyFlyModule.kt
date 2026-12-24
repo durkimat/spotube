@@ -34,6 +34,10 @@ val spottyFlyModule = module {
         }
         index
     }
+    single {
+        val backups = SpottyFlyBackupServices(get())
+        SpottyFlyFallback(get<SpottyFlyPrefs>().backupSources, backups::get)
+    }
     single(createdAtStart = true) {
         SpottyFlyDownloader(
             "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath(),

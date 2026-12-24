@@ -68,4 +68,9 @@
     <string name="spottyfly_cancel">Cancel</string>
     <string name="spottyfly_mobile_title">Download using mobile data</string>
     <string name="spottyfly_mobile_subtitle">When off, playlists and albums download on Wi-Fi only</string>
+    <string name="spottyfly_backup_title">Backup music sources</string>
+    <string name="spottyfly_backup_help">Tried in turn when %1$s can't supply a song. Switch them on in the order to try them.</string>
+    <string name="spottyfly_backup_none">Add a second audio plugin to use this.</string>
+    <string name="spottyfly_backup_off">Not used</string>
+    <string name="spottyfly_backup_position">Backup %1$d</string>
 </resources>

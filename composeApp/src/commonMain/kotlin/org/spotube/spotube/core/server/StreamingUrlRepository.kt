@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.core.server
 
+import org.spotube.spotube.spottyfly.SpottyFlyFallback
 import io.github.reactivecircus.cache4k.Cache
 import org.spotube.plugin_interfaces.plugin_apis.audio.AudioSource
 import org.spotube.plugin_interfaces.plugin_apis.audio.AudioFormat
@@ -84,7 +85,8 @@ class StreamingUrlRepository(
     private val audioPlayerQueue: AudioPlayerQueue,
     private val matchedTracksRepository: TrackSourceRepository,
     private val settingsRepository: UserSettingsSource,
-    private val streamUrlCacheTtlMs: Long = 20.minutes.inWholeMilliseconds) : KoinComponent {
+    private val streamUrlCacheTtlMs: Long = 20.minutes.inWholeMilliseconds,
+    private val fallback: SpottyFlyFallback? = null) : KoinComponent {
 
     private data class InFlightKey(
         val trackId: String,
@@ -141,6 +143,45 @@ class StreamingUrlRepository(
             logger.w { "No audio plugin selected while resolving stream for track $trackId" }
             return null
         }
+
+        val candidates = fallback?.candidates(trackId, audioPlugin) ?: listOf(audioPlugin)
+        if (candidates.size == 1) {
+            return resolveWith(audioPlugin, matchedTracksRepository, track, forceRefresh, request)
+        }
+        for (candidate in candidates) {
+            // Only the main plugin's matches are remembered, so a backup can't overwrite a choice.
+            val matches = if (candidate.pluginId == audioPlugin.pluginId) matchedTracksRepository else NoTrackSources
+            val info = try {
+                withTimeoutOrNull(BACKUP_SOURCE_TIMEOUT) {
+                    resolveWith(candidate, matches, track, forceRefresh, request)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.w(e) { "[Resolve $trackId] source ${candidate.pluginId} failed" }
+                null
+            }
+            if (info != null) {
+                fallback?.worked(trackId, candidate.pluginId)
+                return info
+            }
+            logger.w { "[Resolve $trackId] nothing from ${candidate.pluginId}, trying the next source" }
+        }
+        return null
+    }
+
+    private suspend fun resolveWith(
+        audioPlugin: org.spotube.spotube.core.zipline.PluginService,
+        matches: TrackSourceRepository,
+        track: MetadataTrack,
+        forceRefresh: Boolean,
+        request: StreamRequest?
+    ): StreamInfo? {
+        val trackId = track.id
+        val settings = settingsRepository.userSettings.value
+        val preferredFormat = request?.format ?: settings.streamingMusicFormat
+        val preferredQuality = request?.quality ?: settings.streamingMusicQuality
+        val useUrlCache = request == null
         logger.i {
             "[Resolve $trackId] '${track.title}' plugin=${audioPlugin.pluginId} forceRefresh=$forceRefresh " +
                 "prefs: format=${preferredFormat.codec}/${preferredFormat.container} quality=$preferredQuality " +
@@ -202,6 +243,7 @@ class StreamingUrlRepository(
                 val deferred = created!!
                 try {
                     val result = resolveUncached(
+                        matches = matches,
                         track = track,
                         audioPlugin = audioPlugin,
                         preferredFormat = preferredFormat,
@@ -227,6 +269,7 @@ class StreamingUrlRepository(
         }
 
         return resolveUncached(
+            matches = matches,
             track = track,
             audioPlugin = audioPlugin,
             preferredFormat = preferredFormat,
@@ -236,6 +279,7 @@ class StreamingUrlRepository(
     }
 
     private suspend fun resolveUncached(
+        matches: TrackSourceRepository,
         track: MetadataTrack,
         audioPlugin: org.spotube.spotube.core.zipline.PluginService,
         preferredFormat: AudioFormat,
@@ -244,7 +288,7 @@ class StreamingUrlRepository(
         select: (AudioSource.Streamed, String) -> AudioStream?
     ): StreamInfo? {
         val trackId = track.id
-        val source = matchedTracksRepository.getTrackSource(track, audioPlugin.pluginId)
+        val source = matches.getTrackSource(track, audioPlugin.pluginId)
 
         if (source != null) {
             logger.d { "Attempting stream resolution for track $trackId using cached source" }
@@ -295,12 +339,12 @@ class StreamingUrlRepository(
                 sources.firstNotNullOfOrNull { src ->
                     when (src) {
                         is AudioSource.Streamed -> {
-                            matchedTracksRepository.saveTrackSource(track, src.toBasic(), audioPlugin.pluginId)
+                            matches.saveTrackSource(track, src.toBasic(), audioPlugin.pluginId)
                             src
                         }
 
                         is AudioSource.Basic -> {
-                            matchedTracksRepository.saveTrackSource(track, src, audioPlugin.pluginId)
+                            matches.saveTrackSource(track, src, audioPlugin.pluginId)
                             audioAPI.getStreamsOfAudioSource(src)
                                 .firstOrNull()
                         }
@@ -460,7 +504,13 @@ class StreamingUrlRepository(
         }
     }
 
+    /** The audio we resolved for [trackId] was refused, so another source should have a go. */
+    fun sourceFailed(trackId: String) {
+        fallback?.failed(trackId)
+    }
+
     suspend fun invalidateCachedAlternatives(trackId: String) {
+        fallback?.forget(trackId)
         alternativesCache.invalidate(trackId)
     }
 
@@ -471,6 +521,12 @@ class StreamingUrlRepository(
  * resolved against the YouTube origin; progressive URLs are returned unchanged.
  */
 private val AUDIO_PLUGIN_LOAD_TIMEOUT = 30.seconds
+private val BACKUP_SOURCE_TIMEOUT = 45.seconds
+
+private object NoTrackSources : TrackSourceRepository {
+    override suspend fun getTrackSource(track: MetadataTrack, pluginId: String): AudioSource.Basic? = null
+    override suspend fun saveTrackSource(track: MetadataTrack, source: AudioSource.Basic, pluginId: String) = Unit
+}
 private val URL_EXPIRY_SAFETY_MARGIN_MS = 2.minutes.inWholeMilliseconds
 private val EXPIRE_QUERY_REGEX = Regex("""(?:[?&])expire=(\d{9,12})(?:&|$)""")
 

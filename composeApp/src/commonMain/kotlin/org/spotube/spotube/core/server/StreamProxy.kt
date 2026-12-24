@@ -390,6 +390,11 @@ internal class StreamProxy(
                     streamingUrlRepository.invalidateCachedStreamUrl(trackId, currentUrl)
 
                     if (!attemptedRefresh) {
+                        // Changing source part way through a song would splice two recordings.
+                        val range = call.request.headers[HttpHeaders.Range]
+                        if (range == null || range.startsWith("bytes=0-")) {
+                            streamingUrlRepository.sourceFailed(trackId)
+                        }
                         val refreshedUrl =
                             streamingUrlRepository.resolveStreamInfo(trackId, forceRefresh = true)?.url
                         if (!refreshedUrl.isNullOrBlank() && refreshedUrl != currentUrl) {

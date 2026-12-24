@@ -335,7 +335,7 @@ class PluginManager(
             initialValue = null
         )
 
-    private fun createService(plugin: PluginEntry): PluginService =
+    internal fun createService(plugin: PluginEntry): PluginService =
         if (plugin.isBuiltIn) {
             BuiltInPluginService(plugin)
         } else {

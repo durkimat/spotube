@@ -38,6 +38,22 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
         _mobileDownloads.value = value
     }
 
+    private val backups = dir / "backup_sources"
+    private val _backupSources = MutableStateFlow(
+        if (fileSystem.exists(backups)) fileSystem.read(backups) { readUtf8() }.lines().filter { it.isNotBlank() }
+        else emptyList()
+    )
+
+    /** Ids of the audio plugins to try when the main one fails, in the order to try them. */
+    val backupSources: StateFlow<List<String>> = _backupSources.asStateFlow()
+
+    fun setBackupSource(id: String, on: Boolean) {
+        val value = _backupSources.value - id + (if (on) listOf(id) else emptyList())
+        fileSystem.createDirectories(dir)
+        fileSystem.write(backups) { writeUtf8(value.joinToString("\n")) }
+        _backupSources.value = value
+    }
+
     /** Whether the bundled theme has been applied once; afterwards the user's choice wins. */
     var themeInstalled: Boolean
         get() = fileSystem.exists(themed)
