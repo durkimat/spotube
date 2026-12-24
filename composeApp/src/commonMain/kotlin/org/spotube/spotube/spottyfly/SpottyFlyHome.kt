@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -56,6 +57,7 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
     val network: NetworkMonitor = koinInject()
     val networkStatus by network.status.collectAsState()
     val data = state as? HomeScreenState.Data
+    var pulls by remember { mutableStateOf(0) }
     val prefs: SpottyFlyPrefs = koinInject()
     val chosenOffline by prefs.offline.collectAsState()
     val listState = rememberLazyListState()
@@ -63,7 +65,7 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
     // The playlists for the shortcut grid; kept by the repository for offline use.
     var playlists by remember { mutableStateOf<List<MetadataPlaylist>>(emptyList()) }
     val savedIds by library.savedPlaylistIdsFlow.collectAsState()
-    LaunchedEffect(data != null, savedIds) {
+    LaunchedEffect(data != null, savedIds, pulls) {
         try {
             playlists = library.savedPlaylists()?.items ?: emptyList()
         } catch (e: CancellationException) {
@@ -79,6 +81,12 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
     LaunchedEffect(lastVisible) {
         if (lastVisible > 0 && lastVisible >= listState.layoutInfo.totalItemsCount - 2) viewModel.loadMoreData()
     }
+
+    val shelves: SpottyFlyShelves = koinInject()
+    val arrangement by shelves.state.collectAsState()
+    val downloaded = spottyFlyDownloadedLists().map { it.item.key }.toSet()
+    // With no connection, only what will play.
+    val recents = arrangement.recents.filter { networkStatus == NetworkStatus.Online || it.key in downloaded }
 
     Column(Modifier.fillMaxSize().background(MillenniumTheme.colors.background).statusBarsPadding()) {
         Row(
@@ -101,9 +109,10 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
         )
         val sections = data?.selectedGenreId?.let { data.browseSections[it] }.orEmpty()
             .filter { spottyFlyPlayable(it.title) && it.items.isNotEmpty() }
+        SpottyFlyPullToRefresh({ pulls++; viewModel.refresh() }, Modifier.weight(1f)) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxWidth().weight(1f),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 4.dp, bottom = LocalAppShellBottomInset.current + 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
@@ -117,6 +126,7 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
                 if (networkStatus == NetworkStatus.Online) Shortcuts(playlists, navigation)
                 else DownloadedShortcuts(navigation)
             }
+            if (recents.isNotEmpty()) item(key = "recents") { Recents(recents, navigation) }
             // Without a connection the shelves lead nowhere, so only what still works is shown.
             if (networkStatus == NetworkStatus.Online) when (val current = state) {
                 is HomeScreenState.Loading -> item(key = "loading") { PlaceholderRow() }
@@ -138,6 +148,7 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
                     }
                 }
             }
+        }
         }
     }
 }
@@ -168,13 +179,17 @@ private fun Shortcuts(playlists: List<MetadataPlaylist>, navigation: NavigationC
 
 @Composable
 private fun Tiles(tiles: List<Triple<String, String?, Routes>>, navigation: NavigationCommands) {
+    val ui = LocalSpottyFly.current
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         tiles.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { (title, image, route) ->
                     Row(
                         Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(4.dp))
-                            .background(MillenniumTheme.colors.raised).clickable { navigation.navigateTo(route) },
+                            .background(MillenniumTheme.colors.raised).combinedClickable(
+                                onClick = { navigation.navigateTo(route) },
+                                onLongClick = { ui?.menuItem = spottyFlyItemFor(route, title, image) },
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (route == Routes.SavedTracks) LikedCover(Modifier.size(56.dp), 0)
@@ -183,6 +198,32 @@ private fun Tiles(tiles: List<Triple<String, String?, Routes>>, navigation: Navi
                     }
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Recents(items: List<SpottyFlyItem>, navigation: NavigationCommands) {
+    val ui = LocalSpottyFly.current
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Words(stringResource(Res.string.spottyfly_recently_played), 22, Modifier.padding(horizontal = 16.dp), FontWeight.ExtraBold)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            items(items, key = { it.key }) { item ->
+                Column(
+                    Modifier.width(112.dp).combinedClickable(
+                        onClick = { navigation.navigateTo(item.route) },
+                        onLongClick = { ui?.menuItem = item },
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (item.kind == SpottyFlyItemKind.Liked) LikedCover(Modifier.size(112.dp))
+                    else Cover(item.image, Modifier.size(112.dp))
+                    Words(item.title, 12, weight = FontWeight.Bold, lines = 2)
+                }
             }
         }
     }
@@ -222,10 +263,12 @@ internal fun Shelf(title: String, items: List<MetadataBrowseItem>) {
                     is MetadataBrowseItem.Album -> Tile(
                         item.data.thumbnails.firstOrNull()?.url, item.data.title,
                         item.data.artists.joinToString { it.name },
+                    onHold = SpottyFlyItem(SpottyFlyItemKind.Album, item.data.id, item.data.title, item.data.thumbnails.firstOrNull()?.url.orEmpty()),
                     ) { navigation.navigateTo(Routes.Album(item.data.id)) }
                     is MetadataBrowseItem.Playlist -> Tile(
                         item.data.thumbnails.firstOrNull()?.url, item.data.title,
                         item.data.description.orEmpty().ifBlank { item.data.owner?.displayName.orEmpty() },
+                    onHold = SpottyFlyItem(SpottyFlyItemKind.Playlist, item.data.id, item.data.title, item.data.thumbnails.firstOrNull()?.url.orEmpty()),
                     ) { navigation.navigateTo(Routes.Playlist(item.data.id)) }
                     is MetadataBrowseItem.Artist -> Tile(
                         item.data.thumbnails.firstOrNull()?.url, item.data.name,
@@ -255,8 +298,12 @@ internal fun Shelf(title: String, items: List<MetadataBrowseItem>) {
 }
 
 @Composable
-private fun Tile(image: String?, title: String, subtitle: String, round: Boolean = false, onClick: () -> Unit) {
-    Column(Modifier.width(148.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun Tile(
+    image: String?, title: String, subtitle: String, round: Boolean = false, onHold: SpottyFlyItem? = null, onClick: () -> Unit,
+) {
+    val ui = LocalSpottyFly.current
+    Column(
+        Modifier.width(148.dp).combinedClickable(onClick = onClick, onLongClick = { if (onHold != null) ui?.menuItem = onHold }), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Cover(image, Modifier.size(148.dp), if (round) CircleShape else RoundedCornerShape(4.dp))
         Words(title, 13, weight = FontWeight.Bold)
         if (subtitle.isNotBlank()) Words(subtitle, 12, color = MillenniumTheme.colors.muted, lines = 2)
@@ -268,4 +315,11 @@ private fun PlaceholderRow() {
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         repeat(2) { Box(Modifier.size(148.dp).clip(RoundedCornerShape(4.dp)).background(MillenniumTheme.colors.raised)) }
     }
+}
+
+private fun spottyFlyItemFor(route: Routes, title: String, image: String?): SpottyFlyItem? = when (route) {
+    Routes.SavedTracks -> SpottyFlyItem(SpottyFlyItemKind.Liked, "saved_tracks", title)
+    is Routes.Playlist -> SpottyFlyItem(SpottyFlyItemKind.Playlist, route.playlistId, title, image.orEmpty())
+    is Routes.Album -> SpottyFlyItem(SpottyFlyItemKind.Album, route.albumId, title, image.orEmpty())
+    else -> null
 }

@@ -18,6 +18,9 @@
 package org.spotube.spotube.modules.shell
 
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.spotube.spotube.spottyfly.spottyFlySwipeTracks
+import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.core.ui.theming.AppIcon
 import org.spotube.millennium.composables.MillenniumIconButton
 import org.spotube.millennium.composables.MillenniumIconButtonStyle
@@ -105,9 +108,18 @@ fun AppFloatingPlayer(
         }
     }
 
+    // SpottyFly: swipe the small player to change song.
+    val jam: org.spotube.spotube.core.jam.JamRoomService? =
+        if (LocalSpottyFly.current != null) koinInject() else null
+    val role = jam?.role?.collectAsStateWithLifecycle()?.value
+    val swipe = if (LocalSpottyFly.current == null) Modifier else Modifier.spottyFlySwipeTracks(
+        enabled = role != org.spotube.spotube.core.jam.JamRole.Guest,
+        onNext = { scope.launch { audioPlayer.skipToNext() } },
+        onPrevious = { scope.launch { audioPlayer.skipToPrevious() } },
+    )
     FloatingPlayerContent(
         playerUiState = playerUiState,
-        modifier = modifier,
+        modifier = modifier.then(swipe),
         onExpand = onExpand,
         albumArtModifier = albumArtModifier,
         onPlayPause = ::onPlayPause,

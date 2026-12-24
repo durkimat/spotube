@@ -85,6 +85,8 @@ internal class SpottyFlyUi {
     /** Shows Spotube's own library screen, for the tools SpottyFly's doesn't repeat. */
     var standardLibrary by mutableStateOf(false)
     var playerOpen by mutableStateOf(false)
+    var menuItem by mutableStateOf<SpottyFlyItem?>(null)
+    var menuFolder by mutableStateOf<String?>(null)
     var user by mutableStateOf<MetadataUser?>(null)
 }
 
@@ -125,6 +127,7 @@ fun SpottyFlyHost(
         Box(Modifier.fillMaxSize()) {
             content()
             if (active) SideMenu(ui, prefs)
+            if (active) SpottyFlyItemMenu(ui)
             SpottyFlyUpdatePrompt()
         }
     }

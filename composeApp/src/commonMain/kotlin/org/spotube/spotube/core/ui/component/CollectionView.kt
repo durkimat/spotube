@@ -82,6 +82,7 @@ fun CollectionView(
     onFollowClick: () -> Unit = {},
     showFollowButton: Boolean = true,
     onEdit: (() -> Unit)? = null,
+    onAddSongs: (() -> Unit)? = null,
     extraActions: (@Composable () -> Unit)? = null,
     sharedElementKey: String? = null,
     isLoading: Boolean = false,
@@ -189,7 +190,7 @@ fun CollectionView(
                             title, description, imageURL, imageResource, ownerName, ownerImageURL, onOwnerClick,
                             onPlay, onShufflePlay, onAddToQueue, isPlaying, isFollowing, isFollowLoading,
                             onFollowClick, showFollowButton, onEdit, isJamGuest,
-                            tracks)
+                            tracks, onAddSongs)
                     } else {
                         CollectionDetails(
                             title = title,

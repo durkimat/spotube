@@ -77,7 +77,11 @@ internal fun SpottyFlyPlayerBody(
                     onClick = onMore,
                 )
             }
-            Cover(state.coverModel, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(8.dp))
+            Cover(
+                state.coverModel,
+                Modifier.fillMaxWidth().aspectRatio(1f).spottyFlySwipeTracks(!isJamGuest, onNext, onPrevious),
+                RoundedCornerShape(8.dp),
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Words(state.title, 22, weight = FontWeight.ExtraBold)

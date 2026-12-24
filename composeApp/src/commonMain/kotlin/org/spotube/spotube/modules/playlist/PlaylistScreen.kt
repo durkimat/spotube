@@ -163,6 +163,7 @@ fun PlaylistScreen(
         onFollowClick = viewModel::toggleSavedPlaylist,
         showFollowButton = playlistId != "saved_tracks",
         onEdit = if (isOwner) viewModel::showEditPlaylist else null,
+        onAddSongs = if (isOwner) ({ showAddTracksDialog = true }) else null,
         extraActions = if (dataState != null && dataState.tracks.isNotEmpty()) {
             {
                 MillenniumIconButton(
