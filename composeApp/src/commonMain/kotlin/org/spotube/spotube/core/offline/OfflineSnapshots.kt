@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.core.offline
 
+import okio.IOException
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -63,7 +64,11 @@ class OfflineSnapshots(
     ): T {
         val file = pluginDirectory(pluginId) / "${key.encodeUtf8().sha256().hex()}.json"
         val saved = read(file, serializer)
-            ?: return load().also { write(file, serializer, it) }
+            ?: run {
+                // SpottyFly: offline mode must not reach the network, and fails like no signal.
+                if (!networkMonitor.isOnline) throw IOException("No connection")
+                return load().also { write(file, serializer, it) }
+            }
 
         if (!networkMonitor.isOnline) {
             logger.i { "Offline, using the saved copy of $key" }

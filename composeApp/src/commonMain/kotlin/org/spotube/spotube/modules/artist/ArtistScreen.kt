@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.artist
 
 
+import org.spotube.spotube.spottyfly.spottyFlyOffline
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.spottyfly.SpottyFlyOfflinePage
 import org.spotube.spotube.core.ui.theming.appBackground
@@ -132,7 +133,10 @@ fun ArtistScreen(
     ) {
         ApplicationMainBar()
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            when (val currentState = state) {
+            if (LocalSpottyFly.current != null && spottyFlyOffline()) SpottyFlyOfflinePage(
+                matching = { track -> track.artists.any { it.id == viewModel.artistId } },
+                onRetry = { viewModel.refresh() }
+            ) else when (val currentState = state) {
                 is ArtistScreenState.Loading -> {
                     ArtistLoadingContent()
                 }

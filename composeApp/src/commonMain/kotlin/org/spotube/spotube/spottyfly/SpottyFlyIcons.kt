@@ -35,4 +35,6 @@ internal object SpottyFlyIcons {
     val Library = icon("library", SHELVES)
     val LibrarySelected = icon("librarySelected", SHELVES, width = 3f)
     val Create = icon("create", "M12 4 V20 M4 12 H20")
+    val Grid = icon("grid", "M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M14 14 H20 V20 H14 Z")
+    val Rows = icon("rows", "M9 6 H20 M9 12 H20 M9 18 H20 M4 6 H4.5 M4 12 H4.5 M4 18 H4.5")
 }

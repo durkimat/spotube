@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.core.di
 
+import org.spotube.spotube.core.network.connectivity.NetworkMonitor
 import org.spotube.spotube.core.offline.OfflineSnapshots
 import org.spotube.spotube.core.audioplayer.QueueEntry
 import org.spotube.spotube.core.audioplayer.crossfade.NowPlayingDisplay
@@ -384,7 +385,14 @@ val sharedModules = module {
     }
     singleOf(::AudioPlayerQueueRepository) { bind<QueueStateRepository>() }
     single<AudioPlayerQueue> {
-        DeviceAudioPlayerQueue(get(), get(), get(), get(), get())
+        // SpottyFly: with no connection only downloaded songs are queued.
+        val network: NetworkMonitor = get()
+        val files: DownloadedTracks = get()
+        org.spotube.spotube.spottyfly.SpottyFlyOfflineQueue(
+            DeviceAudioPlayerQueue(get(), get(), get(), get(), get()),
+            online = { network.isOnline },
+            onPhone = { files.find(it.id, it) != null },
+        )
     }
 
     single { DiscordRpcService(get(), get()) } withOptions { createdAtStart() }

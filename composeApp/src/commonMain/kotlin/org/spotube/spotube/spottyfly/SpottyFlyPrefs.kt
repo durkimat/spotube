@@ -64,6 +64,33 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
         _sources.value = value
     }
 
+    private val offlineFlag = dir / "offline"
+    private val _offline = MutableStateFlow(fileSystem.exists(offlineFlag))
+
+    /** Offline mode: behave as though there were no connection. */
+    val offline: StateFlow<Boolean> = _offline.asStateFlow()
+
+    fun setOffline(value: Boolean) {
+        setFlag(offlineFlag, value)
+        _offline.value = value
+    }
+
+    private val gridFlag = dir / "library_grid"
+    private val _libraryGrid = MutableStateFlow(fileSystem.exists(gridFlag))
+
+    /** Whether the library shows covers in a grid rather than a list. */
+    val libraryGrid: StateFlow<Boolean> = _libraryGrid.asStateFlow()
+
+    fun setLibraryGrid(value: Boolean) {
+        setFlag(gridFlag, value)
+        _libraryGrid.value = value
+    }
+
+    private fun setFlag(flag: Path, on: Boolean) {
+        fileSystem.createDirectories(dir)
+        if (on) fileSystem.write(flag) {} else fileSystem.delete(flag, mustExist = false)
+    }
+
     private val levelsFile = dir / "quality"
     private val _levels = MutableStateFlow(
         (if (fileSystem.exists(levelsFile)) fileSystem.read(levelsFile) { readUtf8() }.lines() else emptyList()).let { lines ->

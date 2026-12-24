@@ -46,6 +46,15 @@ internal fun LazyListScope.spottyFlySettingsSection() {
                 checked = mobile,
                 onCheckedChange = prefs::setMobileDownloads,
             )
+        }, {
+            val prefs: SpottyFlyPrefs = koinInject()
+            val offline by prefs.offline.collectAsState()
+            SwitchSettingCard(
+                title = stringResource(Res.string.spottyfly_offline_mode),
+                subtitle = stringResource(Res.string.spottyfly_offline_mode_help),
+                checked = offline,
+                onCheckedChange = prefs::setOffline,
+            )
         })
     )
     settingsSectionCard(items = listOf({ MusicSources() }))

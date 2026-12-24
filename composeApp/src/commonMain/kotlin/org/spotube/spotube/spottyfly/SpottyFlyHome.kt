@@ -56,6 +56,8 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
     val network: NetworkMonitor = koinInject()
     val networkStatus by network.status.collectAsState()
     val data = state as? HomeScreenState.Data
+    val prefs: SpottyFlyPrefs = koinInject()
+    val chosenOffline by prefs.offline.collectAsState()
     val listState = rememberLazyListState()
 
     // The playlists for the shortcut grid; kept by the repository for offline use.
@@ -106,12 +108,15 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             if (networkStatus != NetworkStatus.Online) item(key = "offline") {
-                Notice(stringResource(Res.string.spottyfly_offline), stringResource(Res.string.spottyfly_go_to_downloads)) {
+                if (chosenOffline) SpottyFlyOfflineNotice() else Notice(stringResource(Res.string.spottyfly_offline), stringResource(Res.string.spottyfly_go_to_downloads)) {
                     libraryState.onTabSelected(LibraryTab.Downloads)
                     navigation.navigateTo(Routes.Library)
                 }
             }
-            item(key = "shortcuts") { Shortcuts(playlists, navigation) }
+            item(key = "shortcuts") {
+                if (networkStatus == NetworkStatus.Online) Shortcuts(playlists, navigation)
+                else DownloadedShortcuts(navigation)
+            }
             // Without a connection the shelves lead nowhere, so only what still works is shown.
             if (networkStatus == NetworkStatus.Online) when (val current = state) {
                 is HomeScreenState.Loading -> item(key = "loading") { PlaceholderRow() }
@@ -158,6 +163,11 @@ private fun Shortcuts(playlists: List<MetadataPlaylist>, navigation: NavigationC
     val tiles: List<Triple<String, String?, Routes>> =
         listOf(Triple(liked, null, Routes.SavedTracks as Routes)) +
             playlists.take(7).map { Triple(it.title, it.thumbnails.firstOrNull()?.url, Routes.Playlist(it.id) as Routes) }
+    Tiles(tiles, navigation)
+}
+
+@Composable
+private fun Tiles(tiles: List<Triple<String, String?, Routes>>, navigation: NavigationCommands) {
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         tiles.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -176,6 +186,12 @@ private fun Shortcuts(playlists: List<MetadataPlaylist>, navigation: NavigationC
             }
         }
     }
+}
+
+/** The same grid with no connection: only what will play. */
+@Composable
+private fun DownloadedShortcuts(navigation: NavigationCommands) {
+    Tiles(spottyFlyDownloadedLists().take(8).map { Triple(it.title, it.image, it.route) }, navigation)
 }
 
 @Composable

@@ -45,7 +45,8 @@ data class NetworkStatusUiState(
 /** Drives the slim connectivity/playback-recovery strip above the player. */
 class NetworkStatusViewModel(
     networkMonitor: NetworkMonitor,
-    private val recoveryService: PlaybackRecoveryService
+    private val recoveryService: PlaybackRecoveryService,
+    private val prefs: org.spotube.spotube.spottyfly.SpottyFlyPrefs? = null
 ) : ViewModel() {
     private val dismissedOffline = MutableStateFlow(false)
 
@@ -67,7 +68,9 @@ class NetworkStatusViewModel(
             recovery is PlaybackRecoveryState.Retrying ->
                 NetworkStatusBannerKind.Retrying(recovery.attempt, recovery.maxAttempts)
             recovery is PlaybackRecoveryState.Failed -> NetworkStatusBannerKind.Failed
-            status == NetworkStatus.Offline && recovery is PlaybackRecoveryState.Idle && !dismissed ->
+            status == NetworkStatus.Offline && recovery is PlaybackRecoveryState.Idle && !dismissed &&
+                // SpottyFly says so itself when the listener chose to be offline.
+                prefs?.offline?.value != true ->
                 NetworkStatusBannerKind.Offline
             else -> NetworkStatusBannerKind.Hidden
         }

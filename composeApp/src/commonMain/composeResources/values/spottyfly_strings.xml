@@ -112,4 +112,15 @@
     <string name="spottyfly_level_high">High (256 kbps)</string>
     <string name="spottyfly_level_lossless">Lossless</string>
     <string name="spottyfly_again">Download these again, for instance after changing quality</string>
+    <string name="spottyfly_offline_mode">Offline mode</string>
+    <string name="spottyfly_offline_mode_help">Only play what is on this phone, and use no connection for music</string>
+    <string name="spottyfly_offline_turn_on">Turn offline mode on</string>
+    <string name="spottyfly_offline_turn_off">Turn offline mode off</string>
+    <string name="spottyfly_offline_on">Offline mode is on. You are seeing what is downloaded.</string>
+    <string name="spottyfly_go_online">Go online</string>
+    <string name="spottyfly_all_downloads">All downloaded songs</string>
+    <string name="spottyfly_song_count">%1$d songs</string>
+    <string name="spottyfly_view_grid">Show as a grid</string>
+    <string name="spottyfly_view_list">Show as a list</string>
+    <string name="spottyfly_search_downloads">Search your downloads</string>
 </resources>

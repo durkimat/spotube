@@ -38,7 +38,8 @@ internal fun SpottyFlyUpdatePrompt() {
     val updater: SpottyFlyUpdater = koinInject()
     val state by updater.state.collectAsState()
     var later by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { updater.check(device.mayDownloadUpdate(prefs)) }
+    val offline by prefs.offline.collectAsState()
+    LaunchedEffect(offline) { if (!offline) updater.check(device.mayDownloadUpdate(prefs)) }
     val ready = state as? SpottyFlyUpdate.Ready ?: return
     if (later) return
     MillenniumDialog(visible = true, onDismissRequest = { later = true }) {

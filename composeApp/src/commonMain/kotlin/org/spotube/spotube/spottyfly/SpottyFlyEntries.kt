@@ -4,6 +4,11 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.unit.dp
+import org.spotube.millennium.composables.MillenniumTextField
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import org.spotube.spotube.modules.saved_tracks.SAVED_TRACKS_COLLECTION_ID
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.ColumnScope
@@ -34,9 +39,10 @@ fun spottyFlyEntries(base: (NavKey) -> NavEntry<NavKey>): (NavKey) -> NavEntry<N
     when (key) {
         Routes.Home -> replacing(key, entry) { SpottyFlyHome() }
         Routes.Search -> replacing(key, entry) {
+            val offline = spottyFlyOffline()
             Column {
                 SpottyFlyHeader(stringResource(Res.string.spottyfly_tab_search))
-                BelowHeader(entry)
+                if (offline) DownloadSearch() else BelowHeader(entry)
             }
         }
         Routes.Library -> replacing(key, entry) { LibraryRoute(entry) }
@@ -78,4 +84,23 @@ private fun LibraryRoute(entry: NavEntry<NavKey>, libraryState: LibraryState = k
 @Composable
 private fun ColumnScope.BelowHeader(entry: NavEntry<NavKey>) {
     Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { entry.Content() }
+}
+
+/** With no connection, search looks through the downloads. */
+@Composable
+private fun ColumnScope.DownloadSearch() {
+    val query = rememberTextFieldState()
+    val text = query.text.toString()
+    MillenniumTextField(
+        state = query,
+        placeholder = stringResource(Res.string.spottyfly_search_downloads),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    )
+    SpottyFlyOfflineNotice(Modifier.padding(vertical = 8.dp))
+    Box(Modifier.weight(1f)) {
+        Downloaded(matching = { track ->
+            text.isBlank() || track.title.contains(text, true) || track.album?.title?.contains(text, true) == true ||
+                track.artists.any { it.name.contains(text, true) }
+        })
+    }
 }

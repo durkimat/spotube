@@ -147,6 +147,7 @@ class StreamingUrlRepository(
         }
 
         val sources = sources ?: return resolveWith(audioPlugin, track, forceRefresh, request)
+        if (sources.offline()) return null
         return resolveByLevel(sources, audioPlugin, track, forceRefresh, request)
     }
 
