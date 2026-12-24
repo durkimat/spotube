@@ -74,8 +74,12 @@ internal fun SpottyFlyCollectionHeader(
     val downloading = lists.any { it.list == list }
     val progress = allProgress[list]
     var toRemove by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(downloading, tracks.size) {
+    LaunchedEffect(downloading, tracks.size, title, imageURL) {
         if (list == null || !downloading) return@LaunchedEffect
+        downloader.describe(list, title, imageURL)
+        if (imageURL.isNotBlank()) {
+            SingletonImageLoader.get(context).enqueue(ImageRequest.Builder(context).data(imageURL).build())
+        }
         downloader.addSongs(list, tracks)
         // Fetch the covers too, so they are on the phone when there is no connection.
         tracks.flatMap { it.album?.thumbnails.orEmpty() + it.thumbnails.orEmpty() }
@@ -138,7 +142,7 @@ internal fun SpottyFlyCollectionHeader(
                 ) {
                     scope.launch {
                         if (downloading) toRemove = downloader.removable(list)
-                        else downloader.turnOn(list, tracks)
+                        else downloader.turnOn(list, tracks, title, imageURL)
                     }
                 }
                 if (!isJamGuest) RoundButton(

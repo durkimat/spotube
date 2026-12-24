@@ -4,6 +4,15 @@
 
 package org.spotube.spotube.spottyfly
 
+import kotlinx.coroutines.CancellationException
+import org.spotube.spotube.modules.library.LibraryRepository
+import org.spotube.plugin_interfaces.plugin_apis.metadata.playlist.MetadataPlaylist
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.itemsIndexed
 import kotlinx.coroutines.launch
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
@@ -52,14 +61,22 @@ import org.spotube.spotube.resources.iconsax.IconsaxCloseSquare
 import org.spotube.spotube.resources.iconsax.IconsaxSearchBroken
 import spotube.composeapp.generated.resources.*
 
-private class LibraryRow(val key: String, val image: Any?, val title: String, val subtitle: String, val round: Boolean, val route: Routes)
+private class LibraryRow(val key: String, val image: Any?, val title: String, val subtitle: String, val round: Boolean, val route: Routes?)
 
 /** Your Library: one list, filtered by chips, over the same data as Spotube's library tabs. */
 @Composable
 internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
     val toolbar by libraryState.uiState.collectAsStateWithLifecycle()
     val navigation: NavigationCommands = koinInject()
-    val tab = toolbar.currentTab
+    val offline = spottyFlyOffline()
+    val prefs: SpottyFlyPrefs = koinInject()
+    val grid by prefs.libraryGrid.collectAsState()
+    // With no connection only what is on the phone is worth showing.
+    val downloadedOnly = offline || toolbar.currentTab == LibraryTab.Downloads
+    var kind by rememberSaveable { mutableStateOf<SpottyFlyListKind?>(null) }
+    var allSongs by rememberSaveable { mutableStateOf(false) }
+    val tab = if (downloadedOnly) LibraryTab.Downloads else toolbar.currentTab
+    SpottyFlyBack(downloadedOnly && allSongs) { allSongs = false }
 
     Column(Modifier.fillMaxSize().background(MillenniumTheme.colors.background).statusBarsPadding()) {
         Row(
@@ -85,38 +102,166 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
         }
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(
-                listOf(
-                    LibraryTab.Playlists to Res.string.spottyfly_filter_playlists,
-                    LibraryTab.Albums to Res.string.spottyfly_filter_albums,
-                    LibraryTab.Artists to Res.string.spottyfly_filter_artists,
-                    LibraryTab.Downloads to Res.string.spottyfly_filter_downloaded,
-                )
-            ) { (target, label) ->
-                FilterChip(stringResource(label), tab == target) { libraryState.onTabSelected(target) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LazyRow(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (!offline) items(
+                    listOf(
+                        LibraryTab.Playlists to Res.string.spottyfly_filter_playlists,
+                        LibraryTab.Albums to Res.string.spottyfly_filter_albums,
+                        LibraryTab.Artists to Res.string.spottyfly_filter_artists,
+                        LibraryTab.Downloads to Res.string.spottyfly_filter_downloaded,
+                    )
+                ) { (target, label) ->
+                    FilterChip(stringResource(label), tab == target) {
+                        allSongs = false
+                        kind = null
+                        libraryState.onTabSelected(target)
+                    }
+                }
+                if (downloadedOnly) items(
+                    listOf(
+                        SpottyFlyListKind.Playlist to Res.string.spottyfly_filter_playlists,
+                        SpottyFlyListKind.Album to Res.string.spottyfly_filter_albums,
+                    )
+                ) { (target, label) ->
+                    // Tapping the chosen one again shows everything.
+                    FilterChip(stringResource(label), kind == target) {
+                        allSongs = false
+                        kind = if (kind == target) null else target
+                    }
+                }
             }
+            RoundButton(
+                if (grid) SpottyFlyIcons.Rows else SpottyFlyIcons.Grid,
+                stringResource(if (grid) Res.string.spottyfly_view_list else Res.string.spottyfly_view_grid),
+                Modifier.padding(end = 8.dp), iconSize = 20.dp,
+            ) { prefs.setLibraryGrid(!grid) }
         }
+        SpottyFlyOfflineNotice(Modifier.padding(bottom = 8.dp))
         when (tab) {
             LibraryTab.Albums -> Albums(navigation)
             LibraryTab.Artists -> Artists(navigation)
-            LibraryTab.Downloads -> Downloaded()
-            else -> Playlists(navigation, toolbar.showCreatePlaylist)
+            LibraryTab.Downloads ->
+                if (allSongs) Downloaded(onBack = { allSongs = false })
+                else DownloadedLists(navigation, kind, toolbar.searchState.text.toString()) { allSongs = true }
+            else -> Playlists(navigation)
         }
     }
+    CreatePlaylist(toolbar.showCreatePlaylist, offline)
+}
+
+/** The playlists and albums whose download switch is on, each opened like any other. */
+@Composable
+private fun DownloadedLists(
+    navigation: NavigationCommands,
+    kind: SpottyFlyListKind?,
+    query: String,
+    onAllSongs: () -> Unit,
+) {
+    val lists = spottyFlyDownloadedLists()
+    val all = stringResource(Res.string.spottyfly_all_downloads)
+    val rows = lists.filter { kind == null || it.kind == kind || (kind == SpottyFlyListKind.Playlist && it.kind == SpottyFlyListKind.LikedSongs) }
+        .filter { it.title.contains(query, ignoreCase = true) }
+        .map { LibraryRow(it.key, it.image, it.title, it.subtitle, false, it.route) }
+    val songs = if (kind == null && query.isBlank()) {
+        listOf(LibraryRow("all-songs", null, all, "", false, null))
+    } else emptyList()
+    Entries(rows + songs, false, null, {}, { _, _ -> }, navigation, onAllSongs)
+}
+
+/** One downloaded list, ready to show. */
+internal class SpottyFlyShelfList(
+    val key: String,
+    val kind: SpottyFlyListKind,
+    val title: String,
+    val subtitle: String,
+    val image: String?,
+    val route: Routes,
+)
+
+@Composable
+internal fun spottyFlyDownloadedLists(
+    downloader: SpottyFlyDownloader = koinInject(),
+    library: LibraryRepository = koinInject(),
+): List<SpottyFlyShelfList> {
+    val marked by downloader.lists.collectAsState()
+    // Only needed for lists downloaded before their names were kept.
+    val saved by produceState(emptyList<MetadataPlaylist>(), marked.size) {
+        value = try {
+            library.savedPlaylists()?.items.orEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+    val playlist = stringResource(Res.string.spottyfly_type_playlist)
+    val album = stringResource(Res.string.spottyfly_type_album)
+    val liked = stringResource(Res.string.spottyfly_liked_songs)
+    return marked.map { list ->
+        val id = list.list.id
+        val count = stringResource(Res.string.spottyfly_song_count, list.tracks.size)
+        val first = list.tracks.firstOrNull()?.album
+        val online = saved.firstOrNull { it.id == id }
+        val key = list.list.kind.name + id
+        when (list.list.kind) {
+            SpottyFlyListKind.LikedSongs -> SpottyFlyShelfList(
+                key, list.list.kind, liked, "$playlist • $count", null, Routes.SavedTracks,
+            )
+            SpottyFlyListKind.Album -> SpottyFlyShelfList(
+                key, list.list.kind, list.title.ifBlank { first?.title ?: album }, "$album • $count",
+                list.image.ifBlank { first?.thumbnails?.firstOrNull()?.url }, Routes.Album(id),
+            )
+            SpottyFlyListKind.Playlist -> SpottyFlyShelfList(
+                key, list.list.kind, list.title.ifBlank { online?.title ?: playlist }, "$playlist • $count",
+                list.image.ifBlank { online?.thumbnails?.firstOrNull()?.url ?: first?.thumbnails?.firstOrNull()?.url },
+                Routes.Playlist(id),
+            )
+        }
+    }
+}
+
+/** Says why there is less than usual, with the way back when it was the listener's choice. */
+@Composable
+internal fun SpottyFlyOfflineNotice(modifier: Modifier = Modifier, prefs: SpottyFlyPrefs = koinInject()) {
+    val chosen by prefs.offline.collectAsState()
+    if (!chosen) return
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Words(stringResource(Res.string.spottyfly_offline_on), 13, Modifier.weight(1f), color = MillenniumTheme.colors.muted, lines = 3)
+        FilterChip(stringResource(Res.string.spottyfly_go_online), false) { prefs.setOffline(false) }
+    }
+}
+
+@Composable
+private fun CreatePlaylist(visible: Boolean, offline: Boolean, viewModel: LibraryPlaylistsViewModel = koinViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val form by viewModel.playlistFormState.collectAsStateWithLifecycle()
+    val noAccount = (state as? LibraryPlaylistsState.Data)?.onlineAvailable == false
+    PlaylistFormSheet(
+        visible = visible,
+        formState = form,
+        onDismiss = viewModel::dismissCreatePlaylist,
+        onSubmit = viewModel::createPlaylist,
+        onImagePicked = viewModel::onPlaylistFormImagePicked,
+        showSourceChoice = true,
+        defaultSource = if (offline || noAccount) PlaylistFormSource.Local else PlaylistFormSource.Online,
+    )
 }
 
 @Composable
 private fun Playlists(
     navigation: NavigationCommands,
-    creating: Boolean,
     viewModel: LibraryPlaylistsViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val form by viewModel.playlistFormState.collectAsStateWithLifecycle()
     val data = state as? LibraryPlaylistsState.Data
     val playlist = stringResource(Res.string.spottyfly_type_playlist)
     val onDevice = stringResource(Res.string.spottyfly_on_device)
@@ -140,15 +285,6 @@ private fun Playlists(
         onRetry = viewModel::refresh,
         onViewport = viewModel::onItemsVisible,
         navigation = navigation,
-    )
-    PlaylistFormSheet(
-        visible = creating,
-        formState = form,
-        onDismiss = viewModel::dismissCreatePlaylist,
-        onSubmit = viewModel::createPlaylist,
-        onImagePicked = viewModel::onPlaylistFormImagePicked,
-        showSourceChoice = true,
-        defaultSource = if (data?.onlineAvailable == false) PlaylistFormSource.Local else PlaylistFormSource.Online,
     )
 }
 
@@ -202,34 +338,75 @@ private fun Entries(
     onRetry: () -> Unit,
     onViewport: (Int?, Int) -> Unit,
     navigation: NavigationCommands,
+    onAllSongs: () -> Unit = {},
+    prefs: SpottyFlyPrefs = koinInject(),
 ) {
+    val grid by prefs.libraryGrid.collectAsState()
     val listState = rememberLazyListState()
-    val last by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index } }
-    LaunchedEffect(last) { onViewport(last, listState.layoutInfo.totalItemsCount) }
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 4.dp, bottom = LocalAppShellBottomInset.current + 16.dp),
-    ) {
-        items(rows, key = { it.key }) { row ->
-            Row(
-                Modifier.fillMaxWidth().clickable { navigation.navigateTo(row.route) }
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (row.route == Routes.SavedTracks) LikedCover(Modifier.size(64.dp))
-                else Cover(row.image, Modifier.size(64.dp), if (row.round) CircleShape else RoundedCornerShape(4.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Words(row.title, 16, weight = FontWeight.Medium)
-                    Words(row.subtitle, 13, color = MillenniumTheme.colors.muted)
+    val gridState = rememberLazyGridState()
+    val last by remember {
+        derivedStateOf {
+            if (prefs.libraryGrid.value) gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
+            else listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
+        }
+    }
+    LaunchedEffect(last) {
+        onViewport(last, if (grid) gridState.layoutInfo.totalItemsCount else listState.layoutInfo.totalItemsCount)
+    }
+    val bottom = LocalAppShellBottomInset.current + 16.dp
+    fun open(row: LibraryRow) {
+        val route = row.route
+        if (route == null) onAllSongs() else navigation.navigateTo(route)
+    }
+    @Composable
+    fun Art(row: LibraryRow, modifier: Modifier) {
+        if (row.route == Routes.SavedTracks) LikedCover(modifier)
+        else Cover(row.image, modifier, if (row.round) CircleShape else RoundedCornerShape(4.dp))
+    }
+    val footer: @Composable () -> Unit = {
+        if (error != null) SpottyFlyError(error, onRetry)
+        else if (!loading && rows.isEmpty()) Words(
+            stringResource(Res.string.spottyfly_nothing_here), 14, Modifier.padding(16.dp), color = MillenniumTheme.colors.muted,
+        )
+    }
+    if (grid) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            state = gridState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottom),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            gridItems(rows, key = { it.key }) { row ->
+                Column(Modifier.clickable { open(row) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Art(row, Modifier.fillMaxWidth().aspectRatio(1f))
+                    Words(row.title, 13, weight = FontWeight.Medium, lines = 2)
+                    if (row.subtitle.isNotBlank()) Words(row.subtitle, 11, color = MillenniumTheme.colors.muted)
                 }
             }
+            item(span = { GridItemSpan(maxLineSpan) }) { footer() }
         }
-        if (error != null) item {
-            SpottyFlyError(error, onRetry)
-        } else if (!loading && rows.isEmpty()) item {
-            Words(stringResource(Res.string.spottyfly_nothing_here), 14, Modifier.padding(16.dp), color = MillenniumTheme.colors.muted)
+    } else {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = 4.dp, bottom = bottom),
+        ) {
+            items(rows, key = { it.key }) { row ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { open(row) }.padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Art(row, Modifier.size(64.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Words(row.title, 16, weight = FontWeight.Medium)
+                        if (row.subtitle.isNotBlank()) Words(row.subtitle, 13, color = MillenniumTheme.colors.muted)
+                    }
+                }
+            }
+            item { footer() }
         }
     }
 }
@@ -238,6 +415,7 @@ private fun Entries(
 @Composable
 internal fun Downloaded(
     matching: ((MetadataTrack) -> Boolean)? = null,
+    onBack: (() -> Unit)? = null,
     index: SpottyFlyDownloadIndex = koinInject(),
     files: DownloadedTracks = koinInject(),
     queue: AudioPlayerQueue = koinInject(),
@@ -246,9 +424,10 @@ internal fun Downloaded(
     val ui = LocalSpottyFly.current
     val scope = rememberCoroutineScope()
     // Files deleted since they were downloaded drop out of the list.
-    val tracks by produceState(emptyList<MetadataTrack>(), known) {
-        value = known.filter { (matching == null || matching(it)) && files.find(it.id, it) != null }.asReversed()
+    val present by produceState(emptyList<MetadataTrack>(), known) {
+        value = known.filter { files.find(it.id, it) != null }.asReversed()
     }
+    val tracks = if (matching == null) present else present.filter(matching)
     fun play(list: List<MetadataTrack>, from: Int) {
         scope.launch {
             queue.load(
@@ -268,6 +447,7 @@ internal fun Downloaded(
                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (onBack != null) FilterChip(stringResource(Res.string.spottyfly_back), false, onBack)
                 if (tracks.isNotEmpty()) {
                     FilterChip(stringResource(Res.string.spottyfly_play_all), false) { play(tracks, 0) }
                     FilterChip(stringResource(Res.string.spottyfly_shuffle), false) { play(tracks.shuffled(), 0) }

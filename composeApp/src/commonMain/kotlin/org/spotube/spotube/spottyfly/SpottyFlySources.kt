@@ -29,6 +29,7 @@ class SpottyFlySources(
     /** Whether a cached song may be fetched afresh: only with a free, working connection. */
     private val mayRefetch: () -> Boolean = { false },
     dir: Path? = null,
+    val offline: () -> Boolean = { false },
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {

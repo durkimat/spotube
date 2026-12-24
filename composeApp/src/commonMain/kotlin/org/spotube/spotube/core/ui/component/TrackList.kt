@@ -19,6 +19,8 @@ package org.spotube.spotube.core.ui.component
 
 
 
+import org.spotube.spotube.spottyfly.spottyFlyDimmed
+import org.spotube.spotube.spottyfly.spottyFlyUnavailable
 import org.spotube.spotube.spottyfly.SpottyFlyDownloadBadge
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.core.ui.theming.engine.AppComponents
@@ -674,19 +676,20 @@ private fun TrackListRow(
     var contextMenuOpen by remember { mutableStateOf(false) }
     var contextMenuOffset by remember { mutableStateOf<Offset?>(null) }
 
-    Box(modifier = modifier) {
+    val unavailable = spottyFlyUnavailable(track)
+    Box(modifier = modifier.spottyFlyDimmed(unavailable)) {
         MillenniumListTile(
             modifier = Modifier.combinedClickable(
                 interactionSource = rowInteractionSource,
                 indication = null,
-                onClick = onTrackClick,
+                onClick = { if (!unavailable) onTrackClick() },
                 onLongClick = onLongClick
             ),
             selected = isSelected || isCurrentTrack,
             background = look.background,
             selectedBackground = look.selectedBackground,
             // SpottyFly: the tile swallows taps on its text unless it has the action itself.
-            onClick = if (LocalSpottyFly.current != null) onTrackClick else null,
+            onClick = if (LocalSpottyFly.current != null && !unavailable) onTrackClick else null,
             onRightClick = { point ->
                 contextMenuOffset = point
                 contextMenuOpen = true

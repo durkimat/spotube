@@ -257,6 +257,13 @@ private fun SideMenu(ui: SpottyFlyUi, prefs: SpottyFlyPrefs) {
                 Label(ui.user?.displayName ?: ui.user?.username ?: "SpottyFly", 18, FontWeight.Bold)
             }
             Spacer(Modifier.height(12.dp))
+            val offlineMode by prefs.offline.collectAsState()
+            MenuItem(
+                stringResource(if (offlineMode) Res.string.spottyfly_offline_turn_off else Res.string.spottyfly_offline_turn_on)
+            ) {
+                close()
+                prefs.setOffline(!offlineMode)
+            }
             MenuItem(stringResource(Res.string.spottyfly_downloads)) { openLibrary(LibraryTab.Downloads) }
             MenuItem(stringResource(Res.string.spottyfly_local_files)) { openLibrary(LibraryTab.LocalTracks) }
             MenuItem(stringResource(Res.string.spottyfly_import_export)) {

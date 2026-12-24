@@ -50,6 +50,7 @@ val spottyFlyModule = module {
             },
             mayRefetch = { network.status.value == NetworkStatus.Online && device?.isMetered() != true },
             dir = "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath(),
+            offline = { !network.isOnline },
         ).also { sources ->
             val cache = get<CacheManager>()
             CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { cache.committed.collect(sources::stored) }

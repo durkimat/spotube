@@ -38,7 +38,12 @@ data class SpottyFlyListId(val kind: SpottyFlyListKind, val id: String)
 
 /** A list whose switch is on, with every song it has been seen to hold. */
 @Serializable
-data class SpottyFlyMarkedList(val list: SpottyFlyListId, val tracks: List<MetadataTrack>)
+data class SpottyFlyMarkedList(
+    val list: SpottyFlyListId,
+    val tracks: List<MetadataTrack>,
+    val title: String = "",
+    val image: String = "",
+)
 
 enum class SpottyFlyWait { None, Connection, Wifi }
 
@@ -135,10 +140,10 @@ class SpottyFlyDownloader(
         lock.withLock { items = downloads }
     }
 
-    suspend fun turnOn(list: SpottyFlyListId, shown: List<MetadataTrack>) {
+    suspend fun turnOn(list: SpottyFlyListId, shown: List<MetadataTrack>, title: String = "", image: String = "") {
         lock.withLock {
             if (_lists.value.none { it.list == list }) {
-                store(_lists.value + SpottyFlyMarkedList(list, shown.distinctBy { it.id }))
+                store(_lists.value + SpottyFlyMarkedList(list, shown.distinctBy { it.id }, title, image))
             }
             refreshedAt = 0L
         }
@@ -149,6 +154,15 @@ class SpottyFlyDownloader(
     suspend fun addSongs(list: SpottyFlyListId, tracks: List<MetadataTrack>) {
         lock.withLock { merge(list, tracks) }
         wake.trySend(Unit)
+    }
+
+    /** Keeps the name and picture shown in the library up to date. */
+    suspend fun describe(list: SpottyFlyListId, title: String, image: String) {
+        lock.withLock {
+            val marked = _lists.value.firstOrNull { it.list == list } ?: return
+            if (title.isBlank() || (marked.title == title && marked.image == image)) return
+            store(_lists.value.map { if (it.list == list) it.copy(title = title, image = image) else it })
+        }
     }
 
     /** How many files switching [list] off would delete. */
@@ -187,9 +201,9 @@ class SpottyFlyDownloader(
     suspend fun redownload(list: SpottyFlyListId) {
         // Never delete what can't be replaced.
         if (!canFetchNow()) return
-        val shown = _lists.value.firstOrNull { it.list == list }?.tracks ?: return
+        val marked = _lists.value.firstOrNull { it.list == list } ?: return
         turnOff(list)
-        turnOn(list, shown)
+        turnOn(list, marked.tracks, marked.title, marked.image)
     }
 
     fun launchRedownload(list: SpottyFlyListId) {

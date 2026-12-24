@@ -38,7 +38,9 @@ import org.spotube.spotube.core.window.WindowStateRepository
 
 actual val platformModules = module {
     singleOf(::Paths)
-    single<NetworkMonitor> { JvmNetworkMonitor() } withOptions {
+    single<NetworkMonitor> {
+        org.spotube.spotube.spottyfly.SpottyFlyNetworkMonitor(JvmNetworkMonitor(), get<org.spotube.spotube.spottyfly.SpottyFlyPrefs>().offline)
+    } withOptions {
         createdAtStart()
         onClose { it?.dispose() }
     }
