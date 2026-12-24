@@ -18,6 +18,8 @@ import org.spotube.spotube.modules.welcome.WelcomeWordmark
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import spotube.composeapp.generated.resources.*
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.spottyfly.SpottyFlyLogo
 
 @Composable
 fun BrandingPage(modifier: Modifier = Modifier, contentPadding: Dp = 32.dp) {
@@ -25,7 +27,9 @@ fun BrandingPage(modifier: Modifier = Modifier, contentPadding: Dp = 32.dp) {
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
-        Image(painterResource(Res.drawable.spotube_logo), null, Modifier.size(88.dp))
+        val spottyFly = LocalSpottyFly.current != null
+        if (spottyFly) SpottyFlyLogo()
+        else Image(painterResource(Res.drawable.spotube_logo), null, Modifier.size(88.dp))
         Spacer(Modifier.height(24.dp))
         WelcomeWordmark(fontSize = 48.sp)
         Spacer(Modifier.height(24.dp))
@@ -35,7 +39,7 @@ fun BrandingPage(modifier: Modifier = Modifier, contentPadding: Dp = 32.dp) {
             textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
         Text(
-            stringResource(Res.string.welcome_brand_quiet_description),
+            stringResource(if (spottyFly) Res.string.spottyfly_welcome_description else Res.string.welcome_brand_quiet_description),
             modifier = Modifier.widthIn(max = 440.dp),
             style = AppTheme.typography.bodyLarge,
             color = AppTheme.colors.onSurfaceVariant,

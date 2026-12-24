@@ -403,6 +403,10 @@ android {
     localProps.getProperty("spottyfly.privateRes")?.let { privateRes ->
         sourceSets.maybeCreate("spottyflyDebug").res.srcDir(privateRes)
     }
+    // The same for the logo shown on the setup screens (spottyfly_logo.png).
+    localProps.getProperty("spottyfly.privateAssets")?.let { privateAssets ->
+        sourceSets.maybeCreate("spottyflyDebug").assets.srcDir(privateAssets)
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"

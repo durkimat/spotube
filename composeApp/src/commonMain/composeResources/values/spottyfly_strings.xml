@@ -2,6 +2,10 @@
 <resources>
     <!-- SpottyFly's own strings, kept apart from upstream's strings.xml so merges stay clean. -->
     <string name="spottyfly_menu">Menu</string>
+    <string name="spottyfly_tutorial_plugins_body">SpottyFly uses plugins for your music catalog and audio playback. Tap here to open the Plugins page.</string>
+    <string name="spottyfly_name">SpottyFly</string>
+    <string name="spottyfly_welcome_description">Built on Spotube, the open-source player.\nYour playlists, with music that still plays when the signal drops.</string>
+    <string name="spottyfly_guide_title">How to use SpottyFly</string>
     <string name="spottyfly_downloads">Downloads</string>
     <string name="spottyfly_local_files">Local files</string>
     <string name="spottyfly_devices">Devices</string>
