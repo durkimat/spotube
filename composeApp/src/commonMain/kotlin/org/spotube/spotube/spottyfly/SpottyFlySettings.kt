@@ -16,7 +16,7 @@ import org.spotube.spotube.modules.settings.sections.settingsSectionCard
 /** The way back once the standard interface is in use. */
 internal fun LazyListScope.spottyFlySettingsSection() {
     settingsSectionCard(
-        items = listOf {
+        items = listOf({
             val prefs: SpottyFlyPrefs = koinInject()
             val enabled by prefs.enabled.collectAsState()
             SwitchSettingCard(
@@ -25,6 +25,15 @@ internal fun LazyListScope.spottyFlySettingsSection() {
                 checked = enabled,
                 onCheckedChange = prefs::setEnabled,
             )
-        }
+        }, {
+            val prefs: SpottyFlyPrefs = koinInject()
+            val mobile by prefs.mobileDownloads.collectAsState()
+            SwitchSettingCard(
+                title = stringResource(Res.string.spottyfly_mobile_title),
+                subtitle = stringResource(Res.string.spottyfly_mobile_subtitle),
+                checked = mobile,
+                onCheckedChange = prefs::setMobileDownloads,
+            )
+        })
     )
 }

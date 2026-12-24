@@ -35,6 +35,7 @@ import org.koin.dsl.module
 
 actual val platformModules = module {
     single { Paths() }
+    single<org.spotube.spotube.spottyfly.SpottyFlyDevice> { org.spotube.spotube.spottyfly.AndroidSpottyFlyDevice(get()) }
     single<NetworkMonitor> { AndroidNetworkMonitor(get()) } withOptions {
         createdAtStart()
         onClose { it?.dispose() }

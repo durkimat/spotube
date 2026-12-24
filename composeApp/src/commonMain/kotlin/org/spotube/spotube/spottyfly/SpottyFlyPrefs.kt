@@ -27,6 +27,17 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
         _enabled.value = value
     }
 
+    private val mobile = dir / "download_on_mobile_data"
+    private val _mobileDownloads = MutableStateFlow(fileSystem.exists(mobile))
+
+    /** Off unless the user turns it on. */
+    val mobileDownloads: StateFlow<Boolean> = _mobileDownloads.asStateFlow()
+
+    fun setMobileDownloads(value: Boolean) {
+        if (value) mark(mobile) else fileSystem.delete(mobile)
+        _mobileDownloads.value = value
+    }
+
     /** Whether the bundled theme has been applied once; afterwards the user's choice wins. */
     var themeInstalled: Boolean
         get() = fileSystem.exists(themed)

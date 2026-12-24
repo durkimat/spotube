@@ -49,6 +49,15 @@ class SpottyFlyDownloadIndex(
         val fresh = finished.distinctBy { it.id }.filter { it.id !in known }
         if (fresh.isEmpty()) return
         state.value = state.value + fresh
+        save()
+    }
+
+    fun remove(ids: Set<String>) {
+        state.value = state.value.filter { it.id !in ids }
+        save()
+    }
+
+    private fun save() {
         try {
             fileSystem.createDirectories(file.parent!!)
             val temporary = file.parent!! / "downloads.json.tmp"

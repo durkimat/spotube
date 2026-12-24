@@ -1,0 +1,323 @@
+/*
+ * SpottyFly, a fork of Spotube. Licensed under the GNU Affero General Public License v3 or later.
+ */
+
+package org.spotube.spotube.spottyfly
+
+import androidx.compose.runtime.staticCompositionLocalOf
+import co.touchlab.kermit.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import okio.FileSystem
+import okio.Path
+import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
+import org.spotube.spotube.core.network.connectivity.NetworkStatus
+import org.spotube.spotube.modules.downloads.DownloadItem
+import org.spotube.spotube.modules.downloads.DownloadStatus
+import kotlin.time.Clock
+
+/** The kinds of list that have a download switch. */
+@Serializable
+enum class SpottyFlyListKind { Playlist, Album, LikedSongs }
+
+@Serializable
+data class SpottyFlyListId(val kind: SpottyFlyListKind, val id: String)
+
+/** A list whose switch is on, with every song it has been seen to hold. */
+@Serializable
+data class SpottyFlyMarkedList(val list: SpottyFlyListId, val tracks: List<MetadataTrack>)
+
+enum class SpottyFlyWait { None, Connection, Wifi }
+
+/** Which list the page on screen is showing, if it has a download switch. */
+val LocalSpottyFlyList = staticCompositionLocalOf<SpottyFlyListId?> { null }
+
+data class SpottyFlyListProgress(
+    val done: Int = 0,
+    val total: Int = 0,
+    val failed: Int = 0,
+    val waiting: SpottyFlyWait = SpottyFlyWait.None,
+)
+
+/** What the downloader needs from the rest of the app, kept narrow so it can be tested. */
+interface SpottyFlyDownloadPorts {
+    val downloads: Flow<List<DownloadItem>>
+    val network: StateFlow<NetworkStatus>
+    val allowMobileData: StateFlow<Boolean>
+    fun isMetered(): Boolean
+    fun enqueue(track: MetadataTrack)
+    fun cancel(downloadId: String)
+
+    /** Where [track] is saved, or null if it isn't. */
+    suspend fun locate(track: MetadataTrack): String?
+    suspend fun delete(location: String)
+    fun forget(trackIds: Set<String>)
+
+    /** The whole of a list as it is now, or empty if it can't be read. */
+    suspend fun fetch(list: SpottyFlyListId): List<MetadataTrack>
+
+    /** Keeps the phone working, with a notification; null when there is nothing left to do. */
+    fun showWork(done: Int, total: Int?)
+}
+
+/**
+ * Keeps every switched-on list downloaded. What is left to do is worked out from the saved lists
+ * and the files on the phone, so it carries on after the app is closed and reopened.
+ */
+class SpottyFlyDownloader(
+    dir: Path,
+    private val ports: SpottyFlyDownloadPorts,
+    private val scope: CoroutineScope,
+    private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+) {
+    private val file = dir / "download_lists.json"
+    private val json = Json { ignoreUnknownKeys = true }
+    private val serializer = ListSerializer(SpottyFlyMarkedList.serializer())
+    private val lock = Mutex()
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+
+    private val _lists = MutableStateFlow(load())
+    val lists: StateFlow<List<SpottyFlyMarkedList>> = _lists.asStateFlow()
+
+    private val _progress = MutableStateFlow<Map<SpottyFlyListId, SpottyFlyListProgress>>(emptyMap())
+    val progress: StateFlow<Map<SpottyFlyListId, SpottyFlyListProgress>> = _progress.asStateFlow()
+
+    private var items: List<DownloadItem> = emptyList()
+    private val saved = HashSet<String>()
+    /** Songs already looked for on the phone; a long list is too costly to search every few seconds. */
+    private val checked = HashSet<String>()
+    private val requested = HashMap<String, Long>()
+    private val attempts = HashMap<String, Int>()
+    private val retryAt = HashMap<String, Long>()
+    private var refreshedAt = 0L
+
+    fun start() {
+        scope.launch {
+            ports.downloads.collect {
+                observe(it)
+                wake.trySend(Unit)
+            }
+        }
+        scope.launch { ports.network.collect { if (it == NetworkStatus.Online) refreshedAt = 0L; wake.trySend(Unit) } }
+        scope.launch { ports.allowMobileData.collect { wake.trySend(Unit) } }
+        scope.launch {
+            while (true) {
+                try {
+                    step()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logger.withTag("SpottyFly").w(e) { "Downloading paused by a fault" }
+                }
+                withTimeoutOrNull(TICK_MILLIS) { wake.receive() }
+            }
+        }
+    }
+
+    internal suspend fun observe(downloads: List<DownloadItem>) {
+        lock.withLock { items = downloads }
+    }
+
+    suspend fun turnOn(list: SpottyFlyListId, shown: List<MetadataTrack>) {
+        lock.withLock {
+            if (_lists.value.none { it.list == list }) {
+                store(_lists.value + SpottyFlyMarkedList(list, shown.distinctBy { it.id }))
+            }
+            refreshedAt = 0L
+        }
+        wake.trySend(Unit)
+    }
+
+    /** Adds songs seen in a list whose switch is on. Songs that have left it are kept. */
+    suspend fun addSongs(list: SpottyFlyListId, tracks: List<MetadataTrack>) {
+        lock.withLock { merge(list, tracks) }
+        wake.trySend(Unit)
+    }
+
+    /** How many files switching [list] off would delete. */
+    suspend fun removable(list: SpottyFlyListId): Int = lock.withLock { filesOnlyIn(list).values.toSet().size }
+
+    suspend fun turnOff(list: SpottyFlyListId) {
+        lock.withLock {
+            val marked = _lists.value.firstOrNull { it.list == list } ?: return
+            val doomed = filesOnlyIn(list)
+            val elsewhere = _lists.value.filter { it.list != list }.flatMap { it.tracks }.mapTo(HashSet()) { it.id }
+            val dropped = marked.tracks.mapTo(HashSet()) { it.id } - elsewhere
+            store(_lists.value.filter { it.list != list })
+            // Finished entries go too, or they would later pass for files that are still there.
+            val (stale, others) = items.partition { it.track?.id in dropped }
+            stale.forEach { ports.cancel(it.id) }
+            items = others
+            doomed.values.toSet().forEach { ports.delete(it) }
+            ports.forget(dropped)
+            saved -= dropped
+            checked -= dropped
+            dropped.forEach { requested -= it; attempts -= it; retryAt -= it }
+            _progress.update { it - list }
+        }
+        wake.trySend(Unit)
+    }
+
+    fun launchTurnOff(list: SpottyFlyListId) {
+        scope.launch { turnOff(list) }
+    }
+
+    suspend fun retryFailed() {
+        lock.withLock { attempts.clear(); retryAt.clear() }
+        wake.trySend(Unit)
+    }
+
+    /** Track id to file, for files no other switched-on list needs. */
+    private suspend fun filesOnlyIn(list: SpottyFlyListId): Map<String, String> {
+        val marked = _lists.value.firstOrNull { it.list == list } ?: return emptyMap()
+        val kept = _lists.value.filter { it.list != list }.flatMap { it.tracks }
+            .mapNotNullTo(HashSet()) { ports.locate(it) }
+        return marked.tracks.mapNotNull { track ->
+            ports.locate(track)?.takeIf { it !in kept }?.let { track.id to it }
+        }.toMap()
+    }
+
+    internal suspend fun step() {
+        refresh()
+        lock.withLock {
+            val wanted = _lists.value.flatMap { it.tracks }.distinctBy { it.id }
+            for (track in wanted) if (checked.add(track.id) && ports.locate(track) != null) saved += track.id
+            val online = ports.network.value == NetworkStatus.Online
+            val waiting = when {
+                !online -> SpottyFlyWait.Connection
+                ports.isMetered() && !ports.allowMobileData.value -> SpottyFlyWait.Wifi
+                else -> SpottyFlyWait.None
+            }
+            val ids = wanted.mapTo(HashSet()) { it.id }
+            settle(ids, online)
+            if (waiting != SpottyFlyWait.None) {
+                // Stop what is running rather than let it carry on over mobile data.
+                items.filter { it.track?.id in requested && it.isWaiting() }.forEach { ports.cancel(it.id) }
+                requested.clear()
+            } else {
+                var busy = (items.filter { it.isWaiting() }.mapNotNull { it.track?.id } + requested.keys).toSet().size
+                for (track in wanted) {
+                    if (busy >= AT_ONCE) break
+                    val id = track.id
+                    if (id in saved || id in requested) continue
+                    if ((attempts[id] ?: 0) >= MAX_ATTEMPTS || (retryAt[id] ?: 0L) > now()) continue
+                    if (items.any { it.track?.id == id && it.isWaiting() }) continue
+                    requested[id] = now()
+                    ports.enqueue(track)
+                    busy++
+                }
+            }
+            _progress.value = _lists.value.associate { marked ->
+                marked.list to SpottyFlyListProgress(
+                    done = marked.tracks.count { it.id in saved },
+                    total = marked.tracks.size,
+                    failed = marked.tracks.count { it.id !in saved && (attempts[it.id] ?: 0) >= MAX_ATTEMPTS },
+                    waiting = waiting,
+                )
+            }
+            val left = wanted.count { it.id !in saved && (attempts[it.id] ?: 0) < MAX_ATTEMPTS }
+            if (left == 0 || waiting != SpottyFlyWait.None) ports.showWork(0, null)
+            else ports.showWork(wanted.count { it.id in saved }, wanted.size)
+        }
+    }
+
+    /** Reads what has happened to the downloads we asked for. */
+    private fun settle(wanted: Set<String>, online: Boolean) {
+        for (item in items) {
+            val id = item.track?.id?.takeIf { it in wanted } ?: continue
+            when (item.status) {
+                DownloadStatus.Completed -> {
+                    saved += id
+                    requested -= id
+                    attempts -= id
+                }
+                is DownloadStatus.Failed, DownloadStatus.Cancelled -> if (requested.remove(id) != null) {
+                    // Losing the signal is not the song's fault, so it doesn't use up a try.
+                    if (online && item.status is DownloadStatus.Failed) {
+                        val count = (attempts[id] ?: 0) + 1
+                        attempts[id] = count
+                        retryAt[id] = now() + (FIRST_RETRY_MILLIS shl (count - 1)).coerceAtMost(MAX_RETRY_MILLIS)
+                    }
+                    ports.cancel(item.id)
+                }
+                else -> Unit
+            }
+        }
+        // A request the download engine lost track of would otherwise hold its place for ever.
+        requested.entries.removeAll { (id, at) -> now() - at > LOST_MILLIS && items.none { it.track?.id == id } }
+    }
+
+    private suspend fun refresh() {
+        if (_lists.value.isEmpty() || ports.network.value != NetworkStatus.Online) return
+        if (refreshedAt != 0L && now() - refreshedAt < REFRESH_MILLIS) return
+        refreshedAt = now()
+        for (marked in _lists.value) {
+            val tracks = try {
+                ports.fetch(marked.list)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.withTag("SpottyFly").d(e) { "Couldn't check a list for new songs" }
+                // Often just a plugin still starting, so try again soon.
+                refreshedAt = now() - REFRESH_MILLIS + FIRST_RETRY_MILLIS
+                continue
+            }
+            lock.withLock { merge(marked.list, tracks) }
+        }
+    }
+
+    private fun merge(list: SpottyFlyListId, tracks: List<MetadataTrack>) {
+        val marked = _lists.value.firstOrNull { it.list == list } ?: return
+        val known = marked.tracks.mapTo(HashSet()) { it.id }
+        val fresh = tracks.distinctBy { it.id }.filter { it.id !in known }
+        if (fresh.isEmpty()) return
+        store(_lists.value.map { if (it.list == list) it.copy(tracks = it.tracks + fresh) else it })
+    }
+
+    private fun DownloadItem.isWaiting() = status == DownloadStatus.Queued || status == DownloadStatus.Downloading
+
+    private fun store(value: List<SpottyFlyMarkedList>) {
+        _lists.value = value
+        try {
+            fileSystem.createDirectories(file.parent!!)
+            val temporary = file.parent!! / "download_lists.json.tmp"
+            fileSystem.write(temporary) { writeUtf8(json.encodeToString(serializer, value)) }
+            fileSystem.atomicMove(temporary, file)
+        } catch (e: Exception) {
+            Logger.withTag("SpottyFly").w(e) { "Couldn't save the download switches" }
+        }
+    }
+
+    private fun load(): List<SpottyFlyMarkedList> = try {
+        if (fileSystem.exists(file)) json.decodeFromString(serializer, fileSystem.read(file) { readUtf8() })
+        else emptyList()
+    } catch (e: Exception) {
+        Logger.withTag("SpottyFly").w(e) { "Couldn't read the download switches" }
+        emptyList()
+    }
+
+    companion object {
+        /** Fewer than the engine allows: several songs at once seem to get refused. */
+        const val AT_ONCE = 2
+        const val MAX_ATTEMPTS = 5
+        const val FIRST_RETRY_MILLIS = 15_000L
+        private const val MAX_RETRY_MILLIS = 10 * 60_000L
+        private const val LOST_MILLIS = 30_000L
+        private const val REFRESH_MILLIS = 3 * 60 * 60_000L
+        private const val TICK_MILLIS = 3_000L
+    }
+}
