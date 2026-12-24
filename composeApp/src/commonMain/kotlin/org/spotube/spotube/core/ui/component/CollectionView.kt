@@ -189,7 +189,7 @@ fun CollectionView(
                             title, description, imageURL, imageResource, ownerName, ownerImageURL, onOwnerClick,
                             onPlay, onShufflePlay, onAddToQueue, isPlaying, isFollowing, isFollowLoading,
                             onFollowClick, showFollowButton, onEdit, isJamGuest,
-                            tracks, hasMore, isLoadingNextPage, onLoadNextPage, onBulkDownload)
+                            tracks)
                     } else {
                         CollectionDetails(
                             title = title,

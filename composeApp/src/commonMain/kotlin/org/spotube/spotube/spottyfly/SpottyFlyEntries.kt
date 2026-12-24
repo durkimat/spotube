@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.modules.saved_tracks.SAVED_TRACKS_COLLECTION_ID
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -38,9 +40,19 @@ fun spottyFlyEntries(base: (NavKey) -> NavEntry<NavKey>): (NavKey) -> NavEntry<N
             }
         }
         Routes.Library -> replacing(key, entry) { LibraryRoute(entry) }
+        is Routes.Playlist -> knowingList(key, entry, SpottyFlyListId(SpottyFlyListKind.Playlist, key.playlistId))
+        is Routes.Album -> knowingList(key, entry, SpottyFlyListId(SpottyFlyListKind.Album, key.albumId))
+        Routes.SavedTracks ->
+            knowingList(key, entry, SpottyFlyListId(SpottyFlyListKind.LikedSongs, SAVED_TRACKS_COLLECTION_ID))
         else -> entry
     }
 }
+
+/** Tells the page's header which list it is showing, for its download switch. */
+private fun knowingList(key: NavKey, entry: NavEntry<NavKey>, list: SpottyFlyListId) =
+    NavEntry(key, contentKey = entry.contentKey, metadata = entry.metadata) {
+        CompositionLocalProvider(LocalSpottyFlyList provides list) { entry.Content() }
+    }
 
 private fun replacing(key: NavKey, entry: NavEntry<NavKey>, content: @Composable () -> Unit) =
     NavEntry(key, contentKey = entry.contentKey, metadata = entry.metadata) {

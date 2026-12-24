@@ -34,4 +34,11 @@ val spottyFlyModule = module {
         }
         index
     }
+    single(createdAtStart = true) {
+        SpottyFlyDownloader(
+            "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath(),
+            AppDownloadPorts(this),
+            CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        ).also { it.start() }
+    }
 }

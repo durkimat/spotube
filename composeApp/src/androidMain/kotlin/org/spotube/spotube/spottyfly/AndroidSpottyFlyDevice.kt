@@ -1,0 +1,116 @@
+/*
+ * SpottyFly, a fork of Spotube. Licensed under the GNU Affero General Public License v3 or later.
+ */
+
+package org.spotube.spotube.spottyfly
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import co.touchlab.kermit.Logger
+import kotlinx.coroutines.runBlocking
+import org.spotube.spotube.core.i18n.getString
+import org.spotube.spotube.R
+import spotube.composeapp.generated.resources.*
+
+private const val CHANNEL = "spottyfly_downloads"
+private const val NOTIFICATION = 7301
+private const val DONE = "done"
+private const val TOTAL = "total"
+
+class AndroidSpottyFlyDevice(private val context: Context) : SpottyFlyDevice {
+    private var shown: Pair<Int, Int>? = null
+
+    override fun isMetered(): Boolean =
+        context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
+
+    override fun showWork(done: Int, total: Int?) {
+        val service = Intent(context, SpottyFlyDownloadService::class.java)
+        try {
+            if (total == null) {
+                // Stopping a service before it has shown its notification crashes the app.
+                if (SpottyFlyDownloadService.foreground) context.stopService(service)
+                return
+            }
+            if (shown == done to total && SpottyFlyDownloadService.foreground) return
+            service.putExtra(DONE, done).putExtra(TOTAL, total)
+            if (SpottyFlyDownloadService.foreground) context.startService(service)
+            else ContextCompat.startForegroundService(context, service)
+            shown = done to total
+        } catch (e: Exception) {
+            // Android won't start this from the background; it is tried again when the app is open.
+            Logger.withTag("SpottyFly").w(e) { "Couldn't show the download notification" }
+        }
+    }
+}
+
+/** Holds the phone awake, with a notification, while there are songs to fetch. */
+class SpottyFlyDownloadService : Service() {
+    private var wake: PowerManager.WakeLock? = null
+    private var wifi: WifiManager.WifiLock? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val notifications = getSystemService(NotificationManager::class.java)
+        val name = runBlocking { getString(Res.string.spottyfly_downloads) }
+        notifications.createNotificationChannel(NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_LOW))
+        wake = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "spottyfly:downloads")
+            .apply { acquire(6 * 60 * 60_000L) }
+        @Suppress("DEPRECATION")
+        wifi = applicationContext.getSystemService(WifiManager::class.java)
+            .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "spottyfly:downloads")
+            .apply { acquire() }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val done = intent?.getIntExtra(DONE, 0) ?: 0
+        val total = intent?.getIntExtra(TOTAL, 0) ?: 0
+        val title = runBlocking { getString(Res.string.spottyfly_downloading_count, done, total) }
+        val notification = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_spotube)
+            .setContentTitle(title)
+            .setProgress(total, done, total == 0)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+        try {
+            val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
+            ServiceCompat.startForeground(this, NOTIFICATION, notification, type)
+            foreground = true
+        } catch (e: Exception) {
+            Logger.withTag("SpottyFly").w(e) { "Couldn't keep downloading in the background" }
+            stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+
+    /** Android 15 limits how long this may run in a day. */
+    override fun onTimeout(startId: Int, fgsType: Int) = stopSelf()
+
+    override fun onDestroy() {
+        foreground = false
+        wake?.takeIf { it.isHeld }?.release()
+        wifi?.takeIf { it.isHeld }?.release()
+        super.onDestroy()
+    }
+
+    companion object {
+        @Volatile
+        var foreground = false
+            private set
+    }
+}

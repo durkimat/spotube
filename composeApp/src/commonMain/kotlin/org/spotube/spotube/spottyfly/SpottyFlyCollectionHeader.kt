@@ -4,11 +4,19 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.millennium.composables.MillenniumDialogHeader
+import org.spotube.millennium.composables.MillenniumDialogTitle
+import org.spotube.millennium.composables.MillenniumDialogBody
+import org.spotube.millennium.composables.MillenniumDialogFooter
+import org.spotube.millennium.composables.MillenniumButton
+import org.spotube.millennium.composables.MillenniumButtonStyle
+import org.spotube.millennium.composables.MillenniumDialog
+import com.composeunstyled.Text
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import org.koin.compose.koinInject
-import org.spotube.spotube.modules.downloads.DownloadedTracks
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,8 +42,7 @@ import org.spotube.spotube.resources.iconsax.*
 import spotube.composeapp.generated.resources.*
 
 /**
- * The top of a playlist, album or Liked Songs page. "Download all" first loads every page of the
- * list, so a long playlist isn't left half downloaded.
+ * The top of a playlist, album or Liked Songs page, with the switch that keeps it downloaded.
  */
 @Composable
 internal fun SpottyFlyCollectionHeader(
@@ -57,30 +64,35 @@ internal fun SpottyFlyCollectionHeader(
     onEdit: (() -> Unit)?,
     isJamGuest: Boolean,
     tracks: List<MetadataTrack>,
-    hasMore: Boolean,
-    isLoadingNextPage: Boolean,
-    onLoadNextPage: () -> Unit,
-    onDownload: (List<MetadataTrack>) -> Unit,
 ) {
-    val files: DownloadedTracks = koinInject()
     val context = LocalPlatformContext.current
-    var downloadRequested by remember { mutableStateOf(false) }
-    var downloadStarted by remember { mutableStateOf(false) }
-    LaunchedEffect(downloadRequested, hasMore, isLoadingNextPage, tracks.size) {
-        if (!downloadRequested || isLoadingNextPage) return@LaunchedEffect
-        if (hasMore) {
-            onLoadNextPage()
-        } else {
-            // Songs already on the phone would only be saved again under a second name.
-            onDownload(tracks.distinctBy { it.id }.filter { files.find(it.id, it) == null })
-            // Fetch the covers now, so they are on the phone too when there is no connection.
-            tracks.flatMap { it.album?.thumbnails.orEmpty() + it.thumbnails.orEmpty() }
-                .map { it.url }
-                .distinct()
-                .forEach { SingletonImageLoader.get(context).enqueue(ImageRequest.Builder(context).data(it).build()) }
-            downloadRequested = false
-            downloadStarted = true
-        }
+    val list = LocalSpottyFlyList.current
+    val downloader: SpottyFlyDownloader = koinInject()
+    val scope = rememberCoroutineScope()
+    val lists by downloader.lists.collectAsState()
+    val allProgress by downloader.progress.collectAsState()
+    val downloading = lists.any { it.list == list }
+    val progress = allProgress[list]
+    var toRemove by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(downloading, tracks.size) {
+        if (list == null || !downloading) return@LaunchedEffect
+        downloader.addSongs(list, tracks)
+        // Fetch the covers too, so they are on the phone when there is no connection.
+        tracks.flatMap { it.album?.thumbnails.orEmpty() + it.thumbnails.orEmpty() }
+            .map { it.url }
+            .distinct()
+            .forEach { SingletonImageLoader.get(context).enqueue(ImageRequest.Builder(context).data(it).build()) }
+    }
+    toRemove?.let { count ->
+        RemoveDownloadsDialog(
+            count,
+            onDismiss = { toRemove = null },
+            onConfirm = {
+                toRemove = null
+                // Not tied to this page: leaving it mustn't stop the removal halfway.
+                if (list != null) downloader.launchTurnOff(list)
+            },
+        )
     }
     val muted = MillenniumTheme.colors.muted
     val accent = MillenniumTheme.colors.accent
@@ -112,12 +124,17 @@ internal fun SpottyFlyCollectionHeader(
                     enabled = !isFollowLoading,
                     onClick = onFollowClick,
                 )
-                RoundButton(
+                if (list != null) RoundButton(
                     FeatherIcons.ArrowDownCircle,
-                    stringResource(Res.string.spottyfly_download_all),
-                    tint = if (downloadStarted) accent else muted,
-                    enabled = tracks.isNotEmpty() && !downloadRequested,
-                ) { downloadRequested = true }
+                    stringResource(if (downloading) Res.string.spottyfly_download_remove else Res.string.spottyfly_download_all),
+                    tint = if (downloading) accent else muted,
+                    enabled = downloading || tracks.isNotEmpty(),
+                ) {
+                    scope.launch {
+                        if (downloading) toRemove = downloader.removable(list)
+                        else downloader.turnOn(list, tracks)
+                    }
+                }
                 if (!isJamGuest) RoundButton(
                     Iconsax.IconsaxMusicFilter, stringResource(Res.string.spottyfly_add_queue), tint = muted, onClick = onAddToQueue,
                 )
@@ -140,7 +157,51 @@ internal fun SpottyFlyCollectionHeader(
                     )
                 }
             }
-            if (downloadRequested) Words(stringResource(Res.string.spottyfly_downloading_all), 12, color = accent)
+            if (downloading && progress != null) DownloadStatusLine(progress) {
+                scope.launch { downloader.retryFailed() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadStatusLine(progress: SpottyFlyListProgress, onRetry: () -> Unit) {
+    val (done, total, failed, waiting) = progress
+    val finished = done >= total
+    val text = when {
+        finished -> stringResource(Res.string.spottyfly_downloaded)
+        waiting == SpottyFlyWait.Wifi -> stringResource(Res.string.spottyfly_waiting_wifi, done, total)
+        waiting == SpottyFlyWait.Connection -> stringResource(Res.string.spottyfly_waiting_connection, done, total)
+        failed > 0 && done + failed >= total -> stringResource(Res.string.spottyfly_download_failed, done, total)
+        else -> stringResource(Res.string.spottyfly_downloading_count, done, total)
+    }
+    val retry = !finished && failed > 0 && done + failed >= total && waiting == SpottyFlyWait.None
+    Box(if (retry) Modifier.clickable(onClick = onRetry) else Modifier) {
+        Words(text, 12, color = MillenniumTheme.colors.accent, lines = 2)
+    }
+}
+
+@Composable
+private fun RemoveDownloadsDialog(count: Int, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    MillenniumDialog(visible = true, onDismissRequest = onDismiss) {
+        MillenniumDialogHeader {
+            MillenniumDialogTitle(text = stringResource(Res.string.spottyfly_remove_title))
+        }
+        MillenniumDialogBody {
+            Words(
+                if (count == 0) stringResource(Res.string.spottyfly_remove_nothing)
+                else stringResource(Res.string.spottyfly_remove_body, count),
+                14,
+                lines = 6,
+            )
+        }
+        MillenniumDialogFooter {
+            MillenniumButton(onClick = onDismiss, style = MillenniumButtonStyle.Secondary) {
+                Text(stringResource(Res.string.spottyfly_cancel))
+            }
+            MillenniumButton(onClick = onConfirm) {
+                Text(stringResource(Res.string.spottyfly_remove))
+            }
         }
     }
 }
