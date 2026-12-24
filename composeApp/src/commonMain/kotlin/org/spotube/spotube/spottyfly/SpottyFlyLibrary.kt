@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.resources.iconsax.ArrowLeft3
+import androidx.compose.foundation.combinedClickable
 import kotlinx.coroutines.CancellationException
 import org.spotube.spotube.modules.library.LibraryRepository
 import org.spotube.plugin_interfaces.plugin_apis.metadata.playlist.MetadataPlaylist
@@ -61,7 +63,15 @@ import org.spotube.spotube.resources.iconsax.IconsaxCloseSquare
 import org.spotube.spotube.resources.iconsax.IconsaxSearchBroken
 import spotube.composeapp.generated.resources.*
 
-private class LibraryRow(val key: String, val image: Any?, val title: String, val subtitle: String, val round: Boolean, val route: Routes?)
+private class LibraryRow(
+    val key: String, val image: Any?, val title: String, val subtitle: String, val round: Boolean, val route: Routes?,
+    /** What a long press is about; null for rows with no menu. */
+    val item: SpottyFlyItem? = null,
+    val folder: String? = null,
+)
+
+private fun item(kind: SpottyFlyItemKind, id: String, title: String, image: Any?) =
+    SpottyFlyItem(kind, id, title, image as? String ?: "")
 
 /** Your Library: one list, filtered by chips, over the same data as Spotube's library tabs. */
 @Composable
@@ -166,11 +176,11 @@ private fun DownloadedLists(
     val all = stringResource(Res.string.spottyfly_all_downloads)
     val rows = lists.filter { kind == null || it.kind == kind || (kind == SpottyFlyListKind.Playlist && it.kind == SpottyFlyListKind.LikedSongs) }
         .filter { it.title.contains(query, ignoreCase = true) }
-        .map { LibraryRow(it.key, it.image, it.title, it.subtitle, false, it.route) }
+        .map { LibraryRow(it.key, it.image, it.title, it.subtitle, false, it.route, it.item) }
     val songs = if (kind == null && query.isBlank()) {
         listOf(LibraryRow("all-songs", null, all, "", false, null))
     } else emptyList()
-    Entries(rows + songs, false, null, {}, { _, _ -> }, navigation, onAllSongs)
+    Entries(rows, false, null, {}, { _, _ -> }, navigation, bottom = songs, onSpecial = { onAllSongs() })
 }
 
 /** One downloaded list, ready to show. */
@@ -181,6 +191,7 @@ internal class SpottyFlyShelfList(
     val subtitle: String,
     val image: String?,
     val route: Routes,
+    val item: SpottyFlyItem,
 )
 
 @Composable
@@ -211,15 +222,18 @@ internal fun spottyFlyDownloadedLists(
         when (list.list.kind) {
             SpottyFlyListKind.LikedSongs -> SpottyFlyShelfList(
                 key, list.list.kind, liked, "$playlist • $count", null, Routes.SavedTracks,
+                SpottyFlyItem(SpottyFlyItemKind.Liked, id, liked),
             )
             SpottyFlyListKind.Album -> SpottyFlyShelfList(
                 key, list.list.kind, list.title.ifBlank { first?.title ?: album }, "$album • $count",
                 list.image.ifBlank { first?.thumbnails?.firstOrNull()?.url }, Routes.Album(id),
+                item(SpottyFlyItemKind.Album, id, list.title.ifBlank { first?.title ?: album }, list.image),
             )
             SpottyFlyListKind.Playlist -> SpottyFlyShelfList(
                 key, list.list.kind, list.title.ifBlank { online?.title ?: playlist }, "$playlist • $count",
                 list.image.ifBlank { online?.thumbnails?.firstOrNull()?.url ?: first?.thumbnails?.firstOrNull()?.url },
                 Routes.Playlist(id),
+                item(SpottyFlyItemKind.Playlist, id, list.title.ifBlank { online?.title ?: playlist }, list.image),
             )
         }
     }
@@ -265,27 +279,63 @@ private fun Playlists(
     val data = state as? LibraryPlaylistsState.Data
     val playlist = stringResource(Res.string.spottyfly_type_playlist)
     val onDevice = stringResource(Res.string.spottyfly_on_device)
-    val liked = LibraryRow("liked", null, stringResource(Res.string.spottyfly_liked_songs), playlist, false, Routes.SavedTracks)
+    val likedName = stringResource(Res.string.spottyfly_liked_songs)
+    val liked = LibraryRow(
+        "liked", null, likedName, playlist, false, Routes.SavedTracks,
+        item(SpottyFlyItemKind.Liked, "saved_tracks", likedName, null),
+    )
     val rows = data?.items.orEmpty().map { entry ->
         when (entry) {
             is LibraryPlaylistEntry.Online -> LibraryRow(
                 entry.id, entry.playlist.thumbnails.firstOrNull()?.url, entry.title,
                 listOfNotNull(playlist, entry.playlist.owner?.displayName ?: entry.playlist.owner?.username).joinToString(" • "),
                 false, Routes.Playlist(entry.id),
+                item(SpottyFlyItemKind.Playlist, entry.id, entry.title, entry.playlist.thumbnails.firstOrNull()?.url),
             )
             is LibraryPlaylistEntry.Local -> LibraryRow(
                 entry.id, null, entry.title, "$playlist • $onDevice", false, Routes.LocalPlaylist(entry.id),
+                item(SpottyFlyItemKind.LocalPlaylist, entry.id, entry.title, null),
             )
         }
     }
-    Entries(
-        rows = if (data != null && data.query.isBlank()) listOf(liked) + rows else rows,
-        loading = state is LibraryPlaylistsState.Loading,
-        error = (state as? LibraryPlaylistsState.Error)?.message,
-        onRetry = viewModel::refresh,
-        onViewport = viewModel::onItemsVisible,
-        navigation = navigation,
-    )
+    val shelves: SpottyFlyShelves = koinInject()
+    val arrangement by shelves.state.collectAsState()
+    var openFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    val searching = data != null && data.query.isNotBlank()
+    val all = if (data != null && !searching) listOf(liked) + rows else rows
+    val inside = arrangement.folders.firstOrNull { it.name == openFolder }
+    SpottyFlyBack(inside != null) { openFolder = null }
+    val folderType = stringResource(Res.string.spottyfly_folder)
+    val shown = when {
+        // Search looks everywhere, folders or not.
+        searching -> all
+        inside != null -> all.filter { it.item?.key in inside.keys }
+        else -> {
+            val filed = arrangement.folders.flatMapTo(HashSet()) { it.keys }
+            all.filter { it.item?.key !in filed }
+        }
+    }
+    val folders = if (searching || inside != null) emptyList() else arrangement.folders.map {
+        LibraryRow("folder-${it.name}", null, it.name, "$folderType • ${it.keys.size}", false, null, folder = it.name)
+    }
+    Column {
+        if (inside != null) Row(
+            Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RoundButton(Iconsax.ArrowLeft3, stringResource(Res.string.spottyfly_back)) { openFolder = null }
+            Words(inside.name, 18, weight = FontWeight.ExtraBold)
+        }
+        Entries(
+            rows = shown,
+            top = folders,
+            loading = state is LibraryPlaylistsState.Loading,
+            error = (state as? LibraryPlaylistsState.Error)?.message,
+            onRetry = viewModel::refresh,
+            onViewport = viewModel::onItemsVisible,
+            navigation = navigation,
+            onSpecial = { openFolder = it.folder },
+        )
+    }
 }
 
 @Composable
@@ -298,9 +348,11 @@ private fun Albums(navigation: NavigationCommands, viewModel: LibraryAlbumsViewM
             is LibraryAlbumEntry.Online -> LibraryRow(
                 entry.id, entry.album.thumbnails.firstOrNull()?.url, entry.title,
                 "$album • " + entry.album.artists.joinToString { it.name }, false, Routes.Album(entry.id),
+                item(SpottyFlyItemKind.Album, entry.id, entry.title, entry.album.thumbnails.firstOrNull()?.url),
             )
             is LibraryAlbumEntry.Local -> LibraryRow(
                 entry.id, entry.album.coverBytes, entry.title, "$album • $onDevice", false, Routes.LocalAlbum(entry.id),
+                item(SpottyFlyItemKind.LocalAlbum, entry.id, entry.title, null),
             )
         }
     }
@@ -318,9 +370,11 @@ private fun Artists(navigation: NavigationCommands, viewModel: LibraryArtistsVie
         when (entry) {
             is LibraryArtistEntry.Online -> LibraryRow(
                 entry.id, entry.artist.thumbnails.firstOrNull()?.url, entry.title, artist, true, Routes.Artist(entry.id),
+                item(SpottyFlyItemKind.Artist, entry.id, entry.title, entry.artist.thumbnails.firstOrNull()?.url),
             )
             is LibraryArtistEntry.Local -> LibraryRow(
                 entry.id, entry.artist.coverBytes, entry.title, artist, true, Routes.LocalArtist(entry.id),
+                item(SpottyFlyItemKind.LocalArtist, entry.id, entry.title, null),
             )
         }
     }
@@ -338,9 +392,16 @@ private fun Entries(
     onRetry: () -> Unit,
     onViewport: (Int?, Int) -> Unit,
     navigation: NavigationCommands,
-    onAllSongs: () -> Unit = {},
+    /** Rows that stay above and below whatever the order. */
+    top: List<LibraryRow> = emptyList(),
+    bottom: List<LibraryRow> = emptyList(),
+    onSpecial: (LibraryRow) -> Unit = {},
     prefs: SpottyFlyPrefs = koinInject(),
+    shelves: SpottyFlyShelves = koinInject(),
 ) {
+    val arrangement by shelves.state.collectAsState()
+    val ui = LocalSpottyFly.current
+    val listed = top + spottyFlyArrange(rows, arrangement, { it.item?.key ?: it.key }, { it.title }) + bottom
     val grid by prefs.libraryGrid.collectAsState()
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
@@ -353,36 +414,46 @@ private fun Entries(
     LaunchedEffect(last) {
         onViewport(last, if (grid) gridState.layoutInfo.totalItemsCount else listState.layoutInfo.totalItemsCount)
     }
-    val bottom = LocalAppShellBottomInset.current + 16.dp
+    val inset = LocalAppShellBottomInset.current + 16.dp
     fun open(row: LibraryRow) {
         val route = row.route
-        if (route == null) onAllSongs() else navigation.navigateTo(route)
+        if (route == null) onSpecial(row) else navigation.navigateTo(route)
     }
+    fun hold(row: LibraryRow) {
+        if (row.folder != null) ui?.menuFolder = row.folder else ui?.menuItem = row.item
+    }
+    fun subtitle(row: LibraryRow) =
+        if (row.item?.key in arrangement.pins) "\uD83D\uDCCC ${row.subtitle}" else row.subtitle
     @Composable
     fun Art(row: LibraryRow, modifier: Modifier) {
-        if (row.route == Routes.SavedTracks) LikedCover(modifier)
+        if (row.folder != null) Cover(null, modifier)
+        else if (row.route == Routes.SavedTracks) LikedCover(modifier)
         else Cover(row.image, modifier, if (row.round) CircleShape else RoundedCornerShape(4.dp))
     }
     val footer: @Composable () -> Unit = {
         if (error != null) SpottyFlyError(error, onRetry)
-        else if (!loading && rows.isEmpty()) Words(
+        else if (!loading && listed.isEmpty()) Words(
             stringResource(Res.string.spottyfly_nothing_here), 14, Modifier.padding(16.dp), color = MillenniumTheme.colors.muted,
         )
     }
+    SpottyFlySortChip(arrangement.sort, shelves::setSort)
+    SpottyFlyPullToRefresh(onRetry, Modifier.fillMaxSize()) {
     if (grid) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             state = gridState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottom),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = inset),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            gridItems(rows, key = { it.key }) { row ->
-                Column(Modifier.clickable { open(row) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            gridItems(listed, key = { it.key }) { row ->
+                Column(
+                    Modifier.combinedClickable(onClick = { open(row) }, onLongClick = { hold(row) }),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Art(row, Modifier.fillMaxWidth().aspectRatio(1f))
                     Words(row.title, 13, weight = FontWeight.Medium, lines = 2)
-                    if (row.subtitle.isNotBlank()) Words(row.subtitle, 11, color = MillenniumTheme.colors.muted)
+                    if (subtitle(row).isNotBlank()) Words(subtitle(row), 11, color = MillenniumTheme.colors.muted)
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }) { footer() }
@@ -391,24 +462,43 @@ private fun Entries(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 4.dp, bottom = bottom),
+            contentPadding = PaddingValues(top = 4.dp, bottom = inset),
         ) {
-            items(rows, key = { it.key }) { row ->
+            items(listed, key = { it.key }) { row ->
                 Row(
-                    Modifier.fillMaxWidth().clickable { open(row) }.padding(horizontal = 16.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().combinedClickable(onClick = { open(row) }, onLongClick = { hold(row) }).padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Art(row, Modifier.size(64.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Words(row.title, 16, weight = FontWeight.Medium)
-                        if (row.subtitle.isNotBlank()) Words(row.subtitle, 13, color = MillenniumTheme.colors.muted)
+                        if (subtitle(row).isNotBlank()) Words(subtitle(row), 13, color = MillenniumTheme.colors.muted)
                     }
                 }
             }
             item { footer() }
         }
     }
+    }
+}
+
+/** Tapping steps through the orders. */
+@Composable
+private fun SpottyFlySortChip(sort: SpottyFlySort, onSort: (SpottyFlySort) -> Unit) {
+    val name = stringResource(
+        when (sort) {
+            SpottyFlySort.Recents -> Res.string.spottyfly_sort_recents
+            SpottyFlySort.Added -> Res.string.spottyfly_sort_added
+            SpottyFlySort.Alphabetical -> Res.string.spottyfly_sort_alphabetical
+        }
+    )
+    Words(
+        "\u2195  $name", 13,
+        Modifier.clickable { onSort(SpottyFlySort.entries[(sort.ordinal + 1) % SpottyFlySort.entries.size]) }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        FontWeight.Medium,
+    )
 }
 
 /** Every downloaded song, playable with no connection. */
@@ -458,6 +548,7 @@ internal fun Downloaded(
             }
         }
         itemsIndexed(tracks, key = { _, track -> track.id }) { position, track ->
+            SpottyFlySwipeToQueue(true, { scope.launch { queue.addToQueue(QueueEntry.StreamingTrack(track = track, url = "")) } }) {
             Row(
                 Modifier.fillMaxWidth().clickable { play(tracks, position) }.padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -468,6 +559,7 @@ internal fun Downloaded(
                     Words(track.title, 16, weight = FontWeight.Medium)
                     Words(track.artists.joinToString { it.name }, 13, color = MillenniumTheme.colors.muted)
                 }
+            }
             }
         }
         if (tracks.isEmpty()) item {

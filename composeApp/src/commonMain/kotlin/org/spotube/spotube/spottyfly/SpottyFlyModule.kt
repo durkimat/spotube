@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.spotube.spotube.core.network.HttpClientFactory
@@ -19,6 +20,14 @@ import org.koin.dsl.module
 import org.spotube.spotube.core.paths.Paths
 
 val spottyFlyModule = module {
+    single(createdAtStart = true) {
+        val shelves = SpottyFlyShelves("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath())
+        val queue = get<AudioPlayerQueue>()
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            queue.currentCollectionEntryFlow.collect { entry -> if (entry != null) shelves.played(entry) }
+        }
+        shelves
+    }
     single { SpottyFlyPrefs("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
     single(createdAtStart = true) {
         val dir = "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()

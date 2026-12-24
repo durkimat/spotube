@@ -123,4 +123,23 @@
     <string name="spottyfly_view_grid">Show as a grid</string>
     <string name="spottyfly_view_list">Show as a list</string>
     <string name="spottyfly_search_downloads">Search your downloads</string>
+    <string name="spottyfly_play">Play</string>
+    <string name="spottyfly_play_next">Play next</string>
+    <string name="spottyfly_pin">Pin to the top of your library</string>
+    <string name="spottyfly_unpin">Unpin</string>
+    <string name="spottyfly_folder">Folder</string>
+    <string name="spottyfly_folder_move">Move to a folder</string>
+    <string name="spottyfly_folder_new">New folder name</string>
+    <string name="spottyfly_folder_create">Create</string>
+    <string name="spottyfly_folder_remove">Take out of %1$s</string>
+    <string name="spottyfly_folder_delete">Delete folder (keeps the playlists)</string>
+    <string name="spottyfly_sort_recents">Recents</string>
+    <string name="spottyfly_sort_added">Recently added</string>
+    <string name="spottyfly_sort_alphabetical">Alphabetical</string>
+    <string name="spottyfly_recently_played">Recently played</string>
+    <string name="spottyfly_add_songs">Add songs</string>
+    <string name="spottyfly_pull_refresh">Pull to refresh</string>
+    <string name="spottyfly_release_refresh">Release to refresh</string>
+    <string name="spottyfly_added_queue">Added to queue</string>
+    <string name="spottyfly_remove_confirm">Tap again to delete the downloaded songs</string>
 </resources>

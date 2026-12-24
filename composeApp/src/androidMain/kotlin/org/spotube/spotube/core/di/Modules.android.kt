@@ -42,6 +42,9 @@ actual val platformModules = module {
         createdAtStart()
         onClose { it?.dispose() }
     }
+    single(createdAtStart = true) {
+        org.spotube.spotube.spottyfly.SpottyFlyWidgetUpdates(get<Context>(), get(), get()).also { it.start() }
+    }
     single<AudioPlayerInterface> { AudioPlayer(get<Context>()) }
     single<LocalMediaDiscoveryService> { AndroidLocalMediaDiscoveryService(get()) }
     single<ShareService> { AndroidShareService(get()) }

@@ -64,7 +64,9 @@ internal fun SpottyFlyCollectionHeader(
     onEdit: (() -> Unit)?,
     isJamGuest: Boolean,
     tracks: List<MetadataTrack>,
+    onAddSongs: (() -> Unit)? = null,
 ) {
+    val shelves: SpottyFlyShelves = koinInject()
     val context = LocalPlatformContext.current
     val list = LocalSpottyFlyList.current
     val downloader: SpottyFlyDownloader = koinInject()
@@ -74,6 +76,15 @@ internal fun SpottyFlyCollectionHeader(
     val downloading = lists.any { it.list == list }
     val progress = allProgress[list]
     var toRemove by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(list, title, imageURL) {
+        if (list == null) return@LaunchedEffect
+        val kind = when (list.kind) {
+            SpottyFlyListKind.Playlist -> SpottyFlyItemKind.Playlist
+            SpottyFlyListKind.Album -> SpottyFlyItemKind.Album
+            SpottyFlyListKind.LikedSongs -> SpottyFlyItemKind.Liked
+        }
+        shelves.describe(SpottyFlyItem(kind, list.id, title, imageURL))
+    }
     LaunchedEffect(downloading, tracks.size, title, imageURL) {
         if (list == null || !downloading) return@LaunchedEffect
         downloader.describe(list, title, imageURL)
@@ -167,6 +178,7 @@ internal fun SpottyFlyCollectionHeader(
                     )
                 }
             }
+            if (onAddSongs != null) FilterChip(stringResource(Res.string.spottyfly_add_songs), false, onAddSongs)
             if (downloading && progress != null) DownloadStatusLine(progress) {
                 scope.launch { downloader.retryFailed() }
             }

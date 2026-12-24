@@ -19,6 +19,9 @@ package org.spotube.spotube.core.ui.component
 
 
 
+import kotlinx.coroutines.launch
+import spotube.composeapp.generated.resources.spottyfly_added_queue
+import org.spotube.spotube.spottyfly.SpottyFlySwipeToQueue
 import org.spotube.spotube.spottyfly.spottyFlyDimmed
 import org.spotube.spotube.spottyfly.spottyFlyUnavailable
 import org.spotube.spotube.spottyfly.SpottyFlyDownloadBadge
@@ -678,6 +681,17 @@ private fun TrackListRow(
 
     val unavailable = spottyFlyUnavailable(track)
     Box(modifier = modifier.spottyFlyDimmed(unavailable)) {
+        // SpottyFly: swipe right to queue.
+        val snackbar = org.spotube.spotube.modules.shell.LocalAppSnackbarHostState.current
+        val added = stringResource(Res.string.spottyfly_added_queue)
+        val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
+        SpottyFlySwipeToQueue(
+            enabled = LocalSpottyFly.current != null && !unavailable && !isSelectionMode && !isJamGuest,
+            onQueue = {
+                onTrackOptionsAction(TrackOptionsAction.AddToQueue)
+                swipeScope.launch { snackbar?.showSnackbar(added) }
+            },
+        ) {
         MillenniumListTile(
             modifier = Modifier.combinedClickable(
                 interactionSource = rowInteractionSource,
@@ -837,6 +851,7 @@ private fun TrackListRow(
                 }
             }
         })
+        }
 
         contextMenuOffset?.let { point ->
             AdaptiveDropdownBottomSheet(
