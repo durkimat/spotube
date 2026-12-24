@@ -227,10 +227,7 @@ private fun Entries(
             }
         }
         if (error != null) item {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Words(error, 14, lines = 4)
-                FilterChip(stringResource(Res.string.spottyfly_retry), false, onRetry)
-            }
+            SpottyFlyError(error, onRetry)
         } else if (!loading && rows.isEmpty()) item {
             Words(stringResource(Res.string.spottyfly_nothing_here), 14, Modifier.padding(16.dp), color = MillenniumTheme.colors.muted)
         }
@@ -239,7 +236,8 @@ private fun Entries(
 
 /** Every downloaded song, playable with no connection. */
 @Composable
-private fun Downloaded(
+internal fun Downloaded(
+    matching: ((MetadataTrack) -> Boolean)? = null,
     index: SpottyFlyDownloadIndex = koinInject(),
     files: DownloadedTracks = koinInject(),
     queue: AudioPlayerQueue = koinInject(),
@@ -249,7 +247,7 @@ private fun Downloaded(
     val scope = rememberCoroutineScope()
     // Files deleted since they were downloaded drop out of the list.
     val tracks by produceState(emptyList<MetadataTrack>(), known) {
-        value = known.filter { files.find(it.id, it) != null }.asReversed()
+        value = known.filter { (matching == null || matching(it)) && files.find(it.id, it) != null }.asReversed()
     }
     fun play(list: List<MetadataTrack>, from: Int) {
         scope.launch {
@@ -274,7 +272,9 @@ private fun Downloaded(
                     FilterChip(stringResource(Res.string.spottyfly_play_all), false) { play(tracks, 0) }
                     FilterChip(stringResource(Res.string.spottyfly_shuffle), false) { play(tracks.shuffled(), 0) }
                 }
-                FilterChip(stringResource(Res.string.spottyfly_download_progress), false) { ui?.standardLibrary = true }
+                if (matching == null) {
+                    FilterChip(stringResource(Res.string.spottyfly_download_progress), false) { ui?.standardLibrary = true }
+                }
             }
         }
         itemsIndexed(tracks, key = { _, track -> track.id }) { position, track ->
@@ -292,7 +292,7 @@ private fun Downloaded(
         }
         if (tracks.isEmpty()) item {
             Words(
-                stringResource(Res.string.spottyfly_no_downloads), 14, Modifier.padding(16.dp),
+                stringResource(if (matching == null) Res.string.spottyfly_no_downloads else Res.string.spottyfly_none_here), 14, Modifier.padding(16.dp),
                 color = MillenniumTheme.colors.muted, lines = 3,
             )
         }

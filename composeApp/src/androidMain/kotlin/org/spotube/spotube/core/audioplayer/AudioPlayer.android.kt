@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.core.audioplayer
 
+import org.spotube.spotube.spottyfly.SpottyFlyCovers
 import android.content.Context
 import androidx.annotation.OptIn
 import co.touchlab.kermit.Logger
@@ -428,7 +429,7 @@ actual class AudioPlayer actual constructor(context: Any) : AudioPlayerInterface
                         if (coverBytes != null) {
                             setArtworkData(coverBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
                         } else if (coverURL.isNotBlank()) {
-                            setArtworkUri(android.net.Uri.parse(coverURL))
+                            setArtworkUri(android.net.Uri.parse(SpottyFlyCovers.localOr(coverURL)))
                         }
                     }
                     .build()

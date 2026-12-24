@@ -17,6 +17,12 @@
 
 package org.spotube.spotube.modules.album
 
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.spottyfly.SpottyFlyOfflinePage
+import org.spotube.spotube.core.ui.component.ApplicationMainBar
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,6 +76,16 @@ fun AlbumScreen(
 
     val errorMessage = (state as? AlbumScreenState.Error)?.message
     val isLoading = state is AlbumScreenState.Loading && (dataState == null || dataState.tracks.isEmpty())
+
+    if (LocalSpottyFly.current != null && errorMessage != null && dataState?.tracks.isNullOrEmpty()) {
+        Column(Modifier.fillMaxSize()) {
+            ApplicationMainBar(backButton = true)
+            SpottyFlyOfflinePage(
+                matching = { it.album?.id == albumId },
+                onRetry = { viewModel.refresh() })
+        }
+        return
+    }
 
     CollectionView(
         isPlayLoading = playbackUiState.isPlayLoading,

@@ -20,6 +20,7 @@ package org.spotube.spotube.core.ui.component
 
 
 import org.spotube.spotube.spottyfly.SpottyFlyDownloadBadge
+import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.core.ui.theming.engine.AppComponents
 import org.spotube.spotube.core.ui.theming.engine.AppState
 import org.spotube.spotube.core.ui.theming.engine.ContentSlots
@@ -684,7 +685,8 @@ private fun TrackListRow(
             selected = isSelected || isCurrentTrack,
             background = look.background,
             selectedBackground = look.selectedBackground,
-            onClick = null,
+            // SpottyFly: the tile swallows taps on its text unless it has the action itself.
+            onClick = if (LocalSpottyFly.current != null) onTrackClick else null,
             onRightClick = { point ->
                 contextMenuOffset = point
                 contextMenuOpen = true
@@ -865,6 +867,8 @@ private fun ArtistChips(
     onArtistClick: (MetadataArtist.Basic) -> Unit,
     onArtistsOverflowClick: () -> Unit) {
     val visibleArtists = artists.take(2)
+    // SpottyFly: a tap anywhere on the row plays the song, as people expect.
+    val linked = LocalSpottyFly.current == null
     Row(
         horizontalArrangement = Arrangement.spacedBy(look.artistSpacing),
         verticalAlignment = Alignment.CenterVertically,
@@ -882,7 +886,8 @@ private fun ArtistChips(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textDecoration = if (isHovered || isPressed) TextDecoration.Underline else null,
-                    modifier = Modifier
+                    // Left off altogether, as even a disabled link would take the tap.
+                    modifier = if (!linked) Modifier else Modifier
                         .clickable(
                         indication = null,
                         interactionSource = interactionSource
@@ -903,7 +908,7 @@ private fun ArtistChips(
                 style = look.artistStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable(onClick = onArtistsOverflowClick))
+                modifier = if (linked) Modifier.clickable(onClick = onArtistsOverflowClick) else Modifier)
         }
     }
 }

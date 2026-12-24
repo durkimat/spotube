@@ -18,6 +18,7 @@
 package org.spotube.spotube.core.ui.component
 
 
+import org.spotube.spotube.spottyfly.spottyFlyOffline
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.spottyfly.SpottyFlyCollectionHeader
 import org.spotube.spotube.core.ui.theming.engine.AppComponents
@@ -145,9 +146,11 @@ fun CollectionView(
             })
 
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-        if (error != null && tracks.isEmpty() && !isLoading) {
+        // SpottyFly: a list never saved for offline use is not an empty list.
+        val unsaved = LocalSpottyFly.current != null && spottyFlyOffline()
+        if ((error != null || unsaved) && tracks.isEmpty() && !isLoading) {
             ErrorDisplay(
-                errorMessage = error,
+                errorMessage = error.orEmpty(),
                 onRetry = onRetry ?: {},
                 modifier = Modifier.fillMaxSize())
         } else {

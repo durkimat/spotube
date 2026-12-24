@@ -18,6 +18,9 @@
 package org.spotube.spotube.core.ui.component
 
 
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.spottyfly.SpottyFlyError
+import org.spotube.spotube.spottyfly.spottyFlyOffline
 import org.spotube.spotube.core.ui.theming.engine.AppComponents
 import org.spotube.spotube.core.ui.theming.engine.AppState
 import org.spotube.spotube.core.ui.theming.engine.ContentSlots
@@ -88,6 +91,11 @@ fun ErrorDisplay(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     authViewModel: MetadataAuthViewModel = koinViewModel()) {
+    // SpottyFly: plain words, and never ask for a sign-in that can't work without a connection.
+    if (LocalSpottyFly.current != null && (spottyFlyOffline() || !authViewModel.uiState.collectAsStateWithLifecycle().value.loginRequired)) {
+        SpottyFlyError(errorMessage, onRetry, modifier)
+        return
+    }
     val authState by authViewModel.uiState.collectAsStateWithLifecycle()
     if (authState.loginRequired) {
         LoginRequiredDisplay(

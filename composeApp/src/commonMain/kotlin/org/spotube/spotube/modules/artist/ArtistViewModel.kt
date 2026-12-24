@@ -71,7 +71,7 @@ sealed interface ArtistScreenState {
 
 @OptIn(ExperimentalStdlibApi::class)
 class ArtistViewModel(
-    private val artistId: String,
+    val artistId: String,
     private val repository: ArtistRepository,
     private val libraryRepository: LibraryRepository,
     private val savedTracksRepository: SavedTracksRepository,
