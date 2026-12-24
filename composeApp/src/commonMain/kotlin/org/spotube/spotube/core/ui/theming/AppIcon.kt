@@ -42,6 +42,8 @@ import org.spotube.millennium.composables.MillenniumIconTheme
 import org.spotube.millennium.theme.MillenniumControlState
 import org.spotube.millennium.theme.MillenniumTheme
 import org.spotube.spotube.core.ui.theming.engine.ThemeIcon
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.spottyfly.SpottyFlyIcons
 
 /** Icon replacements from the active JSON theme, keyed by the app icon's vector name. */
 val LocalThemeIcons = compositionLocalOf<Map<String, ThemeIcon>> { emptyMap() }
@@ -64,10 +66,11 @@ fun AppIcon(
     tintAnimationMillis: Int? = null,
     theme: MillenniumIconTheme = MillenniumTheme.iconTheme,
 ) {
-    val override = LocalThemeIcons.current[imageVector.name]
+    val icon = if (LocalSpottyFly.current != null) SpottyFlyIcons.replacing(imageVector) else imageVector
+    val override = LocalThemeIcons.current[icon.name]
     // Vector overrides are applied by MillenniumIcon itself (LocalMillenniumIconResolver, set in SpotubeTheme).
     if (override == null || override is ThemeIcon.Vector) {
-        MillenniumIcon(imageVector, contentDescription, modifier, tint, state, size, alpha, tintAnimationMillis, theme)
+        MillenniumIcon(icon, contentDescription, modifier, tint, state, size, alpha, tintAnimationMillis, theme)
         return
     }
     val properties = theme.states.resolve(state)

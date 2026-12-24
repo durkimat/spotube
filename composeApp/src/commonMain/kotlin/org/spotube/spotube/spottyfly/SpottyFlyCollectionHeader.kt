@@ -120,7 +120,7 @@ internal fun SpottyFlyCollectionHeader(
 
     Box(Modifier.fillMaxWidth()) {
         ColourWash(imageURL, Modifier.matchParentSize())
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, top = 48.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val art = Modifier.size(220.dp).align(Alignment.CenterHorizontally)
             if (imageURL.isBlank() && imageResource != null) {
                 Image(painterResource(imageResource), null, art, contentScale = ContentScale.Crop)
@@ -139,14 +139,14 @@ internal fun SpottyFlyCollectionHeader(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (showFollowButton) RoundButton(
-                    if (isFollowing) Iconsax.IconsaxCheckCircle else Iconsax.IconsaxAddSquare,
+                    if (isFollowing) SpottyFlyIcons.Added else SpottyFlyIcons.Add,
                     stringResource(if (isFollowing) Res.string.spottyfly_saved else Res.string.spottyfly_save),
                     tint = if (isFollowing) accent else muted,
                     enabled = !isFollowLoading,
                     onClick = onFollowClick,
                 )
                 if (list != null) RoundButton(
-                    FeatherIcons.ArrowDownCircle,
+                    SpottyFlyIcons.Download,
                     stringResource(if (downloading) Res.string.spottyfly_download_remove else Res.string.spottyfly_download_all),
                     tint = if (downloading) accent else muted,
                     enabled = downloading || tracks.isNotEmpty(),
@@ -157,19 +157,19 @@ internal fun SpottyFlyCollectionHeader(
                     }
                 }
                 if (!isJamGuest) RoundButton(
-                    Iconsax.IconsaxMusicFilter, stringResource(Res.string.spottyfly_add_queue), tint = muted, onClick = onAddToQueue,
+                    SpottyFlyIcons.Queue, stringResource(Res.string.spottyfly_add_queue), tint = muted, onClick = onAddToQueue,
                 )
                 if (onEdit != null) RoundButton(
-                    FeatherIcons.Edit2, stringResource(Res.string.spottyfly_edit), tint = muted, iconSize = 20.dp, onClick = onEdit,
+                    SpottyFlyIcons.Edit, stringResource(Res.string.spottyfly_edit), tint = muted, iconSize = 20.dp, onClick = onEdit,
                 )
                 Spacer(Modifier.weight(1f))
                 if (!isJamGuest) {
                     RoundButton(
-                        Iconsax.IconsaxShuffle, stringResource(Res.string.spottyfly_shuffle), tint = muted, onClick = onShufflePlay,
+                        SpottyFlyIcons.Shuffle, stringResource(Res.string.spottyfly_shuffle), tint = muted, onClick = onShufflePlay,
                     )
                     Spacer(Modifier.width(8.dp))
                     RoundButton(
-                        if (isPlaying) Iconsax.IconsaxPause else Iconsax.IconsaxPlay,
+                        if (isPlaying) SpottyFlyIcons.Pause else SpottyFlyIcons.Play,
                         stringResource(if (isPlaying) Res.string.player_pause_content_description else Res.string.player_play_content_description),
                         size = 56.dp,
                         background = accent,

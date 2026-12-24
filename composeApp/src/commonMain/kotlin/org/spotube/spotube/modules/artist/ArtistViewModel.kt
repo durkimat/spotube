@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.artist
 
+import org.spotube.spotube.spottyfly.spottyFlyStartRadio
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbum
@@ -306,7 +307,7 @@ class ArtistViewModel(
     fun handleTrackOptionsAction(track: MetadataTrack, action: TrackOptionsAction) {
         viewModelScope.launch {
             when (action) {
-                is TrackOptionsAction.StartRadio -> {}
+                is TrackOptionsAction.StartRadio -> spottyFlyStartRadio(track)
                 is TrackOptionsAction.PlayNext -> {
                     val queue = audioPlayerQueue.getQueue()
                     val existing = queue.find { entry ->

@@ -18,6 +18,7 @@
 package org.spotube.spotube.core.ui.component
 
 
+import org.spotube.spotube.spottyfly.SpottyFlyPageBar
 import org.spotube.spotube.spottyfly.spottyFlyOffline
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.spottyfly.SpottyFlyCollectionHeader
@@ -119,7 +120,9 @@ fun CollectionView(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        ApplicationMainBar(
+        // SpottyFly: the back arrow sits on the page itself, and the bar only appears once scrolled.
+        val spottyFly = LocalSpottyFly.current != null
+        if (!spottyFly) ApplicationMainBar(
             backButton = true,
             title = if (isCollapsed) {
                 {
@@ -242,6 +245,12 @@ fun CollectionView(
                 trackOptionsState = trackOptionsState)
         }
 
+        if (spottyFly) SpottyFlyPageBar(
+            title = title.takeIf { isCollapsed }.orEmpty(),
+            solid = isCollapsed,
+            playing = isPlaying,
+            onPlay = onPlay.takeIf { isCollapsed && !isJamGuest },
+        )
         trailingContent()
         }
     }

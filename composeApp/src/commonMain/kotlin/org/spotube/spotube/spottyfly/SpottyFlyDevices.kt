@@ -57,7 +57,7 @@ internal fun SpottyFlyDevicesDialog(onDismiss: () -> Unit) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         RoundButton(Iconsax.IconsaxPrevious, stringResource(Res.string.player_previous_content_description)) { scope.launch { speakers.previous() } }
                         RoundButton(
-                            if (speaker.playing) Iconsax.IconsaxPause else Iconsax.IconsaxPlay,
+                            if (speaker.playing) SpottyFlyIcons.Pause else SpottyFlyIcons.Play,
                             stringResource(if (speaker.playing) Res.string.player_pause_content_description else Res.string.player_play_content_description),
                         ) { scope.launch { speakers.playPause() } }
                         RoundButton(Iconsax.IconsaxNext, stringResource(Res.string.player_next_content_description)) { scope.launch { speakers.next() } }
@@ -149,7 +149,7 @@ internal fun SpottyFlyDevicesButton() {
     val active = state.activeSpeaker
     Row(verticalAlignment = Alignment.CenterVertically) {
         RoundButton(
-            Iconsax.IconsaxSpeaker,
+            SpottyFlyIcons.Devices,
             stringResource(Res.string.spottyfly_devices_title),
             tint = if (active != null) MillenniumTheme.colors.accent else MillenniumTheme.colors.text,
         ) { open = true }

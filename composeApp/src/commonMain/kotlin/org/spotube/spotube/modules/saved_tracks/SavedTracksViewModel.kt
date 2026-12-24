@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.saved_tracks
 
+import org.spotube.spotube.spottyfly.spottyFlyStartRadio
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -253,7 +254,7 @@ class SavedTracksViewModel(
     fun handleTrackOptionsAction(track: MetadataTrack, action: TrackOptionsAction) {
         viewModelScope.launch {
             when (action) {
-                is TrackOptionsAction.StartRadio -> {}
+                is TrackOptionsAction.StartRadio -> spottyFlyStartRadio(track)
                 is TrackOptionsAction.PlayNext -> {
                     val queue = audioPlayerQueue.getQueue()
                     val existing = queue.find { entry ->

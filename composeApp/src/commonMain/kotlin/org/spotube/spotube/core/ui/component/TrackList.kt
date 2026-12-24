@@ -19,6 +19,7 @@ package org.spotube.spotube.core.ui.component
 
 
 
+import org.spotube.millennium.theme.MillenniumTheme
 import kotlinx.coroutines.launch
 import spotube.composeapp.generated.resources.spottyfly_added_queue
 import org.spotube.spotube.spottyfly.SpottyFlySwipeToQueue
@@ -212,6 +213,9 @@ fun TrackList(
     simplified: Boolean = false,
     scrollable: Boolean = true,
     state: LazyListState? = null) {
+    // SpottyFly shows songs straight on the page, with the filter box tucked behind a magnifier.
+    val spottyFly = LocalSpottyFly.current != null
+    var findOpen by rememberSaveable { mutableStateOf(false) }
     val filterState = rememberTextFieldState()
     val filterQuery = filterState.text.toString()
     var sortBy by rememberSaveable { mutableStateOf(TrackSortOption.None) }
@@ -396,7 +400,7 @@ fun TrackList(
                     .padding(top = cardLook.innerPadding, bottom = cardLook.innerPadding)
             ) {
                 visibleTracks.forEachIndexed { displayedIndex, track ->
-                    if (displayedIndex > 0) {
+                    if (displayedIndex > 0 && !spottyFly) {
                         MillenniumSeparator()
                     }
                     trackRow(displayedIndex, track)
@@ -435,7 +439,14 @@ fun TrackList(
                     label = "")
             }
 
-            Box(
+            if (spottyFly && !findOpen) {
+                Spacer(Modifier.weight(1f))
+                org.spotube.spotube.spottyfly.RoundButton(
+                    org.spotube.spotube.spottyfly.SpottyFlyIcons.Find,
+                    stringResource(Res.string.track_list_filter_placeholder),
+                    onClick = { findOpen = true },
+                )
+            } else Box(
                 modifier = Modifier
                     .weight(1f)
             ) {
@@ -468,7 +479,7 @@ fun TrackList(
                             }
                         })
                 }
-                MillenniumSeparator(modifier = Modifier.height(24.dp), vertical = true)
+                if (!spottyFly) MillenniumSeparator(modifier = Modifier.height(24.dp), vertical = true)
                 Box(
                     contentAlignment = Alignment.Center) {
                     val targetTracks = if (selectedTrackIds.isNotEmpty()) {
@@ -517,7 +528,7 @@ fun TrackList(
                                 onClick = onClick,
                                 style = MillenniumIconButtonStyle.Quiet) {
                                 AppIcon(
-                                    imageVector = Iconsax.Iconsax3DotsMore,
+                                    imageVector = if (LocalSpottyFly.current != null) org.spotube.spotube.spottyfly.SpottyFlyIcons.More else Iconsax.Iconsax3DotsMore,
                                     contentDescription = stringResource(Res.string.track_list_bulk_actions))
                             }
                         })
@@ -530,7 +541,7 @@ fun TrackList(
         val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
         val listContentPadding = PaddingValues(
             start = contentPadding.calculateLeftPadding(layoutDirection),
-            top = contentPadding.calculateTopPadding() + 8.dp,
+            top = contentPadding.calculateTopPadding() + if (spottyFly) 0.dp else 8.dp,
             end = contentPadding.calculateRightPadding(layoutDirection),
             bottom = contentPadding.calculateBottomPadding()
         )
@@ -540,10 +551,10 @@ fun TrackList(
                   .widthIn(max = 1280.dp)
                   .align(Alignment.TopCenter)
                   .clipToBounds()
-                  .padding(horizontal = if (isCompact) 6.dp else 16.dp)) {
+                  .padding(horizontal = if (spottyFly) 0.dp else if (isCompact) 6.dp else 16.dp)) {
             // Rows are separate lazy items (only on-screen ones are composed, #3200), so the card
             // they sit on is drawn once behind the list, spanning the card's laid-out items.
-            MillenniumCard(
+            if (!spottyFly) MillenniumCard(
                 modifier = Modifier
                     .matchParentSize()
                     .trackCardBounds(listState, with(density) { cardLook.outerPadding.roundToPx() }),
@@ -569,7 +580,7 @@ fun TrackList(
                 val rowKeys = uniqueLazyKeys(visibleTracks) { it.id }
                 items(visibleTracks.size, key = { TrackCardRowKeyPrefix + rowKeys[it] }) { displayedIndex ->
                     Column(Modifier.fillMaxWidth()) {
-                        if (displayedIndex > 0) {
+                        if (displayedIndex > 0 && !spottyFly) {
                             MillenniumSeparator()
                         }
                         trackRow(displayedIndex, visibleTracks[displayedIndex])
@@ -699,9 +710,9 @@ private fun TrackListRow(
                 onClick = { if (!unavailable) onTrackClick() },
                 onLongClick = onLongClick
             ),
-            selected = isSelected || isCurrentTrack,
-            background = look.background,
-            selectedBackground = look.selectedBackground,
+            selected = isSelected || (isCurrentTrack && LocalSpottyFly.current == null),
+            background = if (LocalSpottyFly.current != null) null else look.background,
+            selectedBackground = if (LocalSpottyFly.current != null) androidx.compose.ui.graphics.SolidColor(MillenniumTheme.colors.raised) else look.selectedBackground,
             // SpottyFly: the tile swallows taps on its text unless it has the action itself.
             onClick = if (LocalSpottyFly.current != null && !unavailable) onTrackClick else null,
             onRightClick = { point ->
@@ -711,7 +722,8 @@ private fun TrackListRow(
         title = {
             TextWithShimmer(
                 text = track.title,
-                style = look.titleStyle,
+                style = if (LocalSpottyFly.current != null && isCurrentTrack) look.titleStyle.copy(color = MillenniumTheme.colors.accent)
+                else look.titleStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
         },
@@ -771,7 +783,7 @@ private fun TrackListRow(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().shimmerApply())
 
-                    if (isArtworkHovered || isCurrentTrack) {
+                    if (isArtworkHovered || (isCurrentTrack && LocalSpottyFly.current == null)) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -845,7 +857,7 @@ private fun TrackListRow(
                         onClick = onShowOptionsClick,
                         style = MillenniumIconButtonStyle.Quiet) {
                         AppIcon(
-                            imageVector = Iconsax.Iconsax3DotsMore,
+                            imageVector = if (LocalSpottyFly.current != null) org.spotube.spotube.spottyfly.SpottyFlyIcons.More else Iconsax.Iconsax3DotsMore,
                             contentDescription = stringResource(Res.string.track_options_title))
                     }
                 }

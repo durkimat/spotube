@@ -97,12 +97,12 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
             SpottyFlyMenuAvatar()
             Words(stringResource(Res.string.spottyfly_tab_library), 22, Modifier.weight(1f), FontWeight.ExtraBold)
             if (toolbar.searchMode) {
-                RoundButton(Iconsax.IconsaxCloseSquare, stringResource(Res.string.spottyfly_close), onClick = libraryState::closeSearch)
+                RoundButton(SpottyFlyIcons.Close, stringResource(Res.string.spottyfly_close), onClick = libraryState::closeSearch)
             } else {
-                RoundButton(Iconsax.IconsaxSearchBroken, stringResource(Res.string.spottyfly_find), onClick = libraryState::openSearch)
+                RoundButton(SpottyFlyIcons.Find, stringResource(Res.string.spottyfly_find), onClick = libraryState::openSearch)
             }
             if (toolbar.canCreatePlaylist) {
-                RoundButton(Iconsax.IconsaxAddSquare, stringResource(Res.string.spottyfly_tab_create), onClick = libraryState::showCreatePlaylist)
+                RoundButton(SpottyFlyIcons.Create, stringResource(Res.string.spottyfly_tab_create), onClick = libraryState::showCreatePlaylist)
             }
         }
         if (toolbar.searchMode) {

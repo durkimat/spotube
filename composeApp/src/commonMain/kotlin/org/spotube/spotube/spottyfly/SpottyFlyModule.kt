@@ -28,6 +28,10 @@ val spottyFlyModule = module {
         }
         shelves
     }
+    single {
+        SpottyFlyRadio(get(), get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default))
+    }
+    single { SpottyFlyAbout(get<HttpClientFactory>().default) }
     single { SpottyFlyPrefs("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
     single(createdAtStart = true) {
         val dir = "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()

@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -128,6 +129,7 @@ fun SpottyFlyHost(
             content()
             if (active) SideMenu(ui, prefs)
             if (active) SpottyFlyItemMenu(ui)
+            SpottyFlyNotice()
             SpottyFlyUpdatePrompt()
         }
     }
@@ -290,5 +292,22 @@ private fun SideMenu(ui: SpottyFlyUi, prefs: SpottyFlyPrefs) {
 private fun MenuItem(title: String, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp)) {
         Label(title, 16, FontWeight.Medium)
+    }
+}
+
+/** A short message near the bottom of the screen, above the player. */
+@Composable
+private fun SpottyFlyNotice(radio: SpottyFlyRadio = koinInject()) {
+    val notice by radio.notice.collectAsState()
+    val text = notice ?: return
+    Box(
+        Modifier.fillMaxSize().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 148.dp),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        BasicText(
+            text,
+            Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White).padding(horizontal = 16.dp, vertical = 10.dp),
+            style = TextStyle(color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+        )
     }
 }

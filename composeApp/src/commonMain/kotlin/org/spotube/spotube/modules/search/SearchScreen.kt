@@ -18,6 +18,10 @@
 package org.spotube.spotube.modules.search
 
 
+import org.spotube.spotube.spottyfly.FilterChip
+import org.spotube.spotube.spottyfly.SpottyFlySearchResults
+import org.spotube.spotube.spottyfly.SpottyFlySongActions
+import org.spotube.spotube.spottyfly.spottyFlyStartRadio
 import org.spotube.spotube.spottyfly.spottyFlyOffline
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.spottyfly.SpottyFlyBrowse
@@ -228,7 +232,7 @@ fun SearchScreen(viewModel: SearchScreenViewModel = koinViewModel()) {
     fun handleTrackOptionsAction(track: MetadataTrack, action: TrackOptionsAction) {
         scope.launch {
             when (action) {
-                is TrackOptionsAction.StartRadio -> {}
+                is TrackOptionsAction.StartRadio -> spottyFlyStartRadio(track)
                 is TrackOptionsAction.PlayNext -> {
                     val queue = audioPlayerQueue.getQueue()
                     val existing = queue.find { entry ->
@@ -401,6 +405,36 @@ fun SearchScreen(viewModel: SearchScreenViewModel = koinViewModel()) {
                             .fillMaxSize()
                     )
                 }
+
+                LocalSpottyFly.current != null && selectedType != MetadataSupportedSearchType.USER ->
+                    searchTabStateHolder.SaveableStateProvider(selectedType) {
+                        SpottyFlySearchResults(
+                            type = selectedType,
+                            tracks = state.tracks,
+                            albums = state.albums,
+                            artists = state.artists,
+                            playlists = state.playlists,
+                            actions = SpottyFlySongActions(
+                                play = ::playSingleTrack,
+                                act = ::handleTrackOptionsAction,
+                                state = ::getTrackOptionsStateReactive,
+                                open = { navigationCommands.navigateTo(it.route) },
+                                inJam = jamActive,
+                                jamGuest = isJamGuest,
+                            ),
+                            onMore = { type ->
+                                when (type) {
+                                    MetadataSupportedSearchType.TRACK -> viewModel.loadNextTracks()
+                                    MetadataSupportedSearchType.ALBUM -> viewModel.loadNextAlbums()
+                                    MetadataSupportedSearchType.ARTIST -> viewModel.loadNextArtists()
+                                    MetadataSupportedSearchType.PLAYLIST -> viewModel.loadNextPlaylists()
+                                    else -> {}
+                                }
+                            },
+                            bottomInset = PaddingValues(top = 4.dp, bottom = 16.dp + LocalAppShellBottomInset.current),
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
 
                 else -> searchTabStateHolder.SaveableStateProvider(selectedType) {
                     when (selectedType) {
@@ -608,6 +642,7 @@ private fun SearchTabs(
     onTabSelected: (MetadataSupportedSearchType) -> Unit
 ) {
     val listState = rememberLazyListState()
+    val spottyFly = LocalSpottyFly.current != null
     LazyRow(
         state = listState,
         modifier = Modifier.fillMaxWidth().dragScrollable(listState),
@@ -616,7 +651,8 @@ private fun SearchTabs(
     ) {
         items(types) { type ->
             val isSelected = selectedType == type
-            MillenniumButton(
+            if (spottyFly) FilterChip(type.tabTitle(), isSelected) { onTabSelected(type) }
+            else MillenniumButton(
                 onClick = { onTabSelected(type) },
                 style = if (isSelected) {
                     MillenniumButtonStyle.Primary

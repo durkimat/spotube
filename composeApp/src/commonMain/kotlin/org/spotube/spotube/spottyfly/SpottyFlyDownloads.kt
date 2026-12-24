@@ -37,7 +37,7 @@ internal fun rememberDownloaded(track: MetadataTrack): Boolean {
 internal fun SpottyFlyDownloadBadge(track: MetadataTrack) {
     if (LocalSpottyFly.current == null || !rememberDownloaded(track)) return
     AppIcon(
-        Iconsax.IconsaxDirectboxReceive,
+        SpottyFlyIcons.Download,
         stringResource(Res.string.spottyfly_downloaded),
         Modifier.padding(end = 6.dp).size(14.dp),
         tint = MillenniumTheme.colors.accent,
