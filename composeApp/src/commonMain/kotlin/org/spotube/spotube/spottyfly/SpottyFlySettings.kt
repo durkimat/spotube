@@ -74,7 +74,7 @@ internal fun LazyListScope.spottyFlySettingsSection() {
             )
         })
     )
-    settingsSectionCard(items = listOf({ MusicSources() }))
+    settingsSectionCard(items = listOf({ OrderedSources(PluginAbility.AUDIO) }))
     settingsSectionCard(
         items = listOf(
             { QualityChoice(0, stringResource(Res.string.spottyfly_quality_wifi)) },
@@ -114,12 +114,17 @@ internal fun LazyListScope.spottyFlySettingsSection() {
 
 /** The ordered sources on the plugins page, with a sign-in button for any that still needs one. */
 @Composable
-internal fun SpottyFlyAudioSources(installed: List<PluginListItem>, onLogin: (PluginEntry) -> Unit) {
+internal fun SpottyFlyOrderedSources(
+    ability: PluginAbility,
+    installed: List<PluginListItem>,
+    onLogin: (PluginEntry) -> Unit,
+) {
     Column {
-        MusicSources()
-        val on = koinInject<SpottyFlyPrefs>().sources.collectAsState().value
+        OrderedSources(ability)
+        val prefs: SpottyFlyPrefs = koinInject()
+        val on = (if (ability == PluginAbility.LYRICS) prefs.lyricsSources else prefs.sources).collectAsState().value
         installed.filter { item ->
-            item.authState.requiresAuth && !item.authState.isLoggedIn && PluginAbility.AUDIO in item.plugin.abilities &&
+            item.authState.requiresAuth && !item.authState.isLoggedIn && ability in item.plugin.abilities &&
                 (on == null || on.any { it.id == item.plugin.id && it.on })
         }.forEach { item ->
             MillenniumButton(
@@ -131,16 +136,18 @@ internal fun SpottyFlyAudioSources(installed: List<PluginListItem>, onLogin: (Pl
     }
 }
 
-/** The music sources, dragged into order of preference. */
+/** The sources for music or lyrics, dragged into order of preference. */
 @Composable
-private fun MusicSources() {
+private fun OrderedSources(ability: PluginAbility) {
+    val lyrics = ability == PluginAbility.LYRICS
     val prefs: SpottyFlyPrefs = koinInject()
     val plugins: PluginManager = koinInject()
-    val installed by plugins.audioPlugins.collectAsState()
+    val installed by (if (lyrics) plugins.lyricsPlugins else plugins.audioPlugins).collectAsState()
     val state by plugins.state.collectAsState()
-    val saved by prefs.sources.collectAsState()
-    val backups by prefs.backupSources.collectAsState()
-    val main = (state as? PluginManagerStates.Data)?.selectedPlugins?.get(PluginAbility.AUDIO)?.id
+    val saved by (if (lyrics) prefs.lyricsSources else prefs.sources).collectAsState()
+    val musicBackups by prefs.backupSources.collectAsState()
+    val backups = if (lyrics) emptyList() else musicBackups
+    val main = (state as? PluginManagerStates.Data)?.selectedPlugins?.get(ability)?.id
 
     val listed = saved ?: (listOfNotNull(main) + backups).map { SpottyFlySource(it, true) }
     val known = listed.filter { source -> installed.any { it.id == source.id } }.distinctBy { it.id }
@@ -151,29 +158,29 @@ private fun MusicSources() {
 
     // With nothing selected (the first source was removed, say) the list's first one takes over.
     val lead = rows.firstOrNull { it.on }?.id
-    LaunchedEffect(main, lead) {
+    LaunchedEffect(ability, main, lead) {
         if (main == null) installed.firstOrNull { it.id == lead }?.let {
-            plugins.setSelectedPlugin(PluginAbility.AUDIO, it)
+            plugins.setSelectedPlugin(ability, it)
         }
     }
 
     fun save(value: List<SpottyFlySource>) {
         if (value.none { it.on }) return
-        prefs.setSources(value)
+        if (lyrics) prefs.setLyricsSources(value) else prefs.setSources(value)
         val first = value.first { it.on }.id
         if (first != main) installed.firstOrNull { it.id == first }?.let {
-            plugins.setSelectedPlugin(PluginAbility.AUDIO, it)
+            plugins.setSelectedPlugin(ability, it)
         }
     }
 
     Column {
         Text(
-            stringResource(Res.string.spottyfly_sources_title),
+            stringResource(if (lyrics) Res.string.spottyfly_lyrics_title else Res.string.spottyfly_sources_title),
             Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
             style = AppTheme.typography.titleSmall,
         )
         Text(
-            stringResource(Res.string.spottyfly_sources_help),
+            stringResource(if (lyrics) Res.string.spottyfly_lyrics_help else Res.string.spottyfly_sources_help),
             Modifier.padding(16.dp),
             style = AppTheme.typography.bodySmall,
             color = AppTheme.colors.onSurfaceVariant,

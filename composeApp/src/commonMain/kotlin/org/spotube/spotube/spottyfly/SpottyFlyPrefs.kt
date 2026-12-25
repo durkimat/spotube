@@ -64,6 +64,23 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
         _sources.value = value
     }
 
+    private val lyricsList = dir / "lyrics_sources"
+    private val _lyricsSources = MutableStateFlow(
+        if (fileSystem.exists(lyricsList)) fileSystem.read(lyricsList) { readUtf8() }.lines()
+            .filter { it.isNotBlank() }
+            .map { SpottyFlySource(it.removePrefix("-"), !it.startsWith("-")) }
+        else null
+    )
+
+    /** The lyrics sources in order of preference, or null if the list has never been changed. */
+    val lyricsSources: StateFlow<List<SpottyFlySource>?> = _lyricsSources.asStateFlow()
+
+    fun setLyricsSources(value: List<SpottyFlySource>) {
+        fileSystem.createDirectories(dir)
+        fileSystem.write(lyricsList) { writeUtf8(value.joinToString("\n") { if (it.on) it.id else "-" + it.id }) }
+        _lyricsSources.value = value
+    }
+
     private val offlineFlag = dir / "offline"
     private val _offline = MutableStateFlow(fileSystem.exists(offlineFlag))
 

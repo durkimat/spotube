@@ -30,6 +30,7 @@ import org.spotube.spotube.modules.settings.LYRICS_OFFSET_RANGE
 import org.spotube.spotube.modules.settings.LYRICS_SIZE_RANGE
 import org.spotube.spotube.modules.settings.LyricsSettings
 import org.spotube.spotube.modules.settings.UserSettingsStore
+import org.spotube.spotube.spottyfly.SpottyFlyLyrics
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -95,7 +96,8 @@ class LyricsViewModel(
     private val pluginManager: PluginManager,
     private val audioPlayer: AudioPlayerInterface,
     private val audioPlayerQueue: AudioPlayerQueue,
-    private val settingsStore: UserSettingsStore) : ViewModel() {
+    private val settingsStore: UserSettingsStore,
+    private val sources: SpottyFlyLyrics) : ViewModel() {
 
     private val loaded = MutableStateFlow(LoadedLyrics())
     private val header = MutableStateFlow(TrackHeader())
@@ -195,12 +197,7 @@ class LyricsViewModel(
             currentTrackId = track.id
             loaded.update { it.copy(isLoading = true, error = null) }
             try {
-                val plugin = pluginManager.selectedLyricsPlugin.value
-                if (plugin == null) {
-                    loaded.value = LoadedLyrics()
-                    return@launch
-                }
-                val lyrics = plugin.use { lyricsAPI.getLyrics(track) }
+                val lyrics = sources.fetch(track)
                 // A newer track started while this one loaded: drop the stale answer.
                 if (currentTrackId != track.id) return@launch
                 val synced = lyrics?.syncedLyrics?.sortedBy { it.time }
@@ -243,10 +240,10 @@ class LyricsViewModel(
                 }
             }
         }
-        // Switching the lyrics source reloads the current track's lyrics.
+        // Switching or reordering the lyrics sources reloads the current track's lyrics.
         viewModelScope.launch {
             var first = true
-            pluginManager.selectedLyricsPlugin.collect {
+            combine(pluginManager.selectedLyricsPlugin, sources.order) { plugin, order -> plugin to order }.collect {
                 if (first) first = false else if (currentTrackId != null) loadLyrics(forceReload = true)
             }
         }
