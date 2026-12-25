@@ -714,10 +714,14 @@ class PluginManager(
         val currentState = state.value
         if (currentState is PluginManagerStates.Data) {
             val updatedPlugins = currentState.plugins.filterNot { it.id == plugin.id } + plugin
-            val updatedSelectedPlugins =
+            val replaced =
                 currentState.selectedPlugins.mapValues { (_, selectedPlugin) ->
                     if (selectedPlugin.id == plugin.id) plugin else selectedPlugin
                 }
+            // A newly added plugin takes the jobs nothing is doing yet.
+            val vacant = if (currentState.plugins.any { it.id == plugin.id }) emptySet()
+            else plugin.abilities.filterTo(HashSet()) { it !in replaced }
+            val updatedSelectedPlugins = replaced + vacant.associateWith { plugin }
             val newState = PluginManagerStates.Data(
                 plugins = updatedPlugins,
                 selectedPlugins = updatedSelectedPlugins,
