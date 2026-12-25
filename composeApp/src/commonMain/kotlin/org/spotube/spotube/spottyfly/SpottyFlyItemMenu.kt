@@ -228,7 +228,7 @@ private fun FolderChoice(item: SpottyFlyItem, shelves: SpottyFlyShelves, close: 
 
 @Composable
 private fun Action(title: String, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp)) {
+    Box(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = rowSpace(14.dp))) {
         Words(title, 16, weight = FontWeight.Medium)
     }
 }

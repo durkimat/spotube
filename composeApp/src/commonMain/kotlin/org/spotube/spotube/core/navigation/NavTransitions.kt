@@ -23,6 +23,8 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -70,11 +72,14 @@ private fun fadeThrough(): ContentTransform {
  * z-index), otherwise the page being revealed is drawn over it and its exit is never seen.
  */
 private fun AnimatedContentTransitionScope<Scene<NavKey>>.stackTransition(
-    forward: Boolean
+    forward: Boolean,
+    calm: Boolean = false
 ): ContentTransform {
     if (isTabSwitch()) return fadeThrough()
 
-    val slide = tween<IntOffset>(TRANSITION_DURATION_MILLIS, easing = EmphasizedDecelerate)
+    val slide: FiniteAnimationSpec<IntOffset> =
+        if (calm) spring(dampingRatio = 1f, stiffness = 320f)
+        else tween(TRANSITION_DURATION_MILLIS, easing = EmphasizedDecelerate)
     val enter: EnterTransition
     val exit: ExitTransition
     if (forward) {
@@ -96,6 +101,13 @@ val navPushTransitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.() -> C
 
 val navPopTransitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform =
     { stackTransition(forward = false) }
+
+/** The same page changes with springs, for the Calm Glass theme. */
+val navCalmPushTransitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform =
+    { stackTransition(forward = true, calm = true) }
+
+val navCalmPopTransitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform =
+    { stackTransition(forward = false, calm = true) }
 
 val navPredictivePopTransitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.(Int) -> ContentTransform =
     { stackTransition(forward = false) }

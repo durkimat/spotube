@@ -18,6 +18,8 @@
 package org.spotube.spotube.modules.shell
 
 
+import org.spotube.spotube.spottyfly.LocalCalm
+import org.spotube.spotube.spottyfly.calmGlass
 import org.spotube.spotube.spottyfly.rememberSpottyFlyRemote
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.spotube.spotube.spottyfly.spottyFlySwipeTracks
@@ -150,6 +152,7 @@ internal fun FloatingPlayerContent(
             .fillMaxWidth()
             .height(FloatingPlayerContentHeight + FloatingPlayerBottomBleed)
             .padding(horizontal = root.horizontalMargin)
+            .calmGlass(root.shape, MillenniumTheme.colors.raised)
             .millenniumSurface(
                 background = root.background,
                 shape = root.shape,
@@ -181,6 +184,8 @@ internal fun FloatingPlayerContent(
                 isBuffering = playerUiState.isBuffering,
                 modifier = Modifier
                     .fillMaxWidth()
+                    // Clear of the rounded corners.
+                    .padding(horizontal = if (LocalCalm.current != null) 18.dp else 0.dp)
                     .height(root.progressHeight)
             )
             Spacer(modifier = Modifier.height(root.progressSpacing))

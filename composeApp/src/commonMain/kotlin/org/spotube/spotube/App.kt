@@ -19,6 +19,9 @@ package org.spotube.spotube
 
 import org.spotube.spotube.spottyfly.spottyFlyEntries
 import org.spotube.spotube.spottyfly.SpottyFlyHost
+import org.spotube.spotube.spottyfly.LocalCalm
+import org.spotube.spotube.core.navigation.navCalmPushTransitionSpec
+import org.spotube.spotube.core.navigation.navCalmPopTransitionSpec
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.Box
@@ -256,8 +259,8 @@ fun App(
                                                 modifier = Modifier.fillMaxSize(),
                                                 onBack = navigator::pop,
                                                 entries = navigationState.toEntries(spottyFlyEntries(koinEntryProvider())),
-                                                transitionSpec = navPushTransitionSpec,
-                                                popTransitionSpec = navPopTransitionSpec,
+                                                transitionSpec = if (LocalCalm.current != null) navCalmPushTransitionSpec else navPushTransitionSpec,
+                                                popTransitionSpec = if (LocalCalm.current != null) navCalmPopTransitionSpec else navPopTransitionSpec,
                                                 predictivePopTransitionSpec = navPredictivePopTransitionSpec
                                             )
                                         }

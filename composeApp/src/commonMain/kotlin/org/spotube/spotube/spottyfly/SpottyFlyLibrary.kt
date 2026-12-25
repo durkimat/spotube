@@ -484,7 +484,7 @@ private fun Entries(
         ) {
             items(listed, key = { it.key }) { row ->
                 Row(
-                    Modifier.fillMaxWidth().combinedClickable(onClick = { open(row) }, onLongClick = { hold(row) }).padding(horizontal = 16.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().combinedClickable(onClick = { open(row) }, onLongClick = { hold(row) }).padding(horizontal = 16.dp, vertical = rowSpace(6.dp)),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -514,7 +514,7 @@ private fun SpottyFlySortChip(sort: SpottyFlySort, onSort: (SpottyFlySort) -> Un
     Words(
         "\u2195  $name", 13,
         Modifier.clickable { onSort(SpottyFlySort.entries[(sort.ordinal + 1) % SpottyFlySort.entries.size]) }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = rowSpace(8.dp)),
         FontWeight.Medium,
     )
 }
@@ -568,7 +568,7 @@ internal fun Downloaded(
         itemsIndexed(tracks, key = { _, track -> track.id }) { position, track ->
             SpottyFlySwipeToQueue(true, { scope.launch { queue.addToQueue(QueueEntry.StreamingTrack(track = track, url = "")) } }) {
             Row(
-                Modifier.fillMaxWidth().clickable { play(tracks, position) }.padding(horizontal = 16.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().clickable { play(tracks, position) }.padding(horizontal = 16.dp, vertical = rowSpace(6.dp)),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {

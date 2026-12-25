@@ -46,13 +46,17 @@ internal fun Words(
     color: Color = MillenniumTheme.colors.text,
     lines: Int = 1,
 ) {
+    val calm = LocalCalm.current != null
+    val shown = if (calm) calmSize(size) else size
     BasicText(
         text,
         modifier = modifier,
         maxLines = lines,
         overflow = TextOverflow.Ellipsis,
         style = AppTheme.typography.labelSmall.merge(
-            TextStyle(color = color, fontSize = size.sp, lineHeight = (size + 6).sp, fontWeight = weight)
+            TextStyle(color = color, fontSize = shown.sp, lineHeight = (shown + 6).sp, fontWeight = weight).let {
+                if (calm) it.copy(letterSpacing = calmSpacing(shown).sp) else it
+            }
         ),
     )
 }

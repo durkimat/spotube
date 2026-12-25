@@ -190,6 +190,15 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
             if (value) mark(themed) else fileSystem.delete(themed)
         }
 
+    private val calm = dir / "calm_theme_installed"
+
+    /** Whether the Calm Glass theme has been added to the theme list; removing it there is final. */
+    var calmInstalled: Boolean
+        get() = fileSystem.exists(calm)
+        set(value) {
+            if (value) mark(calm) else fileSystem.delete(calm)
+        }
+
     private fun mark(file: Path) {
         fileSystem.createDirectories(dir)
         fileSystem.write(file) {}
