@@ -26,6 +26,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.component.KoinComponent
+import org.spotube.spotube.spottyfly.SpottyFlyLog
 
 class MyApplication : Application(), KoinComponent {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -35,6 +36,16 @@ class MyApplication : Application(), KoinComponent {
         Paths.init(this)
         initKoin {
             androidContext(this@MyApplication)
+        }
+        noteCrashes(getKoin().get())
+    }
+
+    /** Keeps the reason for a crash for the troubleshooting log, then lets Android carry on as usual. */
+    private fun noteCrashes(log: SpottyFlyLog) {
+        val next = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            log.crash(error)
+            next?.uncaughtException(thread, error)
         }
     }
 

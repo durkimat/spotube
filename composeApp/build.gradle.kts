@@ -318,6 +318,8 @@ kotlin {
             dependencies {
                 implementation(libs.newpipeextractor)
                 implementation(libs.ktor.client.okhttp)
+                // SpottyFly: Google Cast without Google's SDK (AGPL-3.0).
+                implementation(libs.castwire)
             }
         }
         androidMain {
@@ -372,6 +374,14 @@ android {
     namespace = "org.spotube.spotube"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
     compileSdkMinor = libs.versions.android.compileSdkMinor.get().toInt()
+    // SpottyFly: the AirPlay sender is native code.
+    ndkVersion = "28.2.13676358"
+    externalNativeBuild {
+        cmake {
+            path = file("src/androidMain/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 
     defaultConfig {
         applicationId = bundleId

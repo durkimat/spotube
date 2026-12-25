@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.shell
 
 import org.koin.compose.koinInject
+import org.spotube.spotube.spottyfly.rememberSpottyFlyRemote
 import org.spotube.spotube.core.audioplayer.crossfade.NowPlayingDisplay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -114,6 +115,8 @@ internal fun rememberPlayerUiState(
     val fallbackArtists = stringResource(Res.string.player_fallback_artists)
     val unknownAlbum = stringResource(Res.string.player_unknown_album)
 
+    // While casting, the receiver's progress stands in for the phone's, which is paused.
+    val remote = rememberSpottyFlyRemote()?.playback
     val state = PlayerUiState(
         queue = queue,
         currentQueueEntry = currentQueueEntry,
@@ -121,11 +124,20 @@ internal fun rememberPlayerUiState(
         artists = currentQueueEntry?.displayArtists().orEmpty().ifBlank { fallbackArtists },
         artistList = currentQueueEntry?.displayArtistList().orEmpty(),
         album = currentQueueEntry?.displayAlbum(unknownAlbum).orEmpty(),
-        position = position,
-        bufferingPosition = bufferingPosition,
-        actualDuration = duration,
+        position = if (remote == null || !observePosition) position else remote.positionMs.milliseconds,
+        bufferingPosition = if (remote == null) bufferingPosition else Duration.ZERO,
+        actualDuration = when {
+            remote == null -> duration
+            remote.durationMs > 0 -> remote.durationMs.milliseconds
+            else -> metadataDuration
+        },
         metadataDuration = metadataDuration,
-        playerState = playerState,
+        playerState = when {
+            remote == null -> playerState
+            remote.loading -> PlayerState.BUFFERING
+            remote.playing -> PlayerState.PLAYING
+            else -> PlayerState.PAUSED
+        },
         loopState = loopState,
         isShuffling = isShuffling,
         volume = volume

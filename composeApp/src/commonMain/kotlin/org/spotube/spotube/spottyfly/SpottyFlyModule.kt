@@ -17,10 +17,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.spotube.spotube.modules.downloads.DownloadManager
 import okio.Path.Companion.toPath
+import io.ktor.client.plugins.HttpTimeout
+import co.touchlab.kermit.Logger
 import org.koin.dsl.module
+import org.spotube.spotube.spottyfly.cast.SpottyFlyCastPlatform
+import org.spotube.spotube.spottyfly.cast.SpottyFlyCastRelay
+import org.spotube.spotube.spottyfly.cast.SpottyFlyDirectSpeakers
 import org.spotube.spotube.core.paths.Paths
 
 val spottyFlyModule = module {
+    single(createdAtStart = true) {
+        SpottyFlyLog("${get<Paths>().getApplicationDataDirPath()}/spottyfly/log".toPath()).also { Logger.addLogWriter(it) }
+    }
     single(createdAtStart = true) {
         val shelves = SpottyFlyShelves("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath())
         val queue = get<AudioPlayerQueue>()
@@ -79,6 +87,14 @@ val spottyFlyModule = module {
             SpottyFlyMusicAssistant(get<HttpClientFactory>().default) { prefs.musicAssistant.value },
             AppPhonePlayer(get(), get()),
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            direct = getOrNull<SpottyFlyCastPlatform>()?.let { platform ->
+                // Songs are long, so only connecting is given a limit.
+                val client = get<HttpClientFactory>().create { install(HttpTimeout) { connectTimeoutMillis = 10_000 } }
+                SpottyFlyDirectSpeakers(
+                    platform, SpottyFlyCastRelay(client), CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                )
+            },
+            assistantReady = { prefs.musicAssistant.value.let { it.first.isNotBlank() && it.second.isNotBlank() } },
         )
     }
     single {

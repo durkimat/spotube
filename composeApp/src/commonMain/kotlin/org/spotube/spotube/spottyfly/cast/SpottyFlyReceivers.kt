@@ -1,0 +1,54 @@
+/*
+ * SpottyFly, a fork of Spotube. Licensed under the GNU Affero General Public License v3 or later.
+ */
+
+package org.spotube.spotube.spottyfly.cast
+
+/** A speaker or TV on the network that the phone can play to by itself. */
+data class SpottyFlyReceiver(val id: String, val name: String, val kind: String)
+
+enum class SpottyFlyReceiverState { Loading, Playing, Paused, Finished, Idle, Failed }
+
+/** How far into the song a receiver is. A length of 0 means it hasn't said. */
+data class SpottyFlyReceiverPosition(val positionMs: Long, val durationMs: Long)
+
+/** What a receiver is doing, for the phone's own player to show. */
+data class SpottyFlyRemotePlayback(
+    val positionMs: Long,
+    val durationMs: Long,
+    val playing: Boolean,
+    val loading: Boolean,
+)
+
+/** A connection to one receiver. Every call may throw if the receiver stops answering. */
+interface SpottyFlyRenderer {
+    /** This phone's address as the receiver sees it, for handing it songs. */
+    val localAddress: String
+    suspend fun load(url: String, contentType: String, title: String, artist: String, artwork: String?)
+    suspend fun play()
+    suspend fun pause()
+    suspend fun stop()
+    suspend fun state(): SpottyFlyReceiverState
+    /** Null if the receiver doesn't say where it is. */
+    suspend fun position(): SpottyFlyReceiverPosition? = null
+    suspend fun seek(positionMs: Long) = Unit
+    /** 0 to 100, or null if the receiver won't say. */
+    suspend fun volume(): Int?
+    suspend fun setVolume(volume: Int)
+    suspend fun close()
+}
+
+/** One way of finding and talking to receivers: DLNA, Google Cast. */
+interface SpottyFlyReceiverFinder {
+    /** Starts every id this finder gives out, so a receiver can be traced back to it. */
+    val prefix: String
+    suspend fun find(): List<SpottyFlyReceiver>
+    suspend fun open(id: String): SpottyFlyRenderer
+}
+
+/** What the platform supplies for casting. */
+interface SpottyFlyCastPlatform {
+    val finders: List<SpottyFlyReceiverFinder>
+    /** Keeps the phone awake and on the network while it is feeding a receiver. */
+    fun keepAwake(on: Boolean)
+}
