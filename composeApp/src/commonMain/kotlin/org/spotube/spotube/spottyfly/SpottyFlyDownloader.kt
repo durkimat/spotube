@@ -202,6 +202,12 @@ class SpottyFlyDownloader(
     }
 
     /** Whether a song removed now could be fetched again straight away. */
+    /** The library on the phone has changed, so switched-on lists are worth reading again. */
+    fun libraryChanged() {
+        refreshedAt = 0L
+        wake.trySend(Unit)
+    }
+
     fun canFetchNow(): Boolean = ports.network.value == NetworkStatus.Online &&
         (!ports.isMetered() || ports.allowMobileData.value)
 

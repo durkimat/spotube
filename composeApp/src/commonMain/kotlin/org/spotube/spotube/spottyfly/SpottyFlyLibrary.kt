@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
 import org.spotube.spotube.resources.iconsax.ArrowLeft3
 import androidx.compose.foundation.combinedClickable
 import kotlinx.coroutines.CancellationException
@@ -81,8 +82,12 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
     val offline = spottyFlyOffline()
     val prefs: SpottyFlyPrefs = koinInject()
     val grid by prefs.libraryGrid.collectAsState()
-    // With no connection only what is on the phone is worth showing.
-    val downloadedOnly = offline || toolbar.currentTab == LibraryTab.Downloads
+    // The library held on the phone can be browsed with no connection. Without one, only
+    // downloads are worth showing.
+    val collection: SpottyFlyCollection = koinInject()
+    val held by collection.library.collectAsState()
+    val bare = offline && held == null
+    val downloadedOnly = bare || toolbar.currentTab == LibraryTab.Downloads
     var kind by rememberSaveable { mutableStateOf<SpottyFlyListKind?>(null) }
     var allSongs by rememberSaveable { mutableStateOf(false) }
     val tab = if (downloadedOnly) LibraryTab.Downloads else toolbar.currentTab
@@ -121,7 +126,7 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (!offline) items(
+                if (!bare) items(
                     listOf(
                         LibraryTab.Playlists to Res.string.spottyfly_filter_playlists,
                         LibraryTab.Albums to Res.string.spottyfly_filter_albums,
@@ -346,7 +351,17 @@ private fun Albums(navigation: NavigationCommands, viewModel: LibraryAlbumsViewM
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val album = stringResource(Res.string.spottyfly_type_album)
     val onDevice = stringResource(Res.string.spottyfly_on_device)
-    val rows = (state as? LibraryAlbumsState.Data)?.items.orEmpty().map { entry ->
+    val entries = (state as? LibraryAlbumsState.Data)?.items.orEmpty()
+    // A downloaded album is also found as files on the phone; show it once, as the library's.
+    val inLibrary = entries.filterIsInstance<LibraryAlbumEntry.Online>().map { entry ->
+        entry.title.lowercase() to entry.album.artists.map { it.name.lowercase() }
+    }
+    val rows = entries.filterNot { entry ->
+        entry is LibraryAlbumEntry.Local && inLibrary.any { (title, artists) ->
+            title == entry.title.lowercase() &&
+                entry.album.tracks.any { track -> track.artists.any { it.lowercase() in artists } }
+        }
+    }.map { entry ->
         when (entry) {
             is LibraryAlbumEntry.Online -> LibraryRow(
                 entry.id, entry.album.thumbnails.firstOrNull()?.url, entry.title,

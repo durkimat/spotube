@@ -220,7 +220,7 @@ class LibraryPlaylistsViewModel(
                 repository.savedPlaylistIdsFlow
             ) { _, _ -> }.collect {
                 onlineAvailable.value = repository.pluginManager.selectedMetadataPlugin.value
-                    ?.loggedInFlow?.value == true
+                    ?.loggedInFlow?.value == true || repository.hasLocalLibrary
                 loadInitialData()
             }
         }

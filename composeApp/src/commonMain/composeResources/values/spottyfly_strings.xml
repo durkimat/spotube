@@ -177,6 +177,12 @@
     <string name="spottyfly_settings_spotube">Spotube</string>
     <string name="spottyfly_settings_spotube_help">From Spotube, the app SpottyFly is built on.</string>
     <string name="spottyfly_sign_in_to">Sign in to %1$s</string>
+    <string name="spottyfly_library_title">Library sources</string>
+    <string name="spottyfly_library_help">Switched-on libraries are combined into one and kept on the phone. The first one is also used for search and Home.</string>
+    <string name="spottyfly_library_songs">%1$s: %2$d songs on this phone</string>
+    <string name="spottyfly_library_stale">%1$s: %2$d songs, last update failed</string>
+    <string name="spottyfly_library_unread">%1$s: couldn\'t be read yet</string>
+    <string name="spottyfly_library_sync">Update library now</string>
     <string name="spottyfly_lyrics_title">Lyrics sources</string>
     <string name="spottyfly_lyrics_help">Drag into order of preference. Each is tried in turn, and synced lyrics are preferred.</string>
 </resources>

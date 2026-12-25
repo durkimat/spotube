@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.core.di
 
+import coil3.map.Mapper
+import org.spotube.spotube.spottyfly.SpottyFlyCovers
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.koin.KermitKoinLogger
 import coil3.ImageLoader
@@ -43,6 +45,8 @@ fun initKoin(configuration: KoinAppDeclaration? = null) {
         val builder = ImageLoader.Builder(context)
             .components {
                 add(ArtworkThumbnailMapper)
+                // SpottyFly: covers saved with the library are shown without the network.
+                add(Mapper<String, String> { data, _ -> SpottyFlyCovers.localOr(data).takeIf { it != data } })
                 // Coil's service-loaded Ktor fetcher creates a second engine-backed client.
                 // Reuse the app's connection pool instead; Coil never owns or closes it.
                 add(KtorNetworkFetcherFactory(httpClient = { ArtworkNetworkClient.factory.default }))

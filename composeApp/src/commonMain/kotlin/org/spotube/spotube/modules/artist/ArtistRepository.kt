@@ -17,6 +17,10 @@
 
 package org.spotube.spotube.modules.artist
 
+import org.spotube.spotube.spottyfly.library.overviewOf
+import org.spotube.spotube.spottyfly.library.pageOf
+import org.spotube.spotube.spottyfly.library.orLocal
+import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
 import kotlinx.coroutines.flow.map
 import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbum
 import org.spotube.plugin_interfaces.plugin_apis.metadata.artist.MetadataArtist
@@ -38,7 +42,8 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ArtistRepository(
-    private val pluginManager: PluginManager
+    private val pluginManager: PluginManager,
+    private val collection: SpottyFlyCollection? = null,
 ) {
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
@@ -77,17 +82,26 @@ class ArtistRepository(
         topTracksCache.invalidateAll()
     }
 
-    suspend fun artistOverview(artistId: String) = plugin?.let { plugin ->
-        overviewCache.get(artistId) {
-            pluginManager.withScope {
-                plugin.use {
-                    metadataArtistAPI.artistOverview(artistId)
+    suspend fun artistOverview(artistId: String) = orLocal(
+        local = collection?.current()?.let { library -> library.artist(artistId)?.let { overviewOf(library, it) } },
+    ) {
+        plugin?.let { plugin ->
+            overviewCache.get(artistId) {
+                pluginManager.withScope {
+                    plugin.use {
+                        metadataArtistAPI.artistOverview(artistId)
+                    }
                 }
             }
         }
     }
 
-    suspend fun topTracks(artistId: String) = plugin?.let { plugin ->
+    suspend fun topTracks(artistId: String) = orLocal(
+        local = collection?.current()?.let { library ->
+            library.artist(artistId)?.let { library.tracksByArtist(artistId).take(10) }
+        },
+    ) {
+        plugin?.let { plugin ->
         topTracksCache.get(artistId) {
             pluginManager.withScope {
                 plugin.use {
@@ -96,11 +110,17 @@ class ArtistRepository(
             }
         }
     }
+    }
 
     suspend fun albums(
         artistId: String,
         paginationStrategy: PaginationStrategy? = null
-    ) = plugin?.let { plugin ->
+    ) = orLocal(
+        local = collection?.current()?.let { library ->
+            library.artist(artistId)?.let { pageOf(library.albumsByArtist(artistId), paginationStrategy, 20) }
+        },
+    ) {
+        plugin?.let { plugin ->
         albumsCache.get(
             artistId to (paginationStrategy ?: PaginationStrategy.Offset(0, 20))
         ) {
@@ -110,6 +130,7 @@ class ArtistRepository(
                 }
             }
         }
+    }
     }
 
     suspend fun relatedArtists(

@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.plugin
 
+import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
 import org.koin.core.component.inject
 import org.spotube.spotube.spottyfly.SpottyFlyBackupServices
 import org.spotube.spotube.core.offline.OfflineSnapshots
@@ -167,6 +168,7 @@ class PluginViewModel(
     private val webViewController: WebViewController,
     private val gitHubRepo: GitHubPluginRepository) : ViewModel(), KoinComponent {
     private val offlineSnapshots: OfflineSnapshots by inject()
+    private val collection: SpottyFlyCollection by inject()
     private val accounts: SpottyFlyBackupServices by inject()
 
 
@@ -592,6 +594,7 @@ class PluginViewModel(
             service.use { coreAPI.logout() }
             // Don't show this account's library to whoever signs in next.
             offlineSnapshots.clear(service.pluginId)
+            collection.remove(service.pluginId)
         }
         trackAuthTask(plugin.id, task) {
             webViewController.clearData(plugin.id)

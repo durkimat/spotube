@@ -183,7 +183,7 @@ class LibraryAlbumsViewModel(
                 // so the online list loads (as empty) even without an account; the screen shows the
                 // sign-in hint in that case.
                 onlineAvailable.value = repository.pluginManager.selectedMetadataPlugin.value
-                    ?.loggedInFlow?.value == true
+                    ?.loggedInFlow?.value == true || repository.hasLocalLibrary
                 loadInitialData()
             }
         }

@@ -66,6 +66,8 @@ class PlaybackRecoveryService(
     private val retryDelays: List<Duration> = listOf(2.seconds, 4.seconds, 8.seconds, 15.seconds),
     private val healthyPlaybackDuration: Duration = 3.seconds,
     private val stallTimeout: Duration = 18.seconds,
+    /** SpottyFly: how long a song may take to start when a downloaded one is waiting behind it. */
+    private val startTimeout: Duration = 10.seconds,
     private val slowRetryInterval: Duration = 30.seconds,
     private val maxSlowRetries: Int = 10,
     private val isAvailableOffline: suspend (trackId: String) -> Boolean = { false },
@@ -310,7 +312,9 @@ class PlaybackRecoveryService(
             var maxBuf = audioPlayer.bufferingPositionFlow.value
 
             while (isActive) {
-                val progressed = withTimeoutOrNull(stallTimeout) {
+                val notStarted = audioPlayer.positionFlow.value < NOT_STARTED_LIMIT
+                val patience = if (notStarted && hasAvailableTrack()) minOf(startTimeout, stallTimeout) else stallTimeout
+                val progressed = withTimeoutOrNull(patience) {
                     coroutineScope {
                         val progress = CompletableDeferred<Unit>()
                         val posJob = launch(start = CoroutineStart.UNDISPATCHED) {
@@ -357,6 +361,12 @@ class PlaybackRecoveryService(
                 val pending = buildPendingFromCurrent() ?: return@launch
                 pendingRecovery = pending
                 networkMonitor.refresh()
+                // SpottyFly: rather than retry a song that never began, play one that is on the phone.
+                if (pending.resumePosition < NOT_STARTED_LIMIT) {
+                    stallWatchdogJob = null
+                    stallWatchdogTrackUrl = null
+                    if (skipToAvailableTrack(pending)) return@launch
+                }
                 // Detach our own job reference before startRecovery cancels any stall watchdog
                 stallWatchdogJob = null
                 stallWatchdogTrackUrl = null
@@ -710,6 +720,15 @@ class PlaybackRecoveryService(
             enterFailedState(pending, lastError)
             return
         }
+    }
+
+    /** SpottyFly: whether [skipToAvailableTrack] would have somewhere to go. */
+    private suspend fun hasAvailableTrack(): Boolean {
+        val playlist = audioPlayer.playlistFlow.value
+        val current = playlist.indexOfFirst { it.url == audioPlayer.currentMediaItemFlow.value?.url }
+        if (current < 0 || isOnDevice(playlist[current])) return false
+        val wrapped = if (audioPlayer.loopStateFlow.value == LoopState.ALL) 0 until current else IntRange.EMPTY
+        return ((current + 1 until playlist.size) + wrapped).any { isOnDevice(playlist[it]) }
     }
 
     /**

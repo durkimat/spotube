@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.modules.library
 
+import org.spotube.spotube.spottyfly.library.pageOf
+import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
 import kotlinx.coroutines.flow.map
 import org.spotube.spotube.core.offline.OfflineSnapshots
 import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbum
@@ -42,7 +44,8 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryRepository(
     val pluginManager: PluginManager,
-    private val snapshots: OfflineSnapshots
+    private val snapshots: OfflineSnapshots,
+    private val collection: SpottyFlyCollection? = null,
 ) {
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
@@ -76,6 +79,28 @@ class LibraryRepository(
                     invalidateCaches()
                 }
         }
+        // SpottyFly: a change to the library on the phone reloads whatever is showing it.
+        scope.launch { collection?.library?.collect { showSaved() } }
+    }
+
+    /** SpottyFly: there is a library to show whether or not anything is signed in just now. */
+    val hasLocalLibrary get() = collection?.library?.value != null
+
+    private fun showSaved() {
+        val library = collection?.library?.value ?: return
+        savedPlaylistIds.value = library.playlists.map { it.playlist.id }.toSet()
+        savedAlbumIds.value = library.albums.map { it.album.id }.toSet()
+        savedArtistIds.value = library.artists.map { it.id }.toSet()
+    }
+
+    /** SpottyFly: the ids to send to the selected service, which may not have all of them. */
+    private suspend fun sendable(ids: List<String>): List<String> {
+        val selected = plugin?.pluginId ?: return ids
+        return collection?.current()?.idsFor(selected, ids) ?: ids
+    }
+
+    private fun changedOnService() {
+        plugin?.pluginId?.let { collection?.refresh(it) }
     }
 
     private var isLoggedIn: Boolean = false
@@ -89,10 +114,11 @@ class LibraryRepository(
         savedPlaylistIds.value = emptySet()
         savedAlbumIds.value = emptySet()
         savedArtistIds.value = emptySet()
+        showSaved()
     }
 
     suspend fun savedPlaylists(paginationStrategy: PaginationStrategy? = null) =
-        authPlugin?.let { plugin ->
+        collection?.current()?.let { pageOf(it.playlists.map { saved -> saved.playlist }, paginationStrategy, 20) } ?: authPlugin?.let { plugin ->
             snapshots.fetch(
                 plugin.pluginId, "saved-playlists/$paginationStrategy",
                 PaginationResult.serializer(MetadataPlaylist.serializer())
@@ -111,7 +137,7 @@ class LibraryRepository(
         }
 
     suspend fun savedAlbums(paginationStrategy: PaginationStrategy? = null) =
-        authPlugin?.let { plugin ->
+        collection?.current()?.let { pageOf(it.albums.map { saved -> saved.album }, paginationStrategy, 20) } ?: authPlugin?.let { plugin ->
             snapshots.fetch(
                 plugin.pluginId, "saved-albums/$paginationStrategy",
                 PaginationResult.serializer(MetadataAlbum.Detailed.serializer())
@@ -130,7 +156,7 @@ class LibraryRepository(
         }
 
     suspend fun savedArtists(paginationStrategy: PaginationStrategy? = null) =
-        authPlugin?.let { plugin ->
+        collection?.current()?.let { pageOf(it.artists, paginationStrategy, 20) } ?: authPlugin?.let { plugin ->
             snapshots.fetch(
                 plugin.pluginId, "saved-artists/$paginationStrategy",
                 PaginationResult.serializer(MetadataArtist.Detailed.serializer())
@@ -149,6 +175,7 @@ class LibraryRepository(
         }
 
     suspend fun isSavedPlaylists(ids: List<String>): List<Boolean> {
+        collection?.current()?.let { library -> if (ids.all { library.playlist(it) != null }) return ids.map { true } }
         val unknownIds = ids.filterNot { savedPlaylistIds.value.contains(it) }
 
         if (unknownIds.isEmpty()) {
@@ -176,29 +203,34 @@ class LibraryRepository(
 
     suspend fun savePlaylists(ids: List<String>) {
         authPlugin?.let { plugin ->
+            val sent = sendable(ids).ifEmpty { return }
             pluginManager.withScope {
                 plugin.use {
-                    metadataPlaylistAPI.savePlaylists(ids)
+                    metadataPlaylistAPI.savePlaylists(sent)
                 }
             }
             playlistCache.invalidateAll()
             savedPlaylistIds.value += ids.toSet()
+            changedOnService()
         }
     }
 
     suspend fun removeSavedPlaylists(ids: List<String>) {
         authPlugin?.let { plugin ->
+            val sent = sendable(ids).ifEmpty { return }
             pluginManager.withScope {
                 plugin.use {
-                    metadataPlaylistAPI.removeSavedPlaylists(ids)
+                    metadataPlaylistAPI.removeSavedPlaylists(sent)
                 }
             }
             playlistCache.invalidateAll()
             savedPlaylistIds.value -= ids.toSet()
+            changedOnService()
         }
     }
 
     suspend fun isSavedAlbums(ids: List<String>): List<Boolean> {
+        collection?.current()?.let { library -> if (ids.all { library.album(it) != null }) return ids.map { true } }
         val unknownIds = ids.filterNot { savedAlbumIds.value.contains(it) }
 
         if (unknownIds.isEmpty()) {
@@ -226,29 +258,34 @@ class LibraryRepository(
 
     suspend fun saveAlbums(ids: List<String>) {
         authPlugin?.let { plugin ->
+            val sent = sendable(ids).ifEmpty { return }
             pluginManager.withScope {
                 plugin.use {
-                    metadataAlbumAPI.saveAlbums(ids)
+                    metadataAlbumAPI.saveAlbums(sent)
                 }
             }
             albumCache.invalidateAll()
             savedAlbumIds.value += ids.toSet()
+            changedOnService()
         }
     }
 
     suspend fun removeSavedAlbums(ids: List<String>) {
         authPlugin?.let { plugin ->
+            val sent = sendable(ids).ifEmpty { return }
             pluginManager.withScope {
                 plugin.use {
-                    metadataAlbumAPI.removeSavedAlbums(ids)
+                    metadataAlbumAPI.removeSavedAlbums(sent)
                 }
             }
             albumCache.invalidateAll()
             savedAlbumIds.value -= ids.toSet()
+            changedOnService()
         }
     }
 
     suspend fun isSavedArtists(ids: List<String>): List<Boolean> {
+        collection?.current()?.let { library -> if (ids.all { library.artist(it) != null }) return ids.map { true } }
         val unknownIds = ids.filterNot { savedArtistIds.value.contains(it) }
 
         if (unknownIds.isEmpty()) {
@@ -276,25 +313,29 @@ class LibraryRepository(
 
     suspend fun saveArtists(ids: List<String>) {
         authPlugin?.let { plugin ->
+            val sent = sendable(ids).ifEmpty { return }
             pluginManager.withScope {
                 plugin.use {
-                    metadataArtistAPI.saveArtists(ids)
+                    metadataArtistAPI.saveArtists(sent)
                 }
             }
             artistCache.invalidateAll()
             savedArtistIds.value += ids.toSet()
+            changedOnService()
         }
     }
 
     suspend fun removeSavedArtists(ids: List<String>) {
         authPlugin?.let { plugin ->
+            val sent = sendable(ids).ifEmpty { return }
             pluginManager.withScope {
                 plugin.use {
-                    metadataArtistAPI.removeSavedArtists(ids)
+                    metadataArtistAPI.removeSavedArtists(sent)
                 }
             }
             artistCache.invalidateAll()
             savedArtistIds.value -= ids.toSet()
+            changedOnService()
         }
     }
 
@@ -326,7 +367,9 @@ class LibraryRepository(
                         imageBase64 = imageBase64,
                         trackIds = trackIds)
                     playlistCache.invalidateAll()
+                    changedOnService()
                     savedPlaylistIds.value += result.id
+                    changedOnService()
                     result
                 }
             }
@@ -367,6 +410,7 @@ class LibraryRepository(
                 }
             }
             playlistCache.invalidateAll()
+            changedOnService()
         }
     }
 
@@ -378,6 +422,7 @@ class LibraryRepository(
                 }
             }
             playlistCache.invalidateAll()
+            changedOnService()
         }
     }
 }
