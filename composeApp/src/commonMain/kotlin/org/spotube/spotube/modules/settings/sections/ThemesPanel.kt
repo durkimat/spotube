@@ -100,6 +100,7 @@ import org.spotube.spotube.modules.settings.ThemeStoreViewModel
 import org.spotube.spotube.resources.iconsax.Iconsax
 import org.spotube.spotube.resources.iconsax.IconsaxMagic
 import spotube.composeapp.generated.resources.*
+import kotlin.math.roundToInt
 
 /**
  * The Themes block of Settings > Look & feel: the built-in Millennium looks and every installed
@@ -527,7 +528,9 @@ private fun ThemeParameterControl(p: ThemeParamUi, onChange: (String) -> Unit) {
             ThemeVarType.Number -> {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(p.label, style = AppTheme.typography.bodyMedium, color = AppTheme.colors.onSurface)
-                    Text(p.value, style = AppTheme.typography.labelMedium, color = AppTheme.colors.onSurfaceVariant)
+                    // A slider's float can land a hair off a whole step (60.000004), so whole steps show as whole numbers.
+                    val shown = p.value.toFloatOrNull()?.takeIf { p.step >= 1f }?.roundToInt()?.toString() ?: p.value
+                    Text(shown, style = AppTheme.typography.labelMedium, color = AppTheme.colors.onSurfaceVariant)
                 }
                 val steps = (((p.max - p.min) / p.step).toInt() - 1).coerceAtLeast(0)
                 MillenniumSlider(

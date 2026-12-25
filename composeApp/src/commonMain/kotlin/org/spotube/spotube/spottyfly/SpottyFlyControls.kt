@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import dev.chrisbanes.haze.HazeState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
@@ -115,11 +117,14 @@ internal fun SpottyFlyPlayButton(playing: Boolean, enabled: Boolean, onClick: ()
 
 /** The back arrow over a playlist or album page; once scrolled, a solid bar with its name and play. */
 @Composable
-internal fun SpottyFlyPageBar(title: String, solid: Boolean, playing: Boolean, onPlay: (() -> Unit)?) {
+internal fun SpottyFlyPageBar(title: String, solid: Boolean, playing: Boolean, onPlay: (() -> Unit)?, behind: HazeState? = null) {
     val colors = MillenniumTheme.colors
     val navigation: NavigationCommands = koinInject()
     Row(
-        Modifier.fillMaxWidth().background(if (solid) colors.raised else Color.Transparent)
+        Modifier.fillMaxWidth().then(
+            if (solid && behind != null && glassOn(GlassArea.TopBar)) Modifier.calmGlass(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp), colors.raised, behind)
+            else Modifier.background(if (solid) colors.raised else Color.Transparent)
+        )
             .statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

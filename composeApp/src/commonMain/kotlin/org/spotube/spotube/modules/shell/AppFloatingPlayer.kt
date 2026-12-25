@@ -18,6 +18,8 @@
 package org.spotube.spotube.modules.shell
 
 
+import org.spotube.spotube.spottyfly.GlassArea
+import org.spotube.spotube.spottyfly.glassOn
 import org.spotube.spotube.spottyfly.LocalCalm
 import org.spotube.spotube.spottyfly.calmGlass
 import org.spotube.spotube.spottyfly.rememberSpottyFlyRemote
@@ -152,7 +154,14 @@ internal fun FloatingPlayerContent(
             .fillMaxWidth()
             .height(FloatingPlayerContentHeight + FloatingPlayerBottomBleed)
             .padding(horizontal = root.horizontalMargin)
-            .calmGlass(root.shape, MillenniumTheme.colors.raised)
+            .then(
+                LocalCalm.current?.let { calm ->
+                    val shape = root.shape as? RoundedCornerShape ?: RoundedCornerShape(20.dp)
+                    if (glassOn(GlassArea.Bars)) Modifier.calmGlass(shape, MillenniumTheme.colors.raised, calm.pages)
+                    // The theme leaves the player's own fill to the glass.
+                    else Modifier.background(MillenniumTheme.colors.raised, shape)
+                } ?: Modifier
+            )
             .millenniumSurface(
                 background = root.background,
                 shape = root.shape,

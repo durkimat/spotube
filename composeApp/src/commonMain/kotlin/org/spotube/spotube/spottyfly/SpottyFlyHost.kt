@@ -63,6 +63,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.LocalOverscrollFactory
 import dev.chrisbanes.haze.rememberHazeState
+import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonPrimitive
 import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -133,7 +137,10 @@ fun SpottyFlyHost(
         LocalOverscrollFactory provides if (calm != null) BounceFactory else LocalOverscrollFactory.current,
     ) {
         Box(Modifier.fillMaxSize()) {
-            content()
+            // What the side menu and song menus see through their glass.
+            Box(if (calm != null) Modifier.fillMaxSize().hazeSource(calm.app) else Modifier.fillMaxSize(), propagateMinConstraints = true) {
+                content()
+            }
             if (active) SideMenu(ui, prefs)
             if (active) SpottyFlyItemMenu(ui)
             SpottyFlyNotice()
@@ -149,10 +156,13 @@ private fun InstallTheme(prefs: SpottyFlyPrefs, enabled: Boolean) {
     val settings: SettingsRepository = koinInject()
     LaunchedEffect(enabled) {
         // Added to the theme list only; picking it is up to the user.
-        if (!enabled || prefs.calmInstalled) return@LaunchedEffect
+        if (!enabled || prefs.calmVersion >= CALM_THEME_VERSION) return@LaunchedEffect
         try {
-            themes.install(themes.prepare(Res.readBytes("files/spottyfly-calm.zip")))
-            prefs.calmInstalled = true
+            // An older copy is replaced, but one the user removed stays removed.
+            val wanted = prefs.calmVersion == 0 ||
+                withTimeoutOrNull(10_000) { themes.installed.first { list -> list.any { it.id == CALM_THEME_ID } } } != null
+            if (wanted) themes.install(themes.prepare(Res.readBytes("files/spottyfly-calm.zip")))
+            prefs.calmVersion = CALM_THEME_VERSION
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -176,12 +186,21 @@ private fun InstallTheme(prefs: SpottyFlyPrefs, enabled: Boolean) {
 @Composable
 private fun rememberCalmStyle(active: Boolean): CalmStyle? {
     val repository: SettingsRepository = koinInject()
-    val haze = rememberHazeState()
+    val themes: ThemePackageRepository = koinInject()
+    val pages = rememberHazeState()
+    val app = rememberHazeState()
     val settings by remember(repository) { repository.userSettings }.collectAsState(null)
+    val installed by themes.installed.collectAsState()
     val current = settings ?: return null
     if (!active || current.selectedThemeId != CALM_THEME_ID) return null
-    val clarity = (current.themeParameters["$CALM_THEME_ID.glass"]?.toFloatOrNull() ?: 75f) / 100f
-    return remember(clarity, haze) { CalmStyle(clarity.coerceIn(0f, 1f), haze) }
+    // The theme file holds the defaults; the user's choices override them.
+    val declared = installed.firstOrNull { it.id == CALM_THEME_ID }?.doc?.parameters ?: return null
+    fun value(name: String): String? =
+        current.themeParameters["$CALM_THEME_ID.$name"] ?: (declared[name]?.default as? JsonPrimitive)?.content
+    val clarity = ((value("glass")?.toFloatOrNull() ?: 75f) / 100f).coerceIn(0f, 1f)
+    val bend = ((value("bend")?.toFloatOrNull() ?: 0f) / 100f).coerceIn(0f, 1f)
+    val areas = GlassArea.entries.filter { value(it.setting) == "true" }.toSet()
+    return remember(clarity, bend, areas, pages, app) { CalmStyle(clarity, bend, areas, pages, app) }
 }
 
 /** The profile picture at the top left of the main tabs; tapping it opens the menu. */
@@ -277,7 +296,10 @@ private fun SideMenu(ui: SpottyFlyUi, prefs: SpottyFlyPrefs) {
         exit = slideOutHorizontally { -it },
     ) {
         Column(
-            Modifier.width(300.dp).fillMaxHeight().background(MillenniumTheme.colors.background)
+            Modifier.width(300.dp).fillMaxHeight().then(
+                if (glassOn(GlassArea.SideMenu)) Modifier.calmGlass(RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp), MillenniumTheme.colors.background, LocalCalm.current!!.app, panel = true)
+                else Modifier.background(MillenniumTheme.colors.background)
+            )
                 // Swallow taps on the panel so they don't reach the scrim behind it.
                 .clickable(remember { MutableInteractionSource() }, indication = null) {}
                 .statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())

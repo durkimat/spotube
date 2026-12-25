@@ -83,7 +83,10 @@ internal fun SpottyFlyItemMenu(ui: SpottyFlyUi) {
         AnimatedVisibility(open, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-                    .background(MillenniumTheme.colors.raised)
+                    .then(
+                        if (glassOn(GlassArea.Menus)) Modifier.calmGlass(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp), MillenniumTheme.colors.raised, LocalCalm.current!!.app, panel = true)
+                        else Modifier.background(MillenniumTheme.colors.raised)
+                    )
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
                     .navigationBarsPadding().imePadding().heightIn(max = 520.dp)
                     .verticalScroll(rememberScrollState()).padding(vertical = 8.dp),

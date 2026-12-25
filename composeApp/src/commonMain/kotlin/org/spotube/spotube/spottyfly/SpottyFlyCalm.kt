@@ -11,6 +11,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.OverscrollFactory
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
@@ -36,6 +38,11 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.glass.GlassOptics
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.OpticalSizeValue
+import dev.chrisbanes.haze.glass.RefractionProfile
+import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.hazeSource
 import kotlin.math.abs
 import org.spotube.millennium.theme.MillenniumTheme
@@ -43,10 +50,30 @@ import org.spotube.millennium.theme.MillenniumTheme
 /** The bundled "Calm Glass" theme. What it changes beyond colours and fonts lives here. */
 internal const val CALM_THEME_ID = "calm-glass"
 
-/** Present while the Calm Glass theme is the selected one. [clarity] is how see-through its glass is, 0 to 1. */
-internal class CalmStyle(val clarity: Float, val haze: HazeState)
+/** Raised whenever the bundled theme file changes, so that installed copies are replaced. */
+internal const val CALM_THEME_VERSION = 2
+
+/** Where glass can go. Each has its own switch in the theme's settings, named [setting]. */
+internal enum class GlassArea(val setting: String) { Bars("glassBars"), TopBar("glassTopBar"), Menus("glassMenus"), SideMenu("glassSideMenu") }
+
+/**
+ * Present while the Calm Glass theme is the selected one. [clarity] is how see-through its glass is and
+ * [bend] how much it bends what's behind it, both 0 to 1. [pages] is what the bottom bars sit over;
+ * [app] also includes those bars, for panels that cover them.
+ */
+internal class CalmStyle(
+    val clarity: Float,
+    val bend: Float,
+    val areas: Set<GlassArea>,
+    val pages: HazeState,
+    val app: HazeState,
+)
 
 internal val LocalCalm = staticCompositionLocalOf<CalmStyle?> { null }
+
+/** Whether [area] is glass at the moment; if not, the caller paints it solid as usual. */
+@Composable
+internal fun glassOn(area: GlassArea): Boolean = LocalCalm.current?.areas?.contains(area) == true
 
 /** Green Room's text sizes, moved up to the larger scale. */
 internal fun calmSize(size: Int): Int = when {
@@ -72,29 +99,65 @@ internal fun calmSpacing(size: Int): Float = when {
 @Composable
 internal fun rowSpace(normal: Dp): Dp = if (LocalCalm.current != null) normal + 4.dp else normal
 
-/** Marks the pages the glass blurs. */
+/** Marks the pages the bottom bars' glass shows. */
 @Composable
 internal fun Modifier.calmGlassSource(): Modifier {
     val calm = LocalCalm.current ?: return this
-    return hazeSource(calm.haze)
+    return hazeSource(calm.pages)
 }
 
 /**
- * Frosted glass over the pages, tinted towards [base]. Where the system can't blur (before
- * Android 12) it falls back to a nearly solid panel.
+ * A pane of glass over [source], tinted towards [base]. With bending on, it refracts what's behind it
+ * near its edges (Android 13 and later; older versions frost or, before 12, fill it nearly solid).
+ * [panel]s hold text to be read, so they keep more tint.
  */
 @Composable
-internal fun Modifier.calmGlass(shape: Shape, base: Color, outline: Boolean = true): Modifier {
+internal fun Modifier.calmGlass(shape: RoundedCornerShape, base: Color, source: HazeState, panel: Boolean = false): Modifier {
     val calm = LocalCalm.current ?: return this
     val page = MillenniumTheme.colors.background
-    val style = HazeBlurStyle {
-        blurRadius(24.dp)
-        backgroundColor(page)
-        colorEffects(listOf(HazeColorEffect.tint(base.copy(alpha = 0.85f - 0.6f * calm.clarity))))
-        fallbackColorEffect(HazeColorEffect.tint(base.copy(alpha = 0.95f)))
+    val light = page.luminance() > 0.5f
+    val tint = base.copy(alpha = (if (panel) 0.92f else 0.80f) - 0.55f * calm.clarity)
+    val solid = base.copy(alpha = 0.95f)
+    val edge = MillenniumTheme.colors.text.copy(alpha = 0.14f)
+    if (calm.bend <= 0f) {
+        val frost = remember(page, tint, solid) {
+            HazeBlurStyle {
+                blurRadius(24.dp)
+                backgroundColor(page)
+                colorEffects(listOf(HazeColorEffect.tint(tint)))
+                fallbackColorEffect(HazeColorEffect.tint(solid))
+            }
+        }
+        return clip(shape).hazeBlur(input = HazeInput.Sources(source), style = frost).border(0.5.dp, edge, shape)
     }
-    val edge = if (outline) Modifier.border(0.5.dp, MillenniumTheme.colors.text.copy(alpha = 0.14f), shape) else Modifier
-    return clip(shape).hazeBlur(input = HazeInput.Sources(calm.haze), style = style).then(edge)
+    val glass = remember(shape, page, tint, solid, calm.bend, panel) {
+        GlassStyle.regular.then {
+            shape(shape)
+            optics(
+                GlassOptics.regular.copy(
+                    refractionStrength = 0.4f + 0.6f * calm.bend,
+                    refractionDisplacement = (24 + 48 * calm.bend).dp,
+                    refractionProfile = RefractionProfile.Edge((14 + 14 * calm.bend).dp),
+                    depth = OpticalSizeValue.Fixed(1f),
+                    blurRadius = OpticalSizeValue.Fixed(if (panel) 24.dp else 10.dp),
+                )
+            )
+            // The built-in style follows the system's light or dark; these follow the app's.
+            contrast(0f)
+            whitePoint(0f)
+            chromaMultiplier(1.2f)
+            chromaticAberrationStrength(0.04f * calm.bend)
+            ambientResponse(if (light) 0.15f else 0.08f)
+            specularIntensity(if (light) 0.45f else 0.35f)
+            edgeShadow(Color.Black.copy(alpha = if (light) 0.12f else 0.3f))
+            edgeOutline(edge, 0.7.dp, topAndBottomStrength = 1f)
+            rimHighlight(if (light) 0.7f else 0.35f, 1.dp, 0f)
+            backgroundColor(page)
+            tint(tint)
+            fallbackColor(solid)
+        }
+    }
+    return hazeGlass(input = HazeInput.Sources(source), style = glass)
 }
 
 /** The bounce at the ends of a list: the content follows the finger, less and less, then springs back. */

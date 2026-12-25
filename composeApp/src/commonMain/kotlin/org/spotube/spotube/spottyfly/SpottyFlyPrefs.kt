@@ -191,12 +191,19 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
         }
 
     private val calm = dir / "calm_theme_installed"
+    private val calmAt = dir / "calm_theme_version"
 
-    /** Whether the Calm Glass theme has been added to the theme list; removing it there is final. */
-    var calmInstalled: Boolean
-        get() = fileSystem.exists(calm)
+    /** The version of the Calm Glass theme last added to the theme list; 0 if it never was. */
+    var calmVersion: Int
+        get() = when {
+            fileSystem.exists(calmAt) -> fileSystem.read(calmAt) { readUtf8() }.trim().toIntOrNull() ?: 0
+            // Build 18 only noted that it had added it.
+            fileSystem.exists(calm) -> 1
+            else -> 0
+        }
         set(value) {
-            if (value) mark(calm) else fileSystem.delete(calm)
+            fileSystem.createDirectories(dir)
+            fileSystem.write(calmAt) { writeUtf8(value.toString()) }
         }
 
     private fun mark(file: Path) {
