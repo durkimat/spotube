@@ -113,7 +113,12 @@ internal fun SpottyFlyPlayerBody(
                     .clickable(remember { MutableInteractionSource() }, indication = null) { analyser = !analyser }
             ) {
                 if (analyser) SpectrumBars(
-                    Modifier.fillMaxSize().playerGlass(RoundedCornerShape(24.dp), colors.raised).padding(16.dp)
+                    plain = Modifier.playerGlass(RoundedCornerShape(24.dp), colors.raised).padding(16.dp),
+                    behind = {
+                        val cover = state.coverModel
+                        if (cover == null || cover == "") SpectrumBackdrop(it) else Cover(cover, it, RoundedCornerShape(8.dp))
+                    },
+                    modifier = Modifier.fillMaxSize(),
                 ) else Cover(state.coverModel, Modifier.fillMaxSize(), RoundedCornerShape(8.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
