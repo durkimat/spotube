@@ -20,7 +20,9 @@ import org.spotube.millennium.theme.MillenniumTheme
 import kotlin.math.max
 
 private const val FALL = 1.8f
-private const val PEAK_FALL = 0.6f
+private const val PEAK_FALL = 0.35f
+/** How far up the picture a full bar reaches. */
+internal const val SPECTRUM_HEIGHT = 0.5f
 private const val DEFAULT_BEND = 0.6f
 
 /**
@@ -46,7 +48,10 @@ internal fun SpectrumBars(plain: Modifier, behind: @Composable (Modifier) -> Uni
             tick = time
         }
     }
-    val bent = Modifier.glassBars(level, peak, { tick }, accent, LocalCalm.current?.bend ?: DEFAULT_BEND)
+    // Two near neighbours of the accent, for a hint of colour across the bars.
+    val bent = Modifier.glassBars(
+        level, peak, { tick }, accent, turned(accent, -55f), turned(accent, 55f), LocalCalm.current?.bend ?: DEFAULT_BEND,
+    )
     if (bent != null) {
         behind(modifier.then(bent))
         return
@@ -59,7 +64,7 @@ internal fun SpectrumBars(plain: Modifier, behind: @Composable (Modifier) -> Uni
         val rim = Stroke(1.dp.toPx())
         for (i in level.indices) {
             val left = i * slot + (slot - width) / 2
-            val height = max(width, level[i] * (size.height - width))
+            val height = max(width, level[i] * size.height * SPECTRUM_HEIGHT)
             val top = size.height - height
             val body = Size(width, height)
             drawRoundRect(
@@ -77,7 +82,7 @@ internal fun SpectrumBars(plain: Modifier, behind: @Composable (Modifier) -> Uni
                 Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.9f), accent.copy(alpha = 0.5f)), top, size.height),
                 Offset(left, top), body, corner, style = rim,
             )
-            val cap = size.height - max(width, peak[i] * (size.height - width)) - 5.dp.toPx()
+            val cap = size.height - max(width, peak[i] * size.height * SPECTRUM_HEIGHT) - 5.dp.toPx()
             drawRoundRect(accent.copy(alpha = 0.7f), Offset(left, cap), Size(width, 3.dp.toPx()), corner)
         }
     }

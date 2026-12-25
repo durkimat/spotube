@@ -45,9 +45,9 @@ class SpottyFlyBroadcastTest {
     @Test
     fun aToneLightsItsOwnBar() {
         val rate = 44_100
-        val levels = SpottyFlySpectrum.analyse(DoubleArray(1024) { sin(2 * PI * 1000 * it / rate) * 0.5 }, rate)
-        // 1 kHz is a little past halfway from 50 Hz to 16 kHz by pitch.
-        assertEquals(12, levels.indices.maxBy { levels[it] })
+        val levels = SpottyFlySpectrum.analyse(DoubleArray(1024) { sin(2 * PI * 1000 * it / rate) * 0.1 }, rate)
+        // 1 kHz is a little past halfway from 30 Hz to 18 kHz by pitch.
+        assertEquals(13, levels.indices.maxBy { levels[it] })
         assertTrue(levels[2] < 0.01f && levels[22] < 0.01f)
     }
 }

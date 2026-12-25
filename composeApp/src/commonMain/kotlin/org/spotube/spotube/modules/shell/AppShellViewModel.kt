@@ -44,8 +44,12 @@ data class LyricsOverlayState(
 
 data class CompactChromeUiState(
     val measuredBottomBarHeight: Dp? = null,
-    val hideFloatingPlayer: Boolean = false
-)
+    val hiddenByScreen: Boolean = false,
+    /** SpottyFly: the settings pages have no use for it. */
+    val hiddenByRoute: Boolean = false,
+) {
+    val hideFloatingPlayer get() = hiddenByScreen || hiddenByRoute
+}
 
 class AppShellViewModel : ViewModel() {
     val sidebarMinWidth = 840.dp
@@ -65,7 +69,11 @@ class AppShellViewModel : ViewModel() {
     }
 
     fun setCompactPlayerHidden(hidden: Boolean) {
-        compactChrome.update { it.copy(hideFloatingPlayer = hidden) }
+        compactChrome.update { it.copy(hiddenByScreen = hidden) }
+    }
+
+    fun setCompactPlayerHiddenForRoute(hidden: Boolean) {
+        compactChrome.update { it.copy(hiddenByRoute = hidden) }
     }
 
     val isLyricsOverlayVisible: StateFlow<Boolean> = lyricsOverlayVisible.asStateFlow()

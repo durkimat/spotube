@@ -22,10 +22,12 @@ internal actual fun Modifier.glassBars(
     peaks: FloatArray,
     tick: () -> Long,
     accent: Color,
+    left: Color,
+    right: Color,
     bend: Float,
 ): Modifier? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
-    return glassBarsLayer(levels, peaks, tick, accent, bend)
+    return glassBarsLayer(levels, peaks, tick, accent, left, right, bend)
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -35,6 +37,8 @@ private fun Modifier.glassBarsLayer(
     peaks: FloatArray,
     tick: () -> Long,
     accent: Color,
+    left: Color,
+    right: Color,
     bend: Float,
 ): Modifier {
     val shader = remember { RuntimeShader(SHADER) }
@@ -45,6 +49,8 @@ private fun Modifier.glassBarsLayer(
         shader.setFloatUniform("levels", levels)
         shader.setFloatUniform("peaks", peaks)
         shader.setFloatUniform("accent", accent.red, accent.green, accent.blue)
+        shader.setFloatUniform("leftHue", left.red, left.green, left.blue)
+        shader.setFloatUniform("rightHue", right.red, right.green, right.blue)
         shader.setFloatUniform("bend", bend)
         shader.setFloatUniform("dp", 1.dp.toPx())
         renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "picture").asComposeRenderEffect()
@@ -59,6 +65,8 @@ uniform float2 size;
 uniform float levels[${SpottyFlySpectrum.BARS}];
 uniform float peaks[${SpottyFlySpectrum.BARS}];
 uniform float3 accent;
+uniform float3 leftHue;
+uniform float3 rightHue;
 uniform float bend;
 uniform float dp;
 
@@ -85,17 +93,21 @@ half4 main(float2 at) {
             peak = peaks[i];
         }
     }
-    float inset = 10.0 * dp;
-    float room = size.y - 2.0 * inset;
+    float room = size.y * ${SPECTRUM_HEIGHT};
     float height = max(width, level * room);
-    float2 half_ = float2(radius, height * 0.5);
-    float2 p = at - float2((which + 0.5) * slot, size.y - inset - half_.y);
+    // Each rod runs on a little below the picture, so that its foot is cut square at the bottom edge.
+    float2 half_ = float2(radius, (height + radius) * 0.5);
+    float2 p = at - float2((which + 0.5) * slot, size.y + radius - half_.y);
     float d = box(p, half_, radius);
 
-    // Outside the glass the picture is dimmed, and darker again close to a bar: its shadow.
+    // The hint of colour: one neighbour of the accent at the bass end, the other at the treble.
+    float along = (which + 0.5) / ${SpottyFlySpectrum.BARS}.0;
+    float3 hue = along < 0.5 ? mix(leftHue, accent, along * 2.0) : mix(accent, rightHue, along * 2.0 - 1.0);
+
+    // The picture is left as it is, apart from a soft shadow close to each rod.
     half4 here = look(at);
-    half3 colour = here.rgb * 0.55;
-    colour *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 6.0 * dp, box(p - float2(2.0, 3.0) * dp, half_, radius)));
+    half3 colour = here.rgb;
+    colour *= 1.0 - 0.28 * (1.0 - smoothstep(0.0, 6.0 * dp, box(p - float2(2.0, 3.0) * dp, half_, radius)));
 
     float inside = clamp(0.5 - d, 0.0, 1.0);
     if (inside > 0.0) {
@@ -110,8 +122,11 @@ half4 main(float2 at) {
         // The middle magnifies a little, and the colours part slightly, as they do through glass.
         float2 from = at + shift - float2(p.x * 0.3 * bend, 0.0);
         float2 split = shift * 0.12 * bend;
-        half3 glass = half3(look(from + split).r, look(from).g, look(from - split).b);
-        glass = mix(glass * 1.04, half3(accent), 0.2 + 0.16 * rim);
+        half4 middle = look(from);
+        half3 glass = half3(look(from + split).r, middle.g, look(from - split).b);
+        // Bent in from beyond a rounded corner there is nothing; show what is straight behind instead.
+        glass = mix(here.rgb, glass, middle.a);
+        glass = mix(glass * 1.04, half3(hue), 0.22 + 0.2 * rim);
         float facing = dot(out_, normalize(float2(-0.8, -0.6)));
         float edge = smoothstep(0.74, 1.0, rim);
         glass += edge * (0.6 * max(facing, 0.0) + 0.3 * max(-facing, 0.0) + 0.06);
@@ -122,9 +137,9 @@ half4 main(float2 at) {
     }
 
     // The falling cap above each bar.
-    float top = size.y - inset - max(width, peak * room) - 5.0 * dp;
+    float top = size.y - max(width, peak * room) - 5.0 * dp;
     float cap = box(at - float2((which + 0.5) * slot, top), float2(radius, 1.5 * dp), 1.5 * dp);
-    colour = mix(colour, mix(half3(accent), half3(1.0), 0.35), clamp(0.5 - cap, 0.0, 1.0) * 0.9);
+    colour = mix(colour, mix(half3(hue), half3(1.0), 0.35), clamp(0.5 - cap, 0.0, 1.0) * 0.9);
     // Nothing is painted outside the picture's own rounded corners.
     return half4(colour * here.a, here.a);
 }

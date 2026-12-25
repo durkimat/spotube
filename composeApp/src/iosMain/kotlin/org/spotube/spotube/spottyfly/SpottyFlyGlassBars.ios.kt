@@ -14,5 +14,7 @@ internal actual fun Modifier.glassBars(
     peaks: FloatArray,
     tick: () -> Long,
     accent: Color,
+    left: Color,
+    right: Color,
     bend: Float,
 ): Modifier? = null

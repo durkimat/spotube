@@ -25,8 +25,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import kotlin.math.roundToInt
 
-/** How far the bottom bars have folded into one row: 0 is apart, 1 is one row (a spring may pass either end a little). */
-internal val LocalBarMerge = compositionLocalOf { 0f }
+/**
+ * How far the bottom bars have folded into one row: 0 is apart, 1 is one row (a spring may pass either end
+ * a little). Handed round as a function so that it is read while laying out and drawing: each frame of the
+ * fold then moves things without building them again.
+ */
+internal val LocalBarMerge = staticCompositionLocalOf<() -> Float> { { 0f } }
 
 /** Folds the bars once a list is scrolled down a little, and unfolds them when it is back at its top. */
 internal class BarMergeScroll(private val threshold: Float) : NestedScrollConnection {
@@ -61,12 +65,12 @@ internal fun rememberBarMergeScroll(): BarMergeScroll {
 }
 
 @Composable
-internal fun barMergeAmount(folded: Boolean): Float {
-    val amount by animateFloatAsState(
+internal fun barMergeAmount(folded: Boolean): () -> Float {
+    val amount = animateFloatAsState(
         if (folded) 1f else 0f,
         spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
     )
-    return amount
+    return remember(amount) { { amount.value } }
 }
 
 /**
