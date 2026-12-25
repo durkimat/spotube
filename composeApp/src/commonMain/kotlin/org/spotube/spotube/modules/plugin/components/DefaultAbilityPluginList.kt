@@ -177,10 +177,8 @@ internal fun DefaultAbilityPluginList(
     PluginListPanel(modifier = modifier) {
         selections.forEachIndexed { index, selection ->
             if (index > 0) PluginRowSeparator()
-            // Several music or lyrics sources can back each other up, so those jobs are ordered lists.
-            if ((selection.ability == PluginAbility.AUDIO || selection.ability == PluginAbility.LYRICS) &&
-                selection.plugins.isNotEmpty()
-            ) {
+            // SpottyFly: libraries are combined and music and lyrics sources back each other up, in order.
+            if (selection.ability != PluginAbility.SCROBBLE && selection.plugins.isNotEmpty()) {
                 SpottyFlyOrderedSources(selection.ability, installed, onLogin)
             } else DefaultAbilityPluginRow(
                 selection = selection,

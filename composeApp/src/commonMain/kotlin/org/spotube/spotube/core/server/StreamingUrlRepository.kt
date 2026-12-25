@@ -88,7 +88,8 @@ class StreamingUrlRepository(
     private val matchedTracksRepository: TrackSourceRepository,
     private val settingsRepository: UserSettingsSource,
     private val streamUrlCacheTtlMs: Long = 20.minutes.inWholeMilliseconds,
-    private val sources: SpottyFlySources? = null) : KoinComponent {
+    private val sources: SpottyFlySources? = null,
+    private val collection: org.spotube.spotube.spottyfly.library.SpottyFlyCollection? = null) : KoinComponent {
 
     private data class InFlightKey(
         val trackId: String,
@@ -181,7 +182,9 @@ class StreamingUrlRepository(
                     resolveUncached(
                         // Only the main source's matches are remembered, so another can't overwrite a choice.
                         matches = if (plugin.pluginId == main.pluginId) matchedTracksRepository else NoTrackSources,
-                        track = track,
+                        // A service that holds this song itself is given its own copy of it.
+                        track = collection?.current()?.copyFrom(trackId, plugin.pluginId) ?: track,
+                        trackId = trackId,
                         audioPlugin = plugin,
                         preferredFormat = format,
                         preferredQuality = level.nominal,
@@ -334,9 +337,9 @@ class StreamingUrlRepository(
         preferredFormat: AudioFormat,
         preferredQuality: AudioQuality,
         useUrlCache: Boolean,
-        select: (AudioSource.Streamed, String) -> AudioStream?
+        select: (AudioSource.Streamed, String) -> AudioStream?,
+        trackId: String = track.id,
     ): StreamInfo? {
-        val trackId = track.id
         val source = matches.getTrackSource(track, audioPlugin.pluginId)
 
         if (source != null) {

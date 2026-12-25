@@ -37,9 +37,15 @@ object SpottyFlyCovers {
         track.thumbnails?.maxByOrNull { it.width * it.height }?.url
             ?: track.album?.thumbnails?.maxByOrNull { it.width * it.height }?.url
 
+    fun isSaved(url: String): Boolean = localOr(url) != url
+
     /** Saves any cover not yet on the device. A failure is retried next time. */
     internal suspend fun save(tracks: List<MetadataTrack>, client: HttpClient) {
-        for (url in tracks.mapNotNull(::urlFor).distinct()) {
+        saveAll(tracks.mapNotNull(::urlFor), client)
+    }
+
+    internal suspend fun saveAll(urls: List<String>, client: HttpClient) {
+        for (url in urls.distinct()) {
             val file = fileFor(url) ?: return
             if (!url.startsWith("http") || FileSystem.SYSTEM.exists(file)) continue
             try {

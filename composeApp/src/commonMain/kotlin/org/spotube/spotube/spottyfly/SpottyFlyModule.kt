@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.spottyfly.library.spottyFlyCollection
 import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -49,6 +50,7 @@ val spottyFlyModule = module {
         index
     }
     single { SpottyFlyBackupServices(get()) }
+    single(createdAtStart = true) { spottyFlyCollection() }
     single { SpottyFlyLyrics(get(), get(), get()) }
     single {
         val prefs = get<SpottyFlyPrefs>()

@@ -360,7 +360,8 @@ val sharedModules = module {
             audioPlayerQueue = get(),
             matchedTracksRepository = get(),
             settingsRepository = get(),
-            sources = get())
+            sources = get(),
+            collection = get())
     }
     singleOf(::CacheManager)
     singleOf(::AlternativeTracksRepository)

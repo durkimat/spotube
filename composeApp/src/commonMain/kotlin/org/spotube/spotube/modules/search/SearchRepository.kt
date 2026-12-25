@@ -17,6 +17,9 @@
 
 package org.spotube.spotube.modules.search
 
+import org.spotube.spotube.spottyfly.library.pageOf
+import org.spotube.spotube.spottyfly.library.orLocal
+import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
 import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbum
 import org.spotube.plugin_interfaces.plugin_apis.metadata.artist.MetadataArtist
 import org.spotube.plugin_interfaces.plugin_apis.metadata.common.PaginationResult
@@ -41,8 +44,13 @@ import spotube.composeapp.generated.resources.search_error_no_metadata_plugin
 private const val RECENT_SEARCH_PAGES = 32L
 
 class SearchRepository(
-    private val pluginManager: PluginManager
+    private val pluginManager: PluginManager,
+    private val collection: SpottyFlyCollection? = null,
 ) {
+    /** SpottyFly: songs in the library on the phone, for when the search itself can't be made. */
+    private suspend fun inLibrary(query: String) =
+        collection?.current()?.searchTracks(query)?.map { MetadataSearchResult.Track(it) }?.ifEmpty { null }
+
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     private val supportedTypesCache = Cache.Builder<Unit, List<MetadataSupportedSearchType>>().build()
@@ -88,8 +96,8 @@ class SearchRepository(
         }
     }
 
-    suspend fun searchAll(query: String): List<MetadataSearchResult> {
-        return allSearchCache.get(query) {
+    suspend fun searchAll(query: String): List<MetadataSearchResult> = orLocal(local = inLibrary(query)) {
+        allSearchCache.get(query) {
             val plugin = pluginManager.selectedMetadataPlugin.value
                 ?: throw IllegalStateException(getString(Res.string.search_error_no_metadata_plugin))
             pluginManager.withScope {
@@ -103,13 +111,13 @@ class SearchRepository(
         pagination: PaginationStrategy? = null
     ): PaginationResult<MetadataSearchResult.Track> {
         val key = query to pagination
-        return trackSearchCache.get(key) {
+        return orLocal(local = inLibrary(query)?.let { pageOf(it, pagination, 50) }) { trackSearchCache.get(key) {
             val plugin = pluginManager.selectedMetadataPlugin.value
                 ?: throw IllegalStateException(getString(Res.string.search_error_no_metadata_plugin))
             pluginManager.withScope {
                 plugin.use { metadataSearchAPI.searchTracks(query, pagination) }
             }
-        }
+        } }
     }
 
     suspend fun searchAlbums(

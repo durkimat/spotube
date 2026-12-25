@@ -81,6 +81,35 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
         _lyricsSources.value = value
     }
 
+    private val libraryList = dir / "library_sources"
+    private val _librarySources = MutableStateFlow(
+        if (fileSystem.exists(libraryList)) fileSystem.read(libraryList) { readUtf8() }.lines()
+            .filter { it.isNotBlank() }
+            .map { SpottyFlySource(it.removePrefix("-"), !it.startsWith("-")) }
+        else null
+    )
+
+    /** The services whose libraries are combined, in order, or null if the list has never been changed. */
+    val librarySources: StateFlow<List<SpottyFlySource>?> = _librarySources.asStateFlow()
+
+    fun setLibrarySources(value: List<SpottyFlySource>) {
+        fileSystem.createDirectories(dir)
+        fileSystem.write(libraryList) { writeUtf8(value.joinToString("\n") { if (it.on) it.id else "-" + it.id }) }
+        _librarySources.value = value
+    }
+
+    private val libraryOrderFile = dir / "library_order"
+
+    /** The order last used, for the moment at start-up before the plugins are known. */
+    var libraryOrder: List<String>
+        get() = if (fileSystem.exists(libraryOrderFile)) {
+            fileSystem.read(libraryOrderFile) { readUtf8() }.lines().filter { it.isNotBlank() }
+        } else emptyList()
+        set(value) {
+            fileSystem.createDirectories(dir)
+            fileSystem.write(libraryOrderFile) { writeUtf8(value.joinToString("\n")) }
+        }
+
     private val offlineFlag = dir / "offline"
     private val _offline = MutableStateFlow(fileSystem.exists(offlineFlag))
 

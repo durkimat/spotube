@@ -4,6 +4,9 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import org.spotube.millennium.theme.MillenniumTheme
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -121,8 +124,13 @@ internal fun SpottyFlyOrderedSources(
 ) {
     Column {
         OrderedSources(ability)
+        if (ability == PluginAbility.METADATA) LibraryState()
         val prefs: SpottyFlyPrefs = koinInject()
-        val on = (if (ability == PluginAbility.LYRICS) prefs.lyricsSources else prefs.sources).collectAsState().value
+        val on = when (ability) {
+            PluginAbility.LYRICS -> prefs.lyricsSources
+            PluginAbility.METADATA -> prefs.librarySources
+            else -> prefs.sources
+        }.collectAsState().value
         installed.filter { item ->
             item.authState.requiresAuth && !item.authState.isLoggedIn && ability in item.plugin.abilities &&
                 (on == null || on.any { it.id == item.plugin.id && it.on })
@@ -136,17 +144,53 @@ internal fun SpottyFlyOrderedSources(
     }
 }
 
-/** The sources for music or lyrics, dragged into order of preference. */
+/** What is held on the phone from each library, and a way to read them again now. */
+@Composable
+private fun LibraryState(collection: SpottyFlyCollection = koinInject(), plugins: PluginManager = koinInject()) {
+    val status by collection.status.collectAsState()
+    val installed by plugins.metadataPlugins.collectAsState()
+    val scope = rememberCoroutineScope()
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+        installed.forEach { plugin ->
+            val source = status.sources[plugin.id] ?: return@forEach
+            Text(
+                if (source.syncedAt == null) stringResource(Res.string.spottyfly_library_unread, plugin.name)
+                else stringResource(
+                    if (source.failed) Res.string.spottyfly_library_stale else Res.string.spottyfly_library_songs,
+                    plugin.name, source.songs,
+                ),
+                style = AppTheme.typography.bodySmall,
+                color = AppTheme.colors.onSurfaceVariant,
+            )
+        }
+        MillenniumButton(
+            onClick = { scope.launch { collection.sync(force = true) } },
+            loading = status.syncing,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        ) { Text(stringResource(Res.string.spottyfly_library_sync)) }
+    }
+}
+
+/** The sources for the library, music or lyrics, dragged into order of preference. */
 @Composable
 private fun OrderedSources(ability: PluginAbility) {
     val lyrics = ability == PluginAbility.LYRICS
+    val library = ability == PluginAbility.METADATA
     val prefs: SpottyFlyPrefs = koinInject()
     val plugins: PluginManager = koinInject()
-    val installed by (if (lyrics) plugins.lyricsPlugins else plugins.audioPlugins).collectAsState()
+    val installed by when {
+        library -> plugins.metadataPlugins
+        lyrics -> plugins.lyricsPlugins
+        else -> plugins.audioPlugins
+    }.collectAsState()
     val state by plugins.state.collectAsState()
-    val saved by (if (lyrics) prefs.lyricsSources else prefs.sources).collectAsState()
+    val saved by when {
+        library -> prefs.librarySources
+        lyrics -> prefs.lyricsSources
+        else -> prefs.sources
+    }.collectAsState()
     val musicBackups by prefs.backupSources.collectAsState()
-    val backups = if (lyrics) emptyList() else musicBackups
+    val backups = if (ability == PluginAbility.AUDIO) musicBackups else emptyList()
     val main = (state as? PluginManagerStates.Data)?.selectedPlugins?.get(ability)?.id
 
     val listed = saved ?: (listOfNotNull(main) + backups).map { SpottyFlySource(it, true) }
@@ -166,7 +210,11 @@ private fun OrderedSources(ability: PluginAbility) {
 
     fun save(value: List<SpottyFlySource>) {
         if (value.none { it.on }) return
-        if (lyrics) prefs.setLyricsSources(value) else prefs.setSources(value)
+        when {
+            library -> prefs.setLibrarySources(value)
+            lyrics -> prefs.setLyricsSources(value)
+            else -> prefs.setSources(value)
+        }
         val first = value.first { it.on }.id
         if (first != main) installed.firstOrNull { it.id == first }?.let {
             plugins.setSelectedPlugin(ability, it)
@@ -175,12 +223,20 @@ private fun OrderedSources(ability: PluginAbility) {
 
     Column {
         Text(
-            stringResource(if (lyrics) Res.string.spottyfly_lyrics_title else Res.string.spottyfly_sources_title),
+            stringResource(when {
+                library -> Res.string.spottyfly_library_title
+                lyrics -> Res.string.spottyfly_lyrics_title
+                else -> Res.string.spottyfly_sources_title
+            }),
             Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
             style = AppTheme.typography.titleSmall,
         )
         Text(
-            stringResource(if (lyrics) Res.string.spottyfly_lyrics_help else Res.string.spottyfly_sources_help),
+            stringResource(when {
+                library -> Res.string.spottyfly_library_help
+                lyrics -> Res.string.spottyfly_lyrics_help
+                else -> Res.string.spottyfly_sources_help
+            }),
             Modifier.padding(16.dp),
             style = AppTheme.typography.bodySmall,
             color = AppTheme.colors.onSurfaceVariant,

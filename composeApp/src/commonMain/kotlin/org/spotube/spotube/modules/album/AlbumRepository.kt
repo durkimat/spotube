@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.modules.album
 
+import org.spotube.spotube.spottyfly.library.pageOf
+import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.builtins.PairSerializer
@@ -41,7 +43,8 @@ import kotlinx.coroutines.launch
 class AlbumRepository(
     val pluginManager: PluginManager,
     private val libraryRepository: LibraryRepository,
-    private val snapshots: OfflineSnapshots) {
+    private val snapshots: OfflineSnapshots,
+    private val collection: SpottyFlyCollection? = null) {
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     val plugin
@@ -74,7 +77,8 @@ class AlbumRepository(
         albumTracksCache.invalidateAll()
     }
 
-    suspend fun getAlbumInfo(albumId: String) = plugin?.let { plugin ->
+    suspend fun getAlbumInfo(albumId: String) =
+        collection?.current()?.album(albumId)?.let { it.album to true } ?: plugin?.let { plugin ->
         snapshots.fetch(
             plugin.pluginId, "album/$albumId",
             PairSerializer(MetadataAlbum.Detailed.serializer(), Boolean.serializer())
@@ -97,7 +101,8 @@ class AlbumRepository(
     }
 
     suspend fun getAlbumTracks(albumId: String, paginationStrategy: PaginationStrategy? = null) =
-        plugin?.let { plugin ->
+        collection?.current()?.album(albumId)?.takeIf { it.tracks.isNotEmpty() }
+            ?.let { pageOf(it.tracks, paginationStrategy, 20) } ?: plugin?.let { plugin ->
             snapshots.fetch(
                 plugin.pluginId, "album-tracks/$albumId/$paginationStrategy",
                 PaginationResult.serializer(MetadataTrack.serializer())

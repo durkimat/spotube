@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.core.ui.image
 
+import org.spotube.spotube.spottyfly.SpottyFlyCovers
 import coil3.map.Mapper
 import coil3.request.Options
 import coil3.size.Scale
@@ -39,7 +40,11 @@ internal fun MetadataTrack.artworkModel(): Any? =
 
 internal object ArtworkThumbnailMapper : Mapper<ArtworkThumbnails, String> {
     override fun map(data: ArtworkThumbnails, options: Options): String? =
-        selectArtworkUrl(data.values, options.size, options.scale)
+        selectArtworkUrl(data.values, options.size, options.scale)?.let { wanted ->
+            // SpottyFly: a copy saved on the phone beats a better size that must be fetched.
+            if (SpottyFlyCovers.isSaved(wanted)) wanted
+            else data.values.firstOrNull { SpottyFlyCovers.isSaved(it.url) }?.url ?: wanted
+        }
 }
 
 internal fun selectArtworkUrl(thumbnails: List<Thumbnail>, size: Size, scale: Scale): String? {
