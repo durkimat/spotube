@@ -26,7 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -58,7 +58,8 @@ internal fun SpottyFlyBottomBar(
         ui?.standardLibrary = false
         libraryState.onTabSelected(LibraryTab.Playlists)
     }
-    val glass = if (LocalCalm.current != null) Modifier.calmGlass(RectangleShape, colors.background, outline = false) else Modifier.background(colors.background)
+    val calm = LocalCalm.current
+    val glass = if (calm != null && glassOn(GlassArea.Bars)) Modifier.calmGlass(RoundedCornerShape(0.dp), colors.background, calm.pages) else Modifier.background(colors.background)
     Column(modifier.then(glass)) {
     SpottyFlySpeakerBanner()
     Row(

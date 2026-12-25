@@ -18,6 +18,10 @@
 package org.spotube.spotube.core.ui.component
 
 
+import dev.chrisbanes.haze.rememberHazeState
+import dev.chrisbanes.haze.hazeSource
+import org.spotube.spotube.spottyfly.GlassArea
+import org.spotube.spotube.spottyfly.glassOn
 import org.spotube.spotube.spottyfly.SpottyFlyPageBar
 import org.spotube.spotube.spottyfly.spottyFlyOffline
 import org.spotube.spotube.spottyfly.LocalSpottyFly
@@ -150,6 +154,8 @@ fun CollectionView(
             })
 
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+        // SpottyFly: what the top bar's glass shows.
+        val behindBar = rememberHazeState()
         // SpottyFly: a list never saved for offline use is not an empty list.
         val unsaved = LocalSpottyFly.current != null && spottyFlyOffline()
         if ((error != null || unsaved) && tracks.isEmpty() && !isLoading) {
@@ -159,7 +165,7 @@ fun CollectionView(
                 modifier = Modifier.fillMaxSize())
         } else {
             TrackList(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(if (glassOn(GlassArea.TopBar)) Modifier.hazeSource(behindBar) else Modifier),
                 state = listState,
                 headerContent = {
                     if (isLoading && tracks.isEmpty()) {
@@ -250,6 +256,7 @@ fun CollectionView(
             solid = isCollapsed,
             playing = isPlaying,
             onPlay = onPlay.takeIf { isCollapsed && !isJamGuest },
+            behind = behindBar,
         )
         trailingContent()
         }
