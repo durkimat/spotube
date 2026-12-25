@@ -4,6 +4,12 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.spottyfly.cast.indexFirst
+import org.spotube.spotube.spottyfly.cast.isFragmentedMp4
+import org.spotube.spotube.spottyfly.cast.SpottyFlyWholeFiles
+import kotlin.test.assertContentEquals
+import okio.SYSTEM
+import okio.FileSystem
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -28,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -200,6 +207,98 @@ class SpottyFlyCastTest {
     }
 
     @Test
+    fun `picking a speaker while the phone plays doesn't pause the speaker`() = server { base, _ ->
+        var pauses = 0
+        val renderer = object : SpottyFlyRenderer by FakeRenderer() {
+            override suspend fun pause() { pauses++ }
+        }
+        val platform = object : SpottyFlyCastPlatform {
+            override val finders = listOf(object : SpottyFlyReceiverFinder {
+                override val prefix = "fake:"
+                override suspend fun find() = emptyList<SpottyFlyReceiver>()
+                override suspend fun open(id: String) = renderer
+            })
+            override fun keepAwake(on: Boolean) = Unit
+        }
+        // The real player says it is still playing for a moment after being told to pause.
+        val phone = object : SpottyFlyPhonePlayer {
+            override val current = MutableStateFlow<Pair<Any?, Boolean>>("One" to true)
+            override fun upcoming() = listOf(SpottyFlySong("One", listOf("Band"), null, source = "$base/stream/a"))
+            override suspend fun pause() {
+                CoroutineScope(Dispatchers.Default).launch { delay(50); current.value = "One" to false }
+            }
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val direct = SpottyFlyDirectSpeakers(platform, SpottyFlyCastRelay(client), scope, pollMillis = 20)
+        val speakers = SpottyFlySpeakers(
+            SpottyFlyMusicAssistant(client) { "" to "" }, phone, scope, settleMillis = 20,
+            direct = direct, assistantReady = { false },
+        )
+        speakers.playOn("fake:tv")
+        delay(300)
+        assertEquals(0, pauses)
+        speakers.playOn("fake:tv")
+        direct.stop()
+        scope.cancel()
+    }
+
+    @Test
+    fun `a fragmented song is remade on the phone and served in parts`() = server { base, _ ->
+        val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "spottyfly-cast-test-${System.nanoTime()}"
+        var remade = 0
+        val fragmented = mp4("ftyp", "dash".encodeToByteArray()) + mp4("moof", ByteArray(4)) + mp4("mdat", SONG.encodeToByteArray())
+        assertTrue(isFragmentedMp4(fragmented))
+        assertFalse(isFragmentedMp4(SONG.encodeToByteArray()))
+        val source = embeddedServer(io.ktor.server.cio.CIO, host = "127.0.0.1", port = 0) {
+            routing { get("/song") { call.respondBytes(fragmented) } }
+        }.start(wait = false)
+        try {
+            val address = "http://127.0.0.1:${source.engine.resolvedConnectors().first().port}/song"
+            val files = SpottyFlyWholeFiles(client, dir, remux = { input, output ->
+                assertEquals(fragmented.size.toLong(), FileSystem.SYSTEM.metadata(input).size)
+                remade++
+                FileSystem.SYSTEM.write(output) { writeUtf8(SONG) }
+            })
+            val file = files.fileFor(address)!!
+            assertNull(files.fileFor("$base/stream/a"), "an ordinary song is sent as it comes")
+            assertEquals(1, remade)
+
+            val relay = SpottyFlyCastRelay(client)
+            val served = relay.address("127.0.0.1", file, "audio/mp4")
+            assertEquals(SONG, client.get(served).bodyAsText())
+            assertEquals("10", client.head(served).headers[HttpHeaders.ContentLength])
+            val part = client.get(served) { header(HttpHeaders.Range, "bytes=2-5") }
+            assertEquals(HttpStatusCode.PartialContent, part.status)
+            assertEquals("2345", part.bodyAsText())
+            assertEquals("bytes 2-5/10", part.headers[HttpHeaders.ContentRange])
+            assertEquals("789", client.get(served) { header(HttpHeaders.Range, "bytes=-3") }.bodyAsText())
+            assertEquals(
+                HttpStatusCode.RequestedRangeNotSatisfiable,
+                client.get(served) { header(HttpHeaders.Range, "bytes=50-") }.status,
+            )
+            relay.stop()
+        } finally {
+            source.stop(0, 0)
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun `an index at the end of an MP4 is moved to the front`() {
+        fun number(n: Int) = byteArrayOf((n shr 24).toByte(), (n shr 16).toByte(), (n shr 8).toByte(), n.toByte())
+        fun index(offset: Int) = mp4(
+            "moov",
+            mp4("trak", mp4("mdia", mp4("minf", mp4("stbl", mp4("stco", number(0) + number(1) + number(offset)))))),
+        )
+        val start = mp4("ftyp", "M4A ".encodeToByteArray())
+        val audio = mp4("mdat", SONG.encodeToByteArray())
+        val moved = indexFirst(start + audio + index(start.size + 8))
+        // The one offset still points at the first byte of the audio.
+        assertContentEquals(start + index(start.size + index(0).size + 8) + audio, moved)
+        assertContentEquals(moved, indexFirst(moved))
+    }
+
+    @Test
     fun `a finished song moves the phone's queue on and sends the next`() = server { base, _ ->
         val renderer = FakeRenderer()
         val awake = mutableListOf<Boolean>()
@@ -261,4 +360,11 @@ class SpottyFlyCastTest {
         assertEquals(false, awake.last())
         scope.cancel()
     }
+
+    private fun mp4(type: String, body: ByteArray): ByteArray {
+        val size = body.size + 8
+        return byteArrayOf((size shr 24).toByte(), (size shr 16).toByte(), (size shr 8).toByte(), size.toByte()) +
+            type.encodeToByteArray() + body
+    }
+
 }

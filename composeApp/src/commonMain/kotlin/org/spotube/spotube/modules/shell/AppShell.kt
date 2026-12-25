@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.shell
 
+import androidx.compose.runtime.rememberUpdatedState
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.spottyfly.ArtFlight
 import org.spotube.spotube.spottyfly.ArtFlightOverlay
@@ -24,7 +25,6 @@ import org.spotube.spotube.spottyfly.LocalArtFlight
 import org.spotube.spotube.spottyfly.LocalBarMerge
 import org.spotube.spotube.spottyfly.LocalCalm
 import org.spotube.spotube.spottyfly.artFlightPlayer
-import org.spotube.spotube.spottyfly.barMergeAmount
 import org.spotube.spotube.spottyfly.rememberBarMergeScroll
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import org.spotube.spotube.spottyfly.calmGlassSource
@@ -495,7 +495,8 @@ internal fun CompactPlayerOverlay(
     LaunchedEffect(navigationState.topLevelRoute, navigationState.backStacks[navigationState.topLevelRoute]?.size) {
         mergeScroll.unfold()
     }
-    val merge = barMergeAmount(merging && mergeScroll.folded)
+    val canMerge by rememberUpdatedState(merging)
+    val merge = remember(mergeScroll) { { if (canMerge) mergeScroll.amount else 0f } }
     val flight = if (calm != null) remember(sheetState) { ArtFlight { progress } } else null
 
     CompositionLocalProvider(LocalBarMerge provides merge, LocalArtFlight provides flight) {

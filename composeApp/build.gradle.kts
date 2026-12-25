@@ -460,6 +460,16 @@ android {
 
 }
 
+// SpottyFly is shared as a release build, because Compose animates poorly in a debug one. Without a
+// release key it is signed with the debug key, so that it installs over the builds that came before it.
+androidComponents {
+    onVariants(selector().withName("spottyflyRelease")) { variant ->
+        if (android.signingConfigs.getByName("release").storeFile == null) {
+            variant.signingConfig.setConfig(android.signingConfigs.getByName("debug"))
+        }
+    }
+}
+
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     debugImplementation(libs.compose.uiTooling)

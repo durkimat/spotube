@@ -45,6 +45,7 @@ val TOP_LEVEL_ROUTES: Set<NavKey> = setOf(
     Routes.Home,
     Routes.Search,
     Routes.Library,
+    Routes.Broadcast,
     Routes.Settings,
     // Bootstrap destination: needs its own back stack when the app starts on it.
     Routes.Welcome)

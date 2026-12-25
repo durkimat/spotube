@@ -4,8 +4,14 @@
 
 package org.spotube.spotube.spottyfly
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -32,45 +38,51 @@ import kotlin.math.roundToInt
  */
 internal val LocalBarMerge = staticCompositionLocalOf<() -> Float> { { 0f } }
 
-/** Folds the bars once a list is scrolled down a little, and unfolds them when it is back at its top. */
-internal class BarMergeScroll(private val threshold: Float) : NestedScrollConnection {
-    var folded by mutableStateOf(false)
+/**
+ * Folds the bars as the finger scrolls a list: how far they are folded is how far the list has moved, so
+ * a slow drag folds them slowly and a finger held still leaves them part-way. A flick carries them on with
+ * the list, and whatever is left when it comes to rest is finished off to the nearer end.
+ */
+internal class BarMergeScroll(private val length: Float, private val scope: CoroutineScope) : NestedScrollConnection {
+    /** 0 is apart, 1 is one row. */
+    var amount by mutableFloatStateOf(0f)
         private set
-    private var distance = 0f
+    private var settling: Job? = null
 
-    fun unfold() {
-        folded = false
-        distance = 0f
+    fun unfold() = settle(0f)
+
+    private fun settle(to: Float) {
+        settling?.cancel()
+        if (amount == to) return
+        settling = scope.launch {
+            animate(amount, to, animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { value, _ ->
+                amount = value.coerceIn(0f, 1f)
+            }
+        }
     }
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-        when {
-            // Nothing above could take the rest of an upward drag: the list is at its top.
-            available.y > 0.5f -> unfold()
-            source != NestedScrollSource.UserInput -> Unit
-            consumed.y < 0f -> {
-                distance -= consumed.y
-                if (distance > threshold) folded = true
-            }
-            consumed.y > 0f -> distance = 0f
+        // What the list moved; and at its very top, what was left of a drag back towards the tabs.
+        val moved = consumed.y + available.y.coerceAtLeast(0f)
+        if (moved != 0f) {
+            settling?.cancel()
+            amount = (amount - moved / length).coerceIn(0f, 1f)
         }
         return Offset.Zero
+    }
+
+    /** Called when the finger lifts and any coasting is over. */
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+        settle(if (amount > 0.5f) 1f else 0f)
+        return Velocity.Zero
     }
 }
 
 @Composable
 internal fun rememberBarMergeScroll(): BarMergeScroll {
-    val threshold = with(LocalDensity.current) { 28.dp.toPx() }
-    return remember(threshold) { BarMergeScroll(threshold) }
-}
-
-@Composable
-internal fun barMergeAmount(folded: Boolean): () -> Float {
-    val amount = animateFloatAsState(
-        if (folded) 1f else 0f,
-        spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
-    )
-    return remember(amount) { { amount.value } }
+    val length = with(LocalDensity.current) { 110.dp.toPx() }
+    val scope = rememberCoroutineScope()
+    return remember(length, scope) { BarMergeScroll(length, scope) }
 }
 
 /**

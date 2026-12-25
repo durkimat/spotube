@@ -50,7 +50,7 @@ import org.spotube.spotube.core.navigation.Routes
 import org.spotube.spotube.modules.library.LibraryState
 import org.spotube.spotube.modules.library.LibraryTab
 
-/** Home, Search, Library and Create. Settings live in the side menu instead. */
+/** Home, Radio, Library, Create and Search. Settings live in the side menu instead. */
 @Composable
 internal fun SpottyFlyBottomBar(
     navigator: Navigator,
@@ -77,6 +77,7 @@ internal fun SpottyFlyBottomBar(
             current = current,
             modifier = modifier,
             onHome = { navigator.navigate(Routes.Home) },
+            onRadio = { navigator.navigate(Routes.Broadcast) },
             onSearch = { navigator.navigate(Routes.Search) },
             onLibrary = {
                 showOwnLibrary()
@@ -95,8 +96,8 @@ internal fun SpottyFlyBottomBar(
             BarItem(stringResource(Res.string.spottyfly_tab_home), SpottyFlyIcons.Home, SpottyFlyIcons.HomeSelected, current == Routes.Home) {
                 navigator.navigate(Routes.Home)
             }
-            BarItem(stringResource(Res.string.spottyfly_tab_search), SpottyFlyIcons.Search, SpottyFlyIcons.SearchSelected, current == Routes.Search) {
-                navigator.navigate(Routes.Search)
+            BarItem(stringResource(Res.string.spottyfly_tab_radio), SpottyFlyIcons.Radio, SpottyFlyIcons.RadioSelected, current == Routes.Broadcast) {
+                navigator.navigate(Routes.Broadcast)
             }
             BarItem(stringResource(Res.string.spottyfly_tab_library_short), SpottyFlyIcons.Library, SpottyFlyIcons.LibrarySelected, current == Routes.Library) {
                 showOwnLibrary()
@@ -104,6 +105,9 @@ internal fun SpottyFlyBottomBar(
             }
             // The library screen owns the new-playlist sheet; open it there.
             BarItem(stringResource(Res.string.spottyfly_tab_create), SpottyFlyIcons.Create, SpottyFlyIcons.Create, false, onClick = ::create)
+            BarItem(stringResource(Res.string.spottyfly_tab_search), SpottyFlyIcons.Search, SpottyFlyIcons.SearchSelected, current == Routes.Search) {
+                navigator.navigate(Routes.Search)
+            }
         }
     }
 }
@@ -117,6 +121,7 @@ private fun CalmTabBar(
     current: Any?,
     modifier: Modifier,
     onHome: () -> Unit,
+    onRadio: () -> Unit,
     onSearch: () -> Unit,
     onLibrary: () -> Unit,
     onCreate: () -> Unit,
@@ -137,10 +142,11 @@ private fun CalmTabBar(
                     .capsuleGlass().padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CalmTab(stringResource(Res.string.spottyfly_tab_home), SpottyFlyIcons.Home, SpottyFlyIcons.HomeSelected, current == Routes.Home, !folded, onHome)
-                CalmTab(stringResource(Res.string.spottyfly_tab_search), SpottyFlyIcons.Search, SpottyFlyIcons.SearchSelected, current == Routes.Search, !folded, onSearch)
+                CalmTab(stringResource(Res.string.spottyfly_tab_home), SpottyFlyIcons.Home, SpottyFlyIcons.HomeSelected, current == Routes.Home, !folded, onHome, travels = true)
+                CalmTab(stringResource(Res.string.spottyfly_tab_radio), SpottyFlyIcons.Radio, SpottyFlyIcons.RadioSelected, current == Routes.Broadcast, !folded, onRadio)
                 CalmTab(stringResource(Res.string.spottyfly_tab_library_short), SpottyFlyIcons.Library, SpottyFlyIcons.LibrarySelected, current == Routes.Library, !folded, onLibrary)
                 CalmTab(stringResource(Res.string.spottyfly_tab_create), SpottyFlyIcons.Create, SpottyFlyIcons.Create, false, !folded, onCreate)
+                CalmTab(stringResource(Res.string.spottyfly_tab_search), SpottyFlyIcons.Search, SpottyFlyIcons.SearchSelected, current == Routes.Search, !folded, onSearch, travels = true)
             }
             // Each button sets out from where its tab was.
             val inner = width - CapsuleMargin * 2 - 8.dp
@@ -148,12 +154,12 @@ private fun CalmTabBar(
             FoldedButton(
                 stringResource(Res.string.spottyfly_tab_home),
                 if (current == Routes.Home) SpottyFlyIcons.HomeSelected else SpottyFlyIcons.Home,
-                current == Routes.Home, folded, from = CapsuleMargin + 4.dp + inner / 8, to = end, onClick = onHome,
+                current == Routes.Home, folded, from = CapsuleMargin + 4.dp + inner / 10, to = end, onClick = onHome,
             )
             FoldedButton(
                 stringResource(Res.string.spottyfly_tab_search),
                 if (current == Routes.Search) SpottyFlyIcons.SearchSelected else SpottyFlyIcons.Search,
-                current == Routes.Search, folded, from = CapsuleMargin + 4.dp + inner * 3 / 8, to = width - end, onClick = onSearch,
+                current == Routes.Search, folded, from = CapsuleMargin + 4.dp + inner * 9 / 10, to = width - end, onClick = onSearch,
             )
         }
     }
@@ -167,9 +173,12 @@ private fun RowScope.CalmTab(
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    /** Its icon leaves for a button of its own as the bar folds. */
+    travels: Boolean = false,
 ) {
     val colors = MillenniumTheme.colors
     val tint = if (selected) colors.accent else colors.text
+    val merge = LocalBarMerge.current
     Column(
         Modifier.weight(1f).fillMaxHeight()
             .then(if (selected) Modifier.background(colors.text.copy(alpha = 0.08f), Capsule) else Modifier)
@@ -181,7 +190,11 @@ private fun RowScope.CalmTab(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Image(if (selected) selectedIcon else icon, label, Modifier.size(24.dp), colorFilter = ColorFilter.tint(tint))
+        Image(
+            if (selected) selectedIcon else icon, label,
+            Modifier.size(24.dp).graphicsLayer { if (travels && merge() > 0f) alpha = 0f },
+            colorFilter = ColorFilter.tint(tint),
+        )
         Spacer(Modifier.height(3.dp))
         BasicText(
             label,
@@ -205,18 +218,26 @@ private fun BoxWithConstraintsScope.FoldedButton(
     Box(
         Modifier.align(Alignment.CenterStart)
             .graphicsLayer {
-                val fold = merge()
-                translationX = (from + (to - from) * fold - 28.dp).toPx()
-                alpha = fold.coerceIn(0f, 1f)
+                translationX = (from + (to - from) * merge() - 28.dp).toPx()
+                // Not there at all while the bar is apart.
+                alpha = if (merge() > 0f) 1f else 0f
             }
             .size(56.dp)
-            .capsuleGlass()
             .then(if (enabled) Modifier.clickable(role = Role.Tab, onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Image(icon, label, Modifier.size(24.dp), colorFilter = ColorFilter.tint(if (selected) colors.accent else colors.text))
+        // The glass comes in gradually; the icon is the tab's own, on its way down to the middle.
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = merge().coerceIn(0f, 1f) }.capsuleGlass())
+        Image(
+            icon, label,
+            Modifier.size(24.dp).graphicsLayer { translationY = -IconRise.toPx() * (1f - merge().coerceIn(0f, 1f)) },
+            colorFilter = ColorFilter.tint(if (selected) colors.accent else colors.text),
+        )
     }
 }
+
+/** How far above the middle a tab's icon sits, to leave room for its name. */
+private val IconRise = 9.dp
 
 @Composable
 private fun BarItem(
@@ -234,7 +255,7 @@ private fun BarItem(
             indication = null,
             role = Role.Tab,
             onClick = onClick,
-        ).padding(horizontal = 18.dp, vertical = 2.dp),
+        ).padding(horizontal = 12.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(if (selected) selectedIcon else icon, label, Modifier.size(24.dp), colorFilter = ColorFilter.tint(tint))

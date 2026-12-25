@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly.cast
 
+import co.touchlab.kermit.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -26,7 +27,15 @@ import javax.xml.parsers.DocumentBuilderFactory
 private const val TRANSPORT = "urn:schemas-upnp-org:service:AVTransport:1"
 private const val RENDERING = "urn:schemas-upnp-org:service:RenderingControl:1"
 
-internal data class DlnaDevice(val id: String, val name: String, val host: String, val transport: String, val rendering: String?)
+internal data class DlnaDevice(
+    val id: String,
+    val name: String,
+    val host: String,
+    val transport: String,
+    val rendering: String?,
+    /** Maker and model, for the troubleshooting log. */
+    val model: String = "",
+)
 
 internal fun xmlEscape(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     .replace("\"", "&quot;").replace("'", "&apos;")
@@ -66,6 +75,7 @@ internal fun dlnaDevice(description: String, location: String): DlnaDevice? {
         host = host,
         transport = transport,
         rendering = control(RENDERING),
+        model = listOfNotNull(root.text("manufacturer"), root.text("modelName"), root.text("modelNumber")).joinToString(" "),
     )
 }
 
@@ -98,6 +108,10 @@ internal class DlnaRenderer(
     // Many amps and TVs take MP3, AAC and FLAC but not the Opus that streaming services favour.
     override fun plays(contentType: String) = contentType !in setOf("audio/webm", "audio/ogg", "audio/opus")
 
+    override val needsWholeFile = true
+
+    private var lastHeard: String? = null
+
     /** How far in and how long, in seconds, when last heard while playing. */
     private var reached = 0
     private var length = 0
@@ -112,6 +126,8 @@ internal class DlnaRenderer(
             """<res protocolInfo="http-get:*:$contentType:DLNA.ORG_OP=01">${xmlEscape(url)}</res></item></DIDL-Lite>"""
         reached = 0
         length = 0
+        lastHeard = null
+        Logger.withTag("SpottyFly").i { "DLNA player: ${device.name}, ${device.model}" }
         // Some players refuse a new song while one is still going.
         runCatching { stop() }
         transport(
@@ -122,13 +138,25 @@ internal class DlnaRenderer(
         val holding = runCatching { transport("GetMediaInfo").text("CurrentURI") }.getOrNull()
         check(holding.isNullOrBlank() || url.substringAfterLast('/') in holding) { "The player didn't take the song" }
         play()
+        Logger.withTag("SpottyFly").i { "The DLNA player accepted the song and the order to play" }
     }
 
     override suspend fun play() { transport("Play", "<Speed>1</Speed>") }
     override suspend fun pause() { transport("Pause") }
     override suspend fun stop() { transport("Stop") }
 
-    override suspend fun state() = when (transport("GetTransportInfo").text("CurrentTransportState")) {
+    override suspend fun state(): SpottyFlyReceiverState {
+        val info = transport("GetTransportInfo")
+        val now = info.text("CurrentTransportState")
+        val heard = "$now, ${info.text("CurrentTransportStatus")}"
+        if (heard != lastHeard) {
+            lastHeard = heard
+            Logger.withTag("SpottyFly").i { "The DLNA player says $heard" }
+        }
+        return stateFor(now)
+    }
+
+    private suspend fun stateFor(transportState: String?) = when (transportState) {
         "PLAYING" -> {
             notePosition()
             SpottyFlyReceiverState.Playing

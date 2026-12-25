@@ -77,6 +77,9 @@ internal object SpottyFlyIcons {
         else -> icon
     }
 
+    private const val SET = "M3.5 9.5 H20.5 V20 H3.5 Z M7 9.5 L17 3.5 M15.5 12.8 a2 2 0 1 0 0.01 0 M7 13.5 H10 M7 16.5 H10"
+    val Radio = icon("radio", SET, width = 1.8f)
+    val RadioSelected = icon("radioSelected", SET, width = 2.6f)
     val Home = icon("home", HOUSE)
     val HomeSelected = icon("homeSelected", HOUSE, filled = true)
     val Search = icon("search", LENS)

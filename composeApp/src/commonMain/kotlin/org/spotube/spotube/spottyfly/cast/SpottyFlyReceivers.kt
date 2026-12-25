@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly.cast
 
+import io.ktor.client.HttpClient
+
 /** A speaker or TV on the network that the phone can play to by itself. */
 data class SpottyFlyReceiver(val id: String, val name: String, val kind: String)
 
@@ -26,6 +28,8 @@ interface SpottyFlyRenderer {
     val localAddress: String
     /** Whether it can be expected to play this kind of audio. */
     fun plays(contentType: String): Boolean = true
+    /** Whether an MP4 has to be an ordinary one, not the fragmented kind that streaming services send. */
+    val needsWholeFile: Boolean get() = false
     suspend fun load(url: String, contentType: String, title: String, artist: String, artwork: String?)
     suspend fun play()
     suspend fun pause()
@@ -53,4 +57,6 @@ interface SpottyFlyCastPlatform {
     val finders: List<SpottyFlyReceiverFinder>
     /** Keeps the phone awake and on the network while it is feeding a receiver. */
     fun keepAwake(on: Boolean)
+    /** Makes ordinary M4A files from fragmented ones, or null if this platform can't. */
+    fun wholeFiles(client: HttpClient): SpottyFlyWholeFiles? = null
 }

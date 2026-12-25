@@ -35,6 +35,7 @@
     <string name="spottyfly_import_export">Import or export playlists</string>
     <string name="spottyfly_use_standard">Use the standard interface</string>
     <string name="spottyfly_tab_home">Home</string>
+    <string name="spottyfly_tab_radio">Radio</string>
     <string name="spottyfly_tab_search">Search</string>
     <string name="spottyfly_tab_library">Your Library</string>
     <string name="spottyfly_tab_library_short">Library</string>
