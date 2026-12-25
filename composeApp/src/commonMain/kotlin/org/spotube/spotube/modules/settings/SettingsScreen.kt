@@ -56,6 +56,7 @@ import org.spotube.spotube.modules.settings.sections.playbackSection
 import org.spotube.spotube.modules.settings.sections.pluginsSection
 import org.spotube.spotube.modules.settings.sections.supportSection
 import org.spotube.spotube.modules.shell.LocalAppShellBottomInset
+import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -92,6 +93,11 @@ private fun CompactSettingsScreen(settingsViewModel: SettingsViewModel) {
     val requestLocalNetworkPermission = rememberLocalNetworkPermissionRequester()
     val contentPadding = remember(shellBottomInset) {
         PaddingValues(top = 16.dp, bottom = 16.dp + shellBottomInset)
+    }
+
+    if (LocalSpottyFly.current != null) {
+        SettingsMenu(settingsState, settingsViewModel, navigatorCommands, requestLocalNetworkPermission, shellBottomInset)
+        return
     }
 
     Column(modifier = Modifier.fillMaxSize()) {

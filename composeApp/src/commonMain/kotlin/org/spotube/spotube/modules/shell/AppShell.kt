@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.shell
 
+import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.spottyfly.ArtFlight
 import org.spotube.spotube.spottyfly.ArtFlightOverlay
 import org.spotube.spotube.spottyfly.LocalArtFlight
@@ -318,6 +319,12 @@ fun AppShell(
                             .fillMaxSize()
                             .appBackground()
                     )
+                    val route = navigationState.backStacks[navigationState.topLevelRoute]?.lastOrNull()
+                    val inSettings = LocalSpottyFly.current != null && (
+                        route == Routes.Settings || route == Routes.ThemeSettings || route == Routes.JamSettings ||
+                            route == Routes.Plugins || route == Routes.Blacklist
+                        )
+                    LaunchedEffect(inSettings) { viewModel.setCompactPlayerHiddenForRoute(inSettings) }
                     CompactPlayerOverlay(
                         navigator = navigator,
                         navigationState = navigationState,

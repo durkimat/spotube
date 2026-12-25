@@ -18,6 +18,9 @@
 package org.spotube.spotube.modules.settings.sections
 
 
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.modules.settings.SettingsBlock
+import org.spotube.spotube.modules.settings.SettingsBlockTitle
 import org.spotube.spotube.core.ui.theming.appPanelBrush
 import org.spotube.spotube.core.ui.theming.AppIcon
 import org.spotube.millennium.composables.MillenniumSeparator
@@ -97,6 +100,10 @@ internal val downloadFormatPresets = listOf(
 
 internal fun LazyListScope.settingsSectionHeader(title: StringResource) {
     item {
+        if (LocalSpottyFly.current != null) {
+            SettingsBlockTitle(title)
+            return@item
+        }
         Text(
             text = stringResource(title),
             style = AppTheme.typography.labelMedium,
@@ -220,6 +227,10 @@ internal fun normalizePath(path: String): String {
 internal fun LazyListScope.settingsSectionCard(
     items: List<@Composable () -> Unit>) {
     item {
+        if (LocalSpottyFly.current != null) {
+            SettingsBlock(items)
+            return@item
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()

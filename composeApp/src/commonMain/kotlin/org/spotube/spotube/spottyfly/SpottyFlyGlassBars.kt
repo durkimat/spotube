@@ -19,5 +19,7 @@ internal expect fun Modifier.glassBars(
     peaks: FloatArray,
     tick: () -> Long,
     accent: Color,
+    left: Color,
+    right: Color,
     bend: Float,
 ): Modifier?

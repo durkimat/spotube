@@ -27,7 +27,11 @@ import kotlin.time.TimeSource
  */
 object SpottyFlySpectrum {
     const val BARS = 24
-    private const val SIZE = 1024
+    private const val SIZE = 2048
+    /** A new reading this often, so a long enough window for the bass doesn't make the bars sluggish. */
+    private const val HOP = SIZE / 2
+    private const val LOWEST = 30.0
+    private const val HIGHEST = 18000.0
     private const val KEPT = 64
 
     /** The player decodes a little ahead of what is heard. */
@@ -52,13 +56,14 @@ object SpottyFlySpectrum {
     fun add(sample: Double, rateHz: Int) {
         pending[filled++] = sample
         if (filled < SIZE) return
-        filled = 0
-        val length = (SIZE * 1000.0 / rateHz).milliseconds
+        val length = (HOP * 1000.0 / rateHz).milliseconds
         val now = start.elapsedNow()
         // Audio arrives in bursts; its frames are laid out one after another from when it will be heard.
         lastDue = if (lastDue + length < now || lastDue > now + 2.seconds) now + AHEAD else lastDue + length
         frames[written % KEPT] = Frame(lastDue, analyse(pending, rateHz))
         written++
+        pending.copyInto(pending, 0, HOP, SIZE)
+        filled = SIZE - HOP
     }
 
     /** The levels, 0 to 1, for what is being heard now; null when nothing is playing here. */
@@ -85,8 +90,8 @@ object SpottyFlySpectrum {
         val bins = n / 2
         val perBin = rateHz.toDouble() / n
         return FloatArray(BARS) { bar ->
-            val low = 50.0 * (16000.0 / 50.0).pow(bar / BARS.toDouble())
-            val high = 50.0 * (16000.0 / 50.0).pow((bar + 1) / BARS.toDouble())
+            val low = LOWEST * (HIGHEST / LOWEST).pow(bar / BARS.toDouble())
+            val high = LOWEST * (HIGHEST / LOWEST).pow((bar + 1) / BARS.toDouble())
             var from = (low / perBin).toInt().coerceIn(1, bins - 1)
             var to = (high / perBin).toInt().coerceIn(from, bins - 1)
             if (to == from) {

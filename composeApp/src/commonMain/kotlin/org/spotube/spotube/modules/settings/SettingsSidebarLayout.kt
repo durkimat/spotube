@@ -275,7 +275,7 @@ private fun SettingsSidebar(
 }
 
 @Composable
-private fun SettingsTabContent(
+internal fun SettingsTabContent(
     tab: SettingsTab,
     settings: UserSettings?,
     settingsViewModel: SettingsViewModel,

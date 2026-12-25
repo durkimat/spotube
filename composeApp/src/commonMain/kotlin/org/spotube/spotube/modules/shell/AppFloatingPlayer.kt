@@ -18,17 +18,10 @@
 package org.spotube.spotube.modules.shell
 
 
-import org.spotube.spotube.spottyfly.LocalBarMerge
 import org.spotube.spotube.spottyfly.artFlightStart
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.lerp
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.ui.platform.LocalDensity
-import org.spotube.spotube.spottyfly.GlassArea
-import org.spotube.spotube.spottyfly.glassOn
 import org.spotube.spotube.spottyfly.LocalCalm
-import org.spotube.spotube.spottyfly.calmGlass
+import org.spotube.spotube.spottyfly.CalmFloatingPlayer
+import androidx.compose.foundation.background
 import org.spotube.spotube.spottyfly.rememberSpottyFlyRemote
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.spotube.spotube.spottyfly.spottyFlySwipeTracks
@@ -41,7 +34,6 @@ import org.spotube.millennium.theme.MillenniumTheme
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -156,34 +148,20 @@ internal fun FloatingPlayerContent(
     val art = AppComponents.slot(AppSlots.FloatingPlayerArtwork)[AppState.Default]
     val info = AppComponents.slot(AppSlots.FloatingPlayerInfo)[AppState.Default]
 
-    // Folded between Home and Search, the player is a shorter, narrower pill.
-    val merge = LocalBarMerge.current
-    val fold = merge.coerceIn(0f, 1f)
-    val merged = fold > 0.5f
-    val pill = RoundedCornerShape(lerp(20.dp, 28.dp, fold))
-    val surface = if (fold > 0f) pill else root.shape
-    val bleed = lerp(FloatingPlayerBottomBleed, 0.dp, fold)
-    val barHeight = LocalAppShellViewModel.current?.compactChromeUiState?.collectAsStateWithLifecycle()?.value?.measuredBottomBarHeight
-    val navigationBar = WindowInsets.navigationBars.getBottom(LocalDensity.current)
+    // Calm Glass floats it as a capsule that matches the bar below.
+    if (LocalCalm.current != null && LocalSpottyFly.current != null) {
+        CalmFloatingPlayer(playerUiState, modifier, onExpand, albumArtModifier, onPlayPause, heartButton)
+        return
+    }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            // Down from above the bottom bar into its row.
-            .graphicsLayer { translationY = if (barHeight != null) merge * (barHeight.toPx() - navigationBar) else 0f }
-            .height(lerp(FloatingPlayerContentHeight, 56.dp, fold) + bleed)
-            .padding(horizontal = lerp(root.horizontalMargin, 80.dp, fold))
-            .then(
-                LocalCalm.current?.let { calm ->
-                    val shape = if (fold > 0f) pill else root.shape as? RoundedCornerShape ?: RoundedCornerShape(20.dp)
-                    if (glassOn(GlassArea.Bars)) Modifier.calmGlass(shape, MillenniumTheme.colors.raised, calm.pages)
-                    // The theme leaves the player's own fill to the glass.
-                    else Modifier.background(MillenniumTheme.colors.raised, shape)
-                } ?: Modifier
-            )
+            .height(FloatingPlayerContentHeight + FloatingPlayerBottomBleed)
+            .padding(horizontal = root.horizontalMargin)
             .millenniumSurface(
                 background = root.background,
-                shape = surface,
+                shape = root.shape,
                 borderColor = root.borderColor,
                 borderWidth = root.borderWidth,
                 shadowElevation = root.shadowElevation,
@@ -204,23 +182,21 @@ internal fun FloatingPlayerContent(
             modifier = Modifier
                 .fillMaxSize()
                 // Only the surface extends beneath the navigation bar, not the controls.
-                .padding(bottom = bleed)
+                .padding(bottom = FloatingPlayerBottomBleed)
         ) {
-            if (!merged) PlayerLinearProgressBar(
+            PlayerLinearProgressBar(
                 progress = playerUiState.progress,
                 bufferedProgress = playerUiState.bufferedProgress,
                 isBuffering = playerUiState.isBuffering,
                 modifier = Modifier
                     .fillMaxWidth()
-                    // Clear of the rounded corners.
-                    .padding(horizontal = if (LocalCalm.current != null) 18.dp else 0.dp)
                     .height(root.progressHeight)
             )
-            if (!merged) Spacer(modifier = Modifier.height(root.progressSpacing))
+            Spacer(modifier = Modifier.height(root.progressSpacing))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (merged) Modifier.weight(1f).padding(horizontal = 8.dp) else Modifier.padding(root.contentPadding)),
+                    .padding(root.contentPadding),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -230,10 +206,10 @@ internal fun FloatingPlayerContent(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(lerp(art.size, 40.dp, fold))
+                            .size(art.size)
                             .then(albumArtModifier)
                             .artFlightStart(coverModel)
-                            .clip(if (merged) RoundedCornerShape(50) else art.shape)
+                            .clip(art.shape)
                             .background(art.background),
                         contentAlignment = Alignment.Center
                     ) {
@@ -266,10 +242,8 @@ internal fun FloatingPlayerContent(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (!merged) {
-                        heartButton()
-                        Spacer(modifier = Modifier.size(root.controlsSpacing))
-                    }
+                    heartButton()
+                    Spacer(modifier = Modifier.size(root.controlsSpacing))
                     val spottyFly = LocalSpottyFly.current != null
                     if (spottyFly) org.spotube.spotube.spottyfly.SpottyFlyPlayButton(
                         playing = playerUiState.isPlaying || playerUiState.isBuffering,

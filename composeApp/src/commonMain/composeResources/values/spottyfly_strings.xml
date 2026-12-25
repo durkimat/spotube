@@ -209,4 +209,14 @@
     <string name="spottyfly_log_help">Recent messages and the last crash. Passwords and server names are removed; song and speaker names may remain.</string>
     <string name="spottyfly_log_saved">Saved.</string>
     <string name="spottyfly_log_failed">Couldn’t save the log.</string>
+    <string name="spottyfly_settings_about_own">Offline, lyrics, sources, sharing</string>
+    <string name="spottyfly_settings_about_plugins">Where your music comes from</string>
+    <string name="spottyfly_settings_about_appearance">Theme, colours and glass</string>
+    <string name="spottyfly_settings_about_playback">Quality, crossfade, equaliser</string>
+    <string name="spottyfly_settings_about_downloads">Format, quality, folder</string>
+    <string name="spottyfly_settings_about_caching">Songs kept for next time</string>
+    <string name="spottyfly_settings_about_language">Language and country</string>
+    <string name="spottyfly_settings_about_jam">Listening together</string>
+    <string name="spottyfly_settings_about_blacklist">Songs and artists to skip</string>
+    <string name="spottyfly_settings_about_support">About the project</string>
 </resources>

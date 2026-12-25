@@ -1,0 +1,110 @@
+/*
+ * SpottyFly, a fork of Spotube. Licensed under the GNU Affero General Public License v3 or later.
+ */
+
+package org.spotube.spotube.spottyfly
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.offset
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.spotube.millennium.theme.MillenniumTheme
+import org.spotube.spotube.modules.shell.LocalAppShellViewModel
+import org.spotube.spotube.modules.shell.PlayerUiState
+
+/** The one shape of the floating player, the tab bar and its two buttons. */
+internal val Capsule = RoundedCornerShape(50)
+
+/** The space at each side of the floating bars. */
+internal val CapsuleMargin = 16.dp
+
+internal val TabCapsuleHeight = 64.dp
+private val PlayerCapsuleHeight = 56.dp
+
+/** The gap under the tab bar, above the phone's own navigation bar. */
+internal val TabCapsuleLift = 8.dp
+
+@Composable
+internal fun Modifier.capsuleGlass(): Modifier {
+    val calm = LocalCalm.current ?: return this
+    val base = MillenniumTheme.colors.raised
+    return if (glassOn(GlassArea.Bars)) calmGlass(Capsule, base, calm.pages) else background(base, Capsule)
+}
+
+/**
+ * The mini player as a capsule. It takes the same room in the layout whether the bars are folded or not;
+ * folding only slides it down into the tab bar's row and narrows it between the two buttons there.
+ */
+@Composable
+internal fun CalmFloatingPlayer(
+    state: PlayerUiState,
+    modifier: Modifier,
+    onExpand: (() -> Unit)?,
+    artModifier: Modifier,
+    onPlayPause: () -> Unit,
+    heartButton: @Composable () -> Unit,
+) {
+    val colors = MillenniumTheme.colors
+    val merge = LocalBarMerge.current
+    val folded by remember(merge) { derivedStateOf { merge() > 0.5f } }
+    val barHeight = LocalAppShellViewModel.current?.compactChromeUiState?.collectAsStateWithLifecycle()?.value?.measuredBottomBarHeight
+    val navigationBar = WindowInsets.navigationBars
+    // The height the shell expects; the capsule sits at the top of it, leaving a gap above the tabs.
+    Box(modifier.fillMaxWidth().height(80.dp)) {
+        Box(
+            Modifier
+                .layout { measurable, constraints ->
+                    val side = lerp(CapsuleMargin, 80.dp, merge()).roundToPx().coerceAtLeast(0)
+                    val placed = measurable.measure(constraints.offset(horizontal = -2 * side))
+                    layout(constraints.maxWidth, placed.height) { placed.place(side, 0) }
+                }
+                .graphicsLayer {
+                    val bar = barHeight ?: return@graphicsLayer
+                    translationY = merge() * (bar.toPx() - navigationBar.getBottom(this) - 4.dp.toPx())
+                }
+                .fillMaxWidth().height(PlayerCapsuleHeight)
+                .capsuleGlass()
+                .clip(Capsule)
+                .then(
+                    if (onExpand == null) Modifier
+                    else Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClick = onExpand)
+                ),
+        ) {
+            Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Cover(state.coverModel, Modifier.size(40.dp).then(artModifier).artFlightStart(state.coverModel), Capsule)
+                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    Words(state.title, 14, weight = FontWeight.Bold)
+                    if (state.queue.isNotEmpty()) Words(state.artists, 12, color = colors.muted)
+                }
+                if (!folded) heartButton()
+                SpottyFlyPlayButton(
+                    playing = state.isPlaying || state.isBuffering,
+                    enabled = state.queue.isNotEmpty(),
+                    onClick = onPlayPause,
+                )
+            }
+            // How far through the song, along the foot of the capsule.
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 28.dp).height(2.dp)
+                    .graphicsLayer {
+                        alpha = 1f - merge().coerceIn(0f, 1f)
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                        scaleX = state.progress.coerceIn(0f, 1f)
+                    }
+                    .background(colors.accent, Capsule)
+            )
+        }
+    }
+}
