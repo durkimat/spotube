@@ -34,6 +34,8 @@ import org.spotube.millennium.theme.MillenniumTheme
 import org.spotube.millennium.theme.millenniumActionPointer
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -153,12 +155,15 @@ internal fun PluginCard(
 }
 
 /** What the plugin does, in its ability colors, then who made it: "Audio · Spotube Team". */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PluginRowMeta(item: PluginListItem) {
     val plugin = item.plugin
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    // SpottyFly: wraps, so a plugin that does all four jobs doesn't have the last one cut off.
+    FlowRow(
+        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)) {
         plugin.abilities.forEach { ability ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
