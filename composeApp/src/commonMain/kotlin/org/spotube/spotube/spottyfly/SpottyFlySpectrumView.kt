@@ -5,8 +5,10 @@
 package org.spotube.spotube.spottyfly
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -19,10 +21,14 @@ import kotlin.math.max
 
 private const val FALL = 1.8f
 private const val PEAK_FALL = 0.6f
+private const val DEFAULT_BEND = 0.6f
 
-/** The analyser, drawn as glass rods: a tinted body, a bright rim, a streak of light and a floating cap. */
+/**
+ * The analyser. Where the phone can, [behind] is drawn and the bars are glass that bends it; otherwise
+ * the bars are painted to look like glass, on [plain].
+ */
 @Composable
-internal fun SpectrumBars(modifier: Modifier = Modifier) {
+internal fun SpectrumBars(plain: Modifier, behind: @Composable (Modifier) -> Unit, modifier: Modifier = Modifier) {
     val accent = MillenniumTheme.colors.accent
     val level = remember { FloatArray(SpottyFlySpectrum.BARS) }
     val peak = remember { FloatArray(SpottyFlySpectrum.BARS) }
@@ -40,7 +46,12 @@ internal fun SpectrumBars(modifier: Modifier = Modifier) {
             tick = time
         }
     }
-    Canvas(modifier) {
+    val bent = Modifier.glassBars(level, peak, { tick }, accent, LocalCalm.current?.bend ?: DEFAULT_BEND)
+    if (bent != null) {
+        behind(modifier.then(bent))
+        return
+    }
+    Canvas(modifier.then(plain)) {
         tick // Redraw each frame.
         val slot = size.width / level.size
         val width = slot * 0.68f
@@ -68,6 +79,24 @@ internal fun SpectrumBars(modifier: Modifier = Modifier) {
             )
             val cap = size.height - max(width, peak[i] * (size.height - width)) - 5.dp.toPx()
             drawRoundRect(accent.copy(alpha = 0.7f), Offset(left, cap), Size(width, 3.dp.toPx()), corner)
+        }
+    }
+}
+
+/** Something for the glass to bend when there is no cover art: slanted bands of the accent colour. */
+@Composable
+internal fun SpectrumBackdrop(modifier: Modifier = Modifier) {
+    val accent = MillenniumTheme.colors.accent
+    val base = MillenniumTheme.colors.raised
+    Canvas(modifier.clip(RoundedCornerShape(8.dp))) {
+        drawRect(base)
+        val step = size.width / 5
+        for (i in 0 until 12) {
+            val x = i * step
+            drawLine(
+                accent.copy(alpha = if (i % 2 == 0) 0.75f else 0.35f),
+                Offset(x + step, -step), Offset(x - size.height - step, size.height + step), strokeWidth = step * 0.36f,
+            )
         }
     }
 }
