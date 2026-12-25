@@ -61,6 +61,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.LocalOverscrollFactory
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -124,7 +126,12 @@ fun SpottyFlyHost(
     val active = enabled && !(currentWindowWidthBreakpoint() isAtLeast WindowBreakpoints.Expanded)
     val ui = remember { SpottyFlyUi() }
     InstallTheme(prefs, enabled)
-    CompositionLocalProvider(LocalSpottyFly provides ui.takeIf { active }) {
+    val calm = rememberCalmStyle(active)
+    CompositionLocalProvider(
+        LocalSpottyFly provides ui.takeIf { active },
+        LocalCalm provides calm,
+        LocalOverscrollFactory provides if (calm != null) BounceFactory else LocalOverscrollFactory.current,
+    ) {
         Box(Modifier.fillMaxSize()) {
             content()
             if (active) SideMenu(ui, prefs)
@@ -141,6 +148,18 @@ private fun InstallTheme(prefs: SpottyFlyPrefs, enabled: Boolean) {
     val themes: ThemePackageRepository = koinInject()
     val settings: SettingsRepository = koinInject()
     LaunchedEffect(enabled) {
+        // Added to the theme list only; picking it is up to the user.
+        if (!enabled || prefs.calmInstalled) return@LaunchedEffect
+        try {
+            themes.install(themes.prepare(Res.readBytes("files/spottyfly-calm.zip")))
+            prefs.calmInstalled = true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.withTag("SpottyFly").w(e) { "Couldn't add the Calm Glass theme" }
+        }
+    }
+    LaunchedEffect(enabled) {
         if (!enabled || prefs.themeInstalled) return@LaunchedEffect
         try {
             themes.install(themes.prepare(Res.readBytes("files/spottyfly-theme.zip")))
@@ -152,6 +171,17 @@ private fun InstallTheme(prefs: SpottyFlyPrefs, enabled: Boolean) {
             Logger.withTag("SpottyFly").w(e) { "Couldn't apply the bundled theme" }
         }
     }
+}
+
+@Composable
+private fun rememberCalmStyle(active: Boolean): CalmStyle? {
+    val repository: SettingsRepository = koinInject()
+    val haze = rememberHazeState()
+    val settings by remember(repository) { repository.userSettings }.collectAsState(null)
+    val current = settings ?: return null
+    if (!active || current.selectedThemeId != CALM_THEME_ID) return null
+    val clarity = (current.themeParameters["$CALM_THEME_ID.glass"]?.toFloatOrNull() ?: 75f) / 100f
+    return remember(clarity, haze) { CalmStyle(clarity.coerceIn(0f, 1f), haze) }
 }
 
 /** The profile picture at the top left of the main tabs; tapping it opens the menu. */
@@ -290,7 +320,7 @@ private fun SideMenu(ui: SpottyFlyUi, prefs: SpottyFlyPrefs) {
 
 @Composable
 private fun MenuItem(title: String, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp)) {
+    Box(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = rowSpace(14.dp))) {
         Label(title, 16, FontWeight.Medium)
     }
 }

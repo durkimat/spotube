@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.shell
 
+import org.spotube.spotube.spottyfly.calmGlassSource
 import org.spotube.spotube.spottyfly.SpottyFlyPlayerState
 import org.spotube.spotube.spottyfly.spottyFlyBannerInset
 import org.spotube.spotube.spottyfly.SpottyFlyBack
@@ -472,7 +473,7 @@ internal fun CompactPlayerOverlay(
     if (expandedPlayerVisible) expandedPlayerComposed = true
 
     Box(modifier = Modifier.fillMaxSize()) {
-        content()
+        Box(Modifier.fillMaxSize().calmGlassSource()) { content() }
 
         UnstyledBottomSheet(
             state = sheetState,

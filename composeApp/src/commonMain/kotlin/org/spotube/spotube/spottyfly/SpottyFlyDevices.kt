@@ -153,7 +153,7 @@ internal fun DeviceRow(
     selected: Boolean = false,
     onClick: () -> Unit,
 ) {
-    Column(modifier.clickable(onClick = onClick).padding(vertical = 9.dp)) {
+    Column(modifier.clickable(onClick = onClick).padding(vertical = rowSpace(9.dp))) {
         Words(name, 15, color = if (selected) MillenniumTheme.colors.accent else MillenniumTheme.colors.text, weight = FontWeight.Medium)
         if (detail != null) Words(detail, 12, color = MillenniumTheme.colors.muted, lines = 2)
     }
@@ -191,7 +191,7 @@ internal fun SpottyFlySpeakerBanner() {
     shown?.let { name ->
         Words(
             stringResource(Res.string.spottyfly_playing_on, name), 12,
-            Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = rowSpace(8.dp)),
             color = MillenniumTheme.colors.accent, weight = FontWeight.Bold,
         )
     }
