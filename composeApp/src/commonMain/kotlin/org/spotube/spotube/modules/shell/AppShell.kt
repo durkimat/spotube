@@ -17,6 +17,15 @@
 
 package org.spotube.spotube.modules.shell
 
+import org.spotube.spotube.spottyfly.ArtFlight
+import org.spotube.spotube.spottyfly.ArtFlightOverlay
+import org.spotube.spotube.spottyfly.LocalArtFlight
+import org.spotube.spotube.spottyfly.LocalBarMerge
+import org.spotube.spotube.spottyfly.LocalCalm
+import org.spotube.spotube.spottyfly.artFlightPlayer
+import org.spotube.spotube.spottyfly.barMergeAmount
+import org.spotube.spotube.spottyfly.rememberBarMergeScroll
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import org.spotube.spotube.spottyfly.calmGlassSource
 import org.spotube.spotube.spottyfly.SpottyFlyPlayerState
 import org.spotube.spotube.spottyfly.spottyFlyBannerInset
@@ -472,8 +481,22 @@ internal fun CompactPlayerOverlay(
     var expandedPlayerComposed by remember { mutableStateOf(false) }
     if (expandedPlayerVisible) expandedPlayerComposed = true
 
+    // Calm Glass: the bars fold into one row as a list is scrolled, and the cover grows into the full player.
+    val calm = LocalCalm.current
+    val mergeScroll = rememberBarMergeScroll()
+    val merging = calm?.merge == true && !chromeUiState.hideFloatingPlayer
+    LaunchedEffect(navigationState.topLevelRoute, navigationState.backStacks[navigationState.topLevelRoute]?.size) {
+        mergeScroll.unfold()
+    }
+    val merge = barMergeAmount(merging && mergeScroll.folded)
+    val flight = if (calm != null) remember(sheetState) { ArtFlight { progress } } else null
+
+    CompositionLocalProvider(LocalBarMerge provides merge, LocalArtFlight provides flight) {
     Box(modifier = Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().calmGlassSource()) { content() }
+        Box(
+            Modifier.fillMaxSize().calmGlassSource()
+                .then(if (merging) Modifier.nestedScroll(mergeScroll) else Modifier)
+        ) { content() }
 
         UnstyledBottomSheet(
             state = sheetState,
@@ -487,6 +510,7 @@ internal fun CompactPlayerOverlay(
                         expandedPlayer(
                             Modifier
                                 .fillMaxSize()
+                                .artFlightPlayer()
                                 .graphicsLayer {
                                     alpha = viewModel.compactSheetUiState(progress).expandedPlayerAlpha
                                 },
@@ -526,8 +550,11 @@ internal fun CompactPlayerOverlay(
                     alpha = viewModel.floatingPlayerAlpha(progress)
                 })
 
+        if (flight != null) ArtFlightOverlay(flight)
+
         SpottyFlyPlayerState(expandedPlayerVisible)
         SpottyFlyBack(expandedPlayerVisible) { scope.launch { sheetState.animateTo(partialDetent) } }
+    }
     }
 }
 

@@ -842,6 +842,9 @@ class DeviceAudioPlayerQueue(
                     duration = duration.milliseconds,
                     coverURL = "",
                     url = url,
+                    // SpottyFly: many radio stations are HLS.
+                    protocol = if (url.startsWith("http") && url.substringBefore('?').endsWith(".m3u8")) StreamProtocol.HLS
+                    else StreamProtocol.PROGRESSIVE,
                     coverBytes = coverBytes?.takeIf { it.isNotEmpty() })
             }
         }

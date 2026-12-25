@@ -131,8 +131,8 @@ private suspend fun ArtistRepository.extras(id: String): ArtistExtras {
 @Composable
 private fun Card(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MillenniumTheme.colors.raised)
-            .padding(16.dp),
+        Modifier.fillMaxWidth().playerGlass(RoundedCornerShape(18.dp), MillenniumTheme.colors.raised)
+            .clip(RoundedCornerShape(18.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Words(title, 16, weight = FontWeight.ExtraBold, lines = 2)

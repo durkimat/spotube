@@ -132,6 +132,8 @@ class ScrobbleManager(
         }
 
         scrobbled = true
+        // SpottyFly: radio, podcasts and audiobooks aren't songs, so they aren't scrobbled.
+        if (entry is QueueEntry.LocalTrack && entry.url.startsWith("http")) return
         val track = entry.toScrobbleTrack(
             timestamp = playbackStartedAtEpochSeconds ?: nowEpochSeconds(),
             durationMs = durationMs)

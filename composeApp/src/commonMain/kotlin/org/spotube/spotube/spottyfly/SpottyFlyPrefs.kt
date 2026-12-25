@@ -190,6 +190,13 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
             if (value) mark(themed) else fileSystem.delete(themed)
         }
 
+    /** Whether the start-up request for the home network has been made. */
+    var askedForNetwork: Boolean
+        get() = fileSystem.exists(dir / "asked_for_network")
+        set(value) {
+            if (value) mark(dir / "asked_for_network") else fileSystem.delete(dir / "asked_for_network")
+        }
+
     private val calm = dir / "calm_theme_installed"
     private val calmAt = dir / "calm_theme_version"
 

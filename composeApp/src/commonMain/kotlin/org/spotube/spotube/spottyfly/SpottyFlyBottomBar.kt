@@ -4,6 +4,12 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.lerp
 import org.jetbrains.compose.resources.stringResource
 import spotube.composeapp.generated.resources.*
 import org.spotube.spotube.core.ui.theming.AppTheme
@@ -60,11 +66,23 @@ internal fun SpottyFlyBottomBar(
     }
     val calm = LocalCalm.current
     val glass = if (calm != null && glassOn(GlassArea.Bars)) Modifier.calmGlass(RoundedCornerShape(0.dp), colors.background, calm.pages) else Modifier.background(colors.background)
-    Column(modifier.then(glass)) {
+    // Folded, the bar is only Home and Search, as round buttons either side of the mini player.
+    val merge = LocalBarMerge.current
+    val fold = merge.coerceIn(0f, 1f)
+    val folded = fold > 0.5f
+    Box(modifier) {
+    Box(Modifier.matchParentSize().graphicsLayer { alpha = 1f - fold }.then(glass))
+    Column {
     SpottyFlySpeakerBanner()
     Row(
         modifier = Modifier.fillMaxWidth().navigationBarsPadding()
-            .padding(top = 8.dp, bottom = 6.dp),
+            .padding(top = 8.dp, bottom = 6.dp)
+            // Folded, the tabs leave the layout so that they neither show nor take the pill's touches.
+            .graphicsLayer { alpha = 1f - fold }
+            .then(if (folded) Modifier.layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                layout(placeable.width, placeable.height) {}
+            } else Modifier),
         horizontalArrangement = Arrangement.SpaceAround,
     ) {
         BarItem(stringResource(Res.string.spottyfly_tab_home), SpottyFlyIcons.Home, SpottyFlyIcons.HomeSelected, current == Routes.Home) {
@@ -84,6 +102,50 @@ internal fun SpottyFlyBottomBar(
             libraryState.showCreatePlaylist()
         }
     }
+    }
+    if (fold > 0.01f) BoxWithConstraints(
+        Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp)
+    ) {
+        // Each circle sets out from where its tab was.
+        val width = maxWidth
+        val home = lerp(width / 8, 44.dp, merge)
+        val search = lerp(width * 3 / 8, width - 44.dp, merge)
+        FoldedButton(
+            stringResource(Res.string.spottyfly_tab_home),
+            if (current == Routes.Home) SpottyFlyIcons.HomeSelected else SpottyFlyIcons.Home,
+            current == Routes.Home, fold, Modifier.offset(x = home - 28.dp),
+        ) { navigator.navigate(Routes.Home) }
+        FoldedButton(
+            stringResource(Res.string.spottyfly_tab_search),
+            if (current == Routes.Search) SpottyFlyIcons.SearchSelected else SpottyFlyIcons.Search,
+            current == Routes.Search, fold, Modifier.offset(x = search - 28.dp),
+        ) { navigator.navigate(Routes.Search) }
+    }
+    }
+}
+
+@Composable
+private fun FoldedButton(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    shown: Float,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = MillenniumTheme.colors
+    val calm = LocalCalm.current
+    Box(
+        modifier.size(56.dp)
+            .graphicsLayer { alpha = shown }
+            .then(
+                if (calm != null && glassOn(GlassArea.Bars)) Modifier.calmGlass(RoundedCornerShape(28.dp), colors.raised, calm.pages)
+                else Modifier.background(colors.raised, RoundedCornerShape(28.dp))
+            )
+            .clickable(role = Role.Tab, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(icon, label, Modifier.size(24.dp), colorFilter = ColorFilter.tint(if (selected) colors.text else colors.muted))
     }
 }
 

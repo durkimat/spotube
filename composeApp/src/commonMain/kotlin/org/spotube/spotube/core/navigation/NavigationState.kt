@@ -72,6 +72,7 @@ val serializersConfig = SavedStateConfiguration {
             // Every route must be listed: the back stack is saved when the activity stops (opening a file picker,
             // switching apps), and an unregistered route crashes that save. RoutesSerializationTest guards this.
             subclass(Routes.Lyrics::class, Routes.Lyrics.serializer())
+            subclass(Routes.Broadcast::class, Routes.Broadcast.serializer())
             subclass(Routes.SavedTracks::class, Routes.SavedTracks.serializer())
             subclass(Routes.RemoteControl::class, Routes.RemoteControl.serializer())
             subclass(Routes.JamSettings::class, Routes.JamSettings.serializer())

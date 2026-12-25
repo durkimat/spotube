@@ -21,4 +21,4 @@ import androidx.compose.runtime.Composable
 
 /** No runtime local-network permission needed on iOS. */
 @Composable
-actual fun rememberLocalNetworkPermissionRequester(): () -> Unit = {}
+actual fun rememberLocalNetworkPermissionRequester(onGranted: () -> Unit): () -> Unit = {}

@@ -25,4 +25,4 @@ import androidx.compose.runtime.Composable
  * exist or is granted implicitly.
  */
 @Composable
-expect fun rememberLocalNetworkPermissionRequester(): () -> Unit
+expect fun rememberLocalNetworkPermissionRequester(onGranted: () -> Unit = {}): () -> Unit
