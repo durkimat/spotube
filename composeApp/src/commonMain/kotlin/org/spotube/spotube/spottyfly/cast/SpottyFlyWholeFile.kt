@@ -19,44 +19,54 @@ import okio.Path
 import okio.SYSTEM
 
 /**
- * Streaming services send AAC as "fragmented" MP4: the song in many small pieces, each with its own
- * index. Many DLNA players fetch such a file and then play nothing. This fetches the whole song to
- * the phone and has [remux] write it out again as an ordinary M4A.
+ * Fetches a whole song to the phone and has [convert] write it out in the form a player needs.
+ * Streaming services send AAC as "fragmented" MP4, which many DLNA players fetch and then can't play.
  */
 class SpottyFlyWholeFiles(
     private val client: HttpClient,
     private val dir: Path,
-    private val remux: suspend (input: Path, output: Path) -> Unit,
+    private val convert: suspend (input: Path, output: Path, format: SpottyFlyCastFormat) -> Unit,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
 ) {
     private var made = 0
+    private var fetched: String? = null
+    private val outputs = ArrayDeque<Path>()
 
-    /** A file on this phone holding the song at [source], or null to send it as it comes. */
-    suspend fun fileFor(source: String): String? = try {
-        withTimeout(TIMEOUT_MILLIS) { make(source) }
+    /**
+     * A file on this phone holding the song at [source] as [format], or null if it needs no change or
+     * couldn't be made.
+     */
+    suspend fun fileFor(source: String, format: SpottyFlyCastFormat): String? = try {
+        withTimeout(TIMEOUT_MILLIS) { make(source, format) }
     } catch (e: Exception) {
         // A time-out is a kind of cancellation, but only a real one should end the cast.
         if (e is CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException) throw e
-        Logger.withTag("SpottyFly").w(e) { "Couldn't make an ordinary M4A; sending the song as it comes" }
+        Logger.withTag("SpottyFly").w(e) { "Couldn't prepare the song as $format" }
         null
     }
 
-    private suspend fun make(source: String): String? {
-        val bytes = fetch(source)
-        if (!isFragmentedMp4(bytes)) return null
+    private suspend fun make(source: String, format: SpottyFlyCastFormat): String? {
         fileSystem.createDirectories(dir)
-        // The one playing and the one before are enough.
         if (made == 0) fileSystem.list(dir).forEach { fileSystem.delete(it) }
-        val number = ++made
-        fileSystem.delete(dir / "${number - 2}.m4a", mustExist = false)
-        val input = dir / "fetched.mp4"
-        val output = dir / "$number.m4a"
-        fileSystem.write(input) { write(bytes) }
-        remux(input, output)
-        fileSystem.delete(input, mustExist = false)
-        val ready = indexFirst(fileSystem.read(output) { readByteArray() })
-        fileSystem.write(output) { write(ready) }
-        Logger.withTag("SpottyFly").i { "Made an ordinary M4A of ${ready.size} bytes from a fragmented one" }
+        val input = dir / "fetched"
+        // Kept, so that trying another form doesn't fetch the song again.
+        if (fetched != source) {
+            fetched = null
+            val bytes = fetch(source)
+            fileSystem.write(input) { write(bytes) }
+            fetched = source
+        }
+        if (format == SpottyFlyCastFormat.M4a && !isFragmentedMp4(fileSystem.read(input) { readByteArray() })) return null
+        val output = dir / "${++made}.${if (format == SpottyFlyCastFormat.M4a) "m4a" else format.name.lowercase()}"
+        convert(input, output, format)
+        if (format == SpottyFlyCastFormat.M4a) {
+            val ready = indexFirst(fileSystem.read(output) { readByteArray() })
+            fileSystem.write(output) { write(ready) }
+        }
+        outputs += output
+        // The one playing and the one before are enough.
+        while (outputs.size > 2) fileSystem.delete(outputs.removeFirst(), mustExist = false)
+        Logger.withTag("SpottyFly").i { "Prepared the song as $format, ${fileSystem.metadata(output).size} bytes" }
         return output.toString()
     }
 

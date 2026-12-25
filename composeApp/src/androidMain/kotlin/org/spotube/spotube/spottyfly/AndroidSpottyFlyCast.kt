@@ -52,8 +52,8 @@ class AndroidSpottyFlyCast(context: Context, client: HttpClient) : SpottyFlyCast
 
     private val preparing = context.cacheDir.resolve("spottyfly-cast").absolutePath
 
-    override fun wholeFiles(client: HttpClient) = SpottyFlyWholeFiles(client, preparing.toPath(), remux = { input, output ->
-        withContext(Dispatchers.IO) { remuxToM4a(input.toString(), output.toString()) }
+    override fun wholeFiles(client: HttpClient) = SpottyFlyWholeFiles(client, preparing.toPath(), convert = { input, output, format ->
+        withContext(Dispatchers.IO) { convertSong(input.toString(), output.toString(), format) }
     })
 
     override fun keepAwake(on: Boolean) {

@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly.cast
 
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +38,9 @@ class SpottyFlyDirectSpeakers(
     /** An address for the same song as MP3, AAC or FLAC, or null if it can't be had that way. */
     private val plainCopy: suspend (source: String) -> String? = { null },
     private val wholeFiles: SpottyFlyWholeFiles? = null,
+    private val choices: SpottyFlyCastChoices = SpottyFlyCastChoices.InMemory(),
+    /** How long a player is given to start before the song is tried another way. */
+    private val startLimitMillis: Long = 20_000,
 ) {
     private var found: List<SpottyFlyReceiver> = emptyList()
     private var renderer: SpottyFlyRenderer? = null
@@ -48,6 +53,22 @@ class SpottyFlyDirectSpeakers(
     private val finished_ = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     private var where = SpottyFlyReceiverPosition(0, 0)
+    private val failed_ = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** The player took the song but wouldn't play it, in any form we could send. */
+    val failed: SharedFlow<Unit> = failed_.asSharedFlow()
+
+    /** The song being sent and the forms still to be tried. */
+    private class Sending(
+        val id: String,
+        val song: SpottyFlySong,
+        val source: String,
+        val type: String,
+        val accepted: List<String>,
+        val ladder: List<SpottyFlyCastFormat>,
+        var rung: Int = -1,
+    )
+    private var sending: Sending? = null
     private val playback_ = MutableStateFlow<SpottyFlyRemotePlayback?>(null)
 
     /** Where the song has got to, or null when nothing is being cast. */
@@ -95,9 +116,15 @@ class SpottyFlyDirectSpeakers(
         var type = relay.contentType(source) ?: return@withLock refused("it isn't available as one audio file")
         val target = open(id)
         if (!target.plays(type)) {
-            val cannot = "the player can't be expected to play $type, and there is no other copy"
-            source = plainCopy(source) ?: return@withLock refused(cannot)
-            type = relay.contentType(source)?.takeIf(target::plays) ?: return@withLock refused(cannot)
+            val copy = plainCopy(source)
+            val copyType = copy?.let { relay.contentType(it) }?.takeIf(target::plays)
+            if (copy != null && copyType != null) {
+                source = copy
+                type = copyType
+            } else if (!target.converts || wholeFiles == null) {
+                // A player that songs are converted for can still be sent this one, unpacked.
+                return@withLock refused("the player can't be expected to play $type, and there is no other copy")
+            }
         }
         val receiver = found.firstOrNull { it.id == id }
         Logger.withTag("SpottyFly").i { "Casting to ${receiver?.name} (${receiver?.kind}) as $type" }
@@ -106,14 +133,71 @@ class SpottyFlyDirectSpeakers(
         state = SpottyFlyReceiverState.Loading
         where = SpottyFlyReceiverPosition(0, 0)
         publish()
-        if (target.needsWholeFile && type == "audio/mp4") {
-            source = wholeFiles?.fileFor(source) ?: source
+        var accepted = emptyList<String>()
+        var ladder = listOf(SpottyFlyCastFormat.Original)
+        if (target.converts && wholeFiles != null) {
+            accepted = runCatching { target.formats() }.getOrDefault(emptyList())
+            ladder = castLadder(type, accepted, target.takesFragmented)
+            // Start with what worked on this player before.
+            choices.get(id)?.takeIf { it in ladder }?.let { ladder = listOf(it) + (ladder - it) }
         }
-        val address = relay.address(target.localAddress, source, type)
-        target.load(address, type, song.title, song.artists.joinToString(), song.artwork)
+        val next = Sending(id, song, source, type, accepted, ladder)
+        sending = next
+        send(target, next)
         volume = runCatching { target.volume() }.getOrNull()
         watch(target)
         true
+    }
+
+    /** Sends the song in the next form the player will take; throws if it takes none. */
+    private suspend fun send(target: SpottyFlyRenderer, what: Sending) {
+        var refusal: Exception? = null
+        while (++what.rung < what.ladder.size) {
+            val format = what.ladder[what.rung]
+            var source = what.source
+            var type = what.type
+            if (format != SpottyFlyCastFormat.Original && target.converts && wholeFiles != null) {
+                val file = wholeFiles.fileFor(what.source, format)
+                if (file != null) {
+                    source = file
+                    type = format.types.first()
+                } else if (!(format == SpottyFlyCastFormat.M4a && what.type == "audio/mp4")) {
+                    continue
+                }
+            }
+            type = spelled(type, what.accepted)
+            try {
+                if (what.ladder.size > 1) Logger.withTag("SpottyFly").i { "Trying $format as $type" }
+                val address = relay.address(target.localAddress, source, type)
+                target.load(address, type, what.song.title, what.song.artists.joinToString(), what.song.artwork)
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.withTag("SpottyFly").w(e) { "The player wouldn't take $format" }
+                refusal = e
+            }
+        }
+        throw refusal ?: IllegalStateException("The song couldn't be prepared for this player")
+    }
+
+    /** The player accepted the song and then didn't play it: send it another way. */
+    private suspend fun anotherWay(target: SpottyFlyRenderer) = lock.withLock {
+        val what = sending ?: return@withLock
+        if (renderer !== target) return@withLock
+        state = SpottyFlyReceiverState.Loading
+        publish()
+        try {
+            send(target, what)
+            watch(target)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.withTag("SpottyFly").w(e) { "The player wouldn't play the song in any form" }
+            state = SpottyFlyReceiverState.Failed
+            publish()
+            failed_.emit(Unit)
+        }
     }
 
     private fun refused(why: String): Boolean {
@@ -124,7 +208,15 @@ class SpottyFlyDirectSpeakers(
     suspend fun playPause() {
         val target = renderer ?: return
         if (state == SpottyFlyReceiverState.Playing || state == SpottyFlyReceiverState.Loading) {
-            target.pause()
+            try {
+                target.pause()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Many players can't pause what they haven't started; that isn't a failed cast.
+                if (state != SpottyFlyReceiverState.Loading) throw e
+                return
+            }
             state = SpottyFlyReceiverState.Paused
         } else {
             // Paused, or stopped by its own remote control, or at the end of the last song.
@@ -162,6 +254,7 @@ class SpottyFlyDirectSpeakers(
         poll?.cancel()
         val target = renderer
         renderer = null
+        sending = null
         activeId = null
         state = SpottyFlyReceiverState.Idle
         publish()
@@ -193,6 +286,9 @@ class SpottyFlyDirectSpeakers(
     private fun watch(target: SpottyFlyRenderer) {
         poll = scope.launch {
             var started = false
+            var loaded = false
+            var waits = 0
+            val since = TimeSource.Monotonic.markNow()
             while (isActive) {
                 delay(pollMillis)
                 val now = try {
@@ -203,10 +299,39 @@ class SpottyFlyDirectSpeakers(
                     Logger.withTag("SpottyFly").w(e) { "The receiver didn't answer" }
                     continue
                 }
-                if (now == SpottyFlyReceiverState.Playing) started = true
+                val what = sending
+                if (!started && what != null && target.converts) {
+                    val gaveUp = loaded &&
+                        (now == SpottyFlyReceiverState.Idle || now == SpottyFlyReceiverState.Failed)
+                    val stuck = now != SpottyFlyReceiverState.Playing && now != SpottyFlyReceiverState.Paused &&
+                        since.elapsedNow() > startLimitMillis.milliseconds
+                    if (gaveUp || stuck) {
+                        Logger.withTag("SpottyFly").w { "The player didn't start the song" }
+                        // Not from this job: sending again starts a new one.
+                        scope.launch { anotherWay(target) }
+                        break
+                    }
+                }
+                if (now == SpottyFlyReceiverState.Loading) loaded = true
+                if (now == SpottyFlyReceiverState.Playing && !started) {
+                    started = true
+                    if (what != null && what.ladder.size > 1) choices.set(what.id, what.ladder[what.rung])
+                }
+                // Stopping to fill up again and again means the network can't keep up: send smaller next time.
+                if (started && now == SpottyFlyReceiverState.Loading && state == SpottyFlyReceiverState.Playing &&
+                    ++waits == REBUFFERS && what != null && SpottyFlyCastFormat.SmallAac in what.ladder
+                ) {
+                    Logger.withTag("SpottyFly").w { "The player keeps waiting for the song; the next will be smaller" }
+                    choices.set(what.id, SpottyFlyCastFormat.SmallAac)
+                }
                 // Some receivers only ever say they've stopped; that means "finished" once it had started.
                 val ended = now == SpottyFlyReceiverState.Finished || (started && now == SpottyFlyReceiverState.Idle)
-                state = if (ended) SpottyFlyReceiverState.Finished else now
+                state = when {
+                    ended -> SpottyFlyReceiverState.Finished
+                    // Still getting going, as far as the phone's player is concerned.
+                    !started && target.converts && now == SpottyFlyReceiverState.Idle -> SpottyFlyReceiverState.Loading
+                    else -> now
+                }
                 // A receiver that has stopped often answers 0; keep the last real answer.
                 if (now == SpottyFlyReceiverState.Playing || now == SpottyFlyReceiverState.Paused) {
                     runCatching { target.position() }.getOrNull()?.let { where = it }
@@ -220,3 +345,5 @@ class SpottyFlyDirectSpeakers(
         }
     }
 }
+
+private const val REBUFFERS = 3

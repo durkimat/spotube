@@ -4,6 +4,10 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.spottyfly.cast.spelled
+import org.spotube.spotube.spottyfly.cast.castLadder
+import org.spotube.spotube.spottyfly.cast.SpottyFlyCastChoices
+import org.spotube.spotube.spottyfly.cast.SpottyFlyCastFormat
 import org.spotube.spotube.spottyfly.cast.indexFirst
 import org.spotube.spotube.spottyfly.cast.isFragmentedMp4
 import org.spotube.spotube.spottyfly.cast.SpottyFlyWholeFiles
@@ -137,7 +141,7 @@ class SpottyFlyCastTest {
         assertEquals(HttpStatusCode.PartialContent, part.status)
         assertEquals("456789", part.bodyAsText())
         assertEquals("bytes 4-9/10", part.headers[HttpHeaders.ContentRange])
-        assertEquals("audio/x-m4a", client.head(address).headers[HttpHeaders.ContentType]?.substringBefore(';'))
+        assertEquals("audio/mp4", client.head(address).headers[HttpHeaders.ContentType]?.substringBefore(';'))
         assertEquals(HttpStatusCode.NotFound, client.get(address.substringBefore("/cast/") + "/cast/guess.m4a").status)
         assertEquals(HttpStatusCode.NotFound, client.get(address.substringBefore("/cast/") + "/stream/a").status)
         // Only this song and the one before keep their addresses.
@@ -254,13 +258,13 @@ class SpottyFlyCastTest {
         }.start(wait = false)
         try {
             val address = "http://127.0.0.1:${source.engine.resolvedConnectors().first().port}/song"
-            val files = SpottyFlyWholeFiles(client, dir, remux = { input, output ->
+            val files = SpottyFlyWholeFiles(client, dir, convert = { input, output, _ ->
                 assertEquals(fragmented.size.toLong(), FileSystem.SYSTEM.metadata(input).size)
                 remade++
                 FileSystem.SYSTEM.write(output) { writeUtf8(SONG) }
             })
-            val file = files.fileFor(address)!!
-            assertNull(files.fileFor("$base/stream/a"), "an ordinary song is sent as it comes")
+            val file = files.fileFor(address, SpottyFlyCastFormat.M4a)!!
+            assertNull(files.fileFor("$base/stream/a", SpottyFlyCastFormat.M4a), "an ordinary song is sent as it comes")
             assertEquals(1, remade)
 
             val relay = SpottyFlyCastRelay(client)
@@ -296,6 +300,66 @@ class SpottyFlyCastTest {
         // The one offset still points at the first byte of the audio.
         assertContentEquals(start + index(start.size + index(0).size + 8) + audio, moved)
         assertContentEquals(moved, indexFirst(moved))
+    }
+
+    @Test
+    fun `only what a player lists is tried, best first`() {
+        assertEquals(
+            listOf(SpottyFlyCastFormat.M4a, SpottyFlyCastFormat.Aac, SpottyFlyCastFormat.Flac, SpottyFlyCastFormat.Wav, SpottyFlyCastFormat.SmallAac),
+            castLadder("audio/mp4", emptyList()),
+        )
+        assertEquals(listOf(SpottyFlyCastFormat.Flac, SpottyFlyCastFormat.Wav), castLadder("audio/mp4", listOf("audio/x-wav", "audio/mpeg", "audio/x-flac")))
+        assertEquals(listOf(SpottyFlyCastFormat.Original, SpottyFlyCastFormat.Wav), castLadder("audio/mpeg", listOf("audio/mp3", "audio/wav")))
+        assertEquals(SpottyFlyCastFormat.Original, castLadder("audio/mp4", listOf("audio/mp4"), takesFragmented = true).first())
+        assertEquals("audio/x-flac", spelled("audio/flac", listOf("audio/x-flac")))
+        assertEquals("audio/mpeg", spelled("audio/mpeg", emptyList()))
+    }
+
+    @Test
+    fun `a player that gives up on a song is sent it another way, and the way is remembered`() = server { base, _ ->
+        val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "spottyfly-ladder-${System.nanoTime()}"
+        val sent = mutableListOf<String>()
+        // Takes anything, but only ever plays FLAC; otherwise it buffers and stops, as the Revo did.
+        val renderer = object : SpottyFlyRenderer by FakeRenderer() {
+            var asked = 0
+            override val converts = true
+            override suspend fun formats() = listOf("audio/mp4", "audio/x-flac")
+            override suspend fun load(url: String, contentType: String, title: String, artist: String, artwork: String?) {
+                sent += contentType
+                asked = 0
+            }
+            override suspend fun state() = when {
+                sent.last() == "audio/x-flac" -> SpottyFlyReceiverState.Playing
+                asked++ == 0 -> SpottyFlyReceiverState.Loading
+                else -> SpottyFlyReceiverState.Idle
+            }
+        }
+        val platform = object : SpottyFlyCastPlatform {
+            override val finders = listOf(object : SpottyFlyReceiverFinder {
+                override val prefix = "fake:"
+                override suspend fun find() = emptyList<SpottyFlyReceiver>()
+                override suspend fun open(id: String) = renderer
+            })
+            override fun keepAwake(on: Boolean) = Unit
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val choices = SpottyFlyCastChoices.InMemory()
+        val files = SpottyFlyWholeFiles(client, dir, convert = { _, output, _ -> FileSystem.SYSTEM.write(output) { writeUtf8(SONG) } })
+        val direct = SpottyFlyDirectSpeakers(platform, SpottyFlyCastRelay(client), scope, pollMillis = 10, wholeFiles = files, choices = choices)
+        val song = SpottyFlySong("One", listOf("Band"), null, source = "$base/stream/a")
+        try {
+            assertTrue(direct.play("fake:revo", song))
+            withTimeout(3_000) { while (direct.playback.value?.playing != true) delay(10) }
+            assertEquals(listOf("audio/mp4", "audio/x-flac"), sent)
+            assertEquals(SpottyFlyCastFormat.Flac, choices.get("fake:revo"))
+            sent.clear()
+            assertTrue(direct.play("fake:revo", song))
+            assertEquals(listOf("audio/x-flac"), sent)
+        } finally {
+            direct.stop()
+            scope.cancel()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
     }
 
     @Test

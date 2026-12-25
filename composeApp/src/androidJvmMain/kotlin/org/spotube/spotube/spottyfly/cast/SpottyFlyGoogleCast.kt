@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly.cast
 
+import kotlin.coroutines.cancellation.CancellationException
+import co.touchlab.kermit.Logger
 import io.github.biolend83.castwire.CastDevice
 import io.github.biolend83.castwire.CastMedia
 import io.github.biolend83.castwire.CastSession
@@ -29,11 +31,28 @@ class SpottyFlyGoogleCastFinder(private val castwire: Castwire = Castwire()) : S
     override suspend fun open(id: String): SpottyFlyRenderer {
         val device = devices[id] ?: error("That player is no longer there")
         val local = withContext(Dispatchers.IO) { addressToward(device.host) }
-        return CastRenderer(castwire.connect(device), local)
+        // A TV waking up can be too slow to start its player the first time.
+        val session = try {
+            castwire.connect(device)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.withTag("SpottyFly").w(e) { "Couldn't connect to ${device.name}; trying once more" }
+            castwire.connect(device)
+        }
+        return CastRenderer(session, local)
     }
 }
 
 private class CastRenderer(private val session: CastSession, override val localAddress: String) : SpottyFlyRenderer {
+    override val converts = true
+    override val takesFragmented = true
+
+    // A Cast device can't be asked; this is what Google's standard player is documented to play.
+    override suspend fun formats() = listOf(
+        "audio/mp4", "audio/mpeg", "audio/aac", "audio/flac", "audio/wav", "audio/webm", "audio/ogg",
+    )
+
     override suspend fun load(url: String, contentType: String, title: String, artist: String, artwork: String?) {
         // Our own relay serves the song, so Castwire's isn't used.
         session.load(

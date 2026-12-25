@@ -39,13 +39,17 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.random.Random
 
+/** Seekable by byte range, sent as it is, and fine to stream: what DLNA players look for. */
+internal const val DLNA_FEATURES = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
+
 /**
  * Hands the songs being cast to the receiver. The app's own song server answers only this phone (and
  * also carries remote control), so it isn't opened to the network; this serves nothing but the songs
  * it was asked to, under addresses that can't be guessed, and only while casting.
  */
 class SpottyFlyCastRelay(private val client: HttpClient) {
-    private val songs = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** Token to the song's source and the type to call it. */
+    private val songs = MutableStateFlow<Map<String, Pair<String, String>>>(emptyMap())
     private var server: EmbeddedServer<*, *>? = null
     private var port = 0
     private val starting = Mutex()
@@ -69,13 +73,14 @@ class SpottyFlyCastRelay(private val client: HttpClient) {
         start()
         val token = Random.Default.nextBytes(16).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
         // The one playing and the one before are enough; older addresses stop working.
-        songs.update { held -> held.entries.toList().takeLast(1).associate { it.key to it.value } + (token to source) }
+        songs.update { held -> held.entries.toList().takeLast(1).associate { it.key to it.value } + (token to (source to contentType)) }
         val extension = when (contentType) {
             "audio/mp4" -> "m4a"
             "audio/webm" -> "webm"
             "audio/ogg", "audio/opus" -> "ogg"
             "audio/flac", "audio/x-flac" -> "flac"
-            "audio/wav", "audio/x-wav" -> "wav"
+            "audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave" -> "wav"
+            "audio/aac", "audio/vnd.dlna.adts", "audio/x-aac", "audio/aacp" -> "aac"
             else -> "mp3"
         }
         val written = if (':' in host) "[$host]" else host
@@ -102,7 +107,7 @@ class SpottyFlyCastRelay(private val client: HttpClient) {
     }
 
     private suspend fun serve(call: ApplicationCall) {
-        val source = songs.value[call.parameters["file"]?.substringBefore('.')]
+        val (source, contentType) = songs.value[call.parameters["file"]?.substringBefore('.')]
             ?: return call.respond(HttpStatusCode.NotFound)
         val headOnly = call.request.httpMethod == HttpMethod.Head
         // For the troubleshooting log: a receiver that never asks can't reach the phone.
@@ -110,7 +115,7 @@ class SpottyFlyCastRelay(private val client: HttpClient) {
             "The receiver asked for a song: ${call.request.httpMethod.value} range=${call.request.headers[HttpHeaders.Range]} " +
                 "as ${call.request.headers[HttpHeaders.UserAgent]}"
         }
-        if (!source.startsWith("http")) return serveFile(call, source.toPath())
+        if (!source.startsWith("http")) return serveFile(call, source.toPath(), ContentType.parse(contentType))
         client.prepareRequest(source) {
             method = call.request.httpMethod
             call.request.headers[HttpHeaders.Range]?.let { header(HttpHeaders.Range, it) }
@@ -120,8 +125,9 @@ class SpottyFlyCastRelay(private val client: HttpClient) {
             }
             // What DLNA receivers expect to see on something they can seek in.
             call.response.header("transferMode.dlna.org", "Streaming")
-            call.response.header("contentFeatures.dlna.org", "DLNA.ORG_OP=01;DLNA.ORG_CI=0")
-            val type = response.headers[HttpHeaders.ContentType]?.let(ContentType::parse)
+            call.response.header("contentFeatures.dlna.org", DLNA_FEATURES)
+            val type = if (response.status.value in 200..299) ContentType.parse(contentType)
+            else response.headers[HttpHeaders.ContentType]?.let(ContentType::parse)
             Logger.withTag("SpottyFly").i {
                 "Answering the receiver: ${response.status.value}, $type, ${response.contentLength()} bytes"
             }
@@ -138,7 +144,7 @@ class SpottyFlyCastRelay(private val client: HttpClient) {
     }
 
     /** An ordinary M4A made on this phone, whole or the part asked for. */
-    private suspend fun serveFile(call: ApplicationCall, file: Path) {
+    private suspend fun serveFile(call: ApplicationCall, file: Path, type: ContentType) {
         val size = FileSystem.SYSTEM.metadataOrNull(file)?.size ?: return call.respond(HttpStatusCode.NotFound)
         val asked = call.request.headers[HttpHeaders.Range]?.let { Regex("bytes=(\\d*)-(\\d*)").matchEntire(it.trim()) }
         val first = asked?.groupValues?.get(1)?.toLongOrNull()
@@ -153,11 +159,10 @@ class SpottyFlyCastRelay(private val client: HttpClient) {
         }
         val status = if (part) HttpStatusCode.PartialContent else HttpStatusCode.OK
         val length = to - from + 1
-        val type = ContentType("audio", "mp4")
         call.response.header(HttpHeaders.AcceptRanges, "bytes")
         if (part) call.response.header(HttpHeaders.ContentRange, "bytes $from-$to/$size")
         call.response.header("transferMode.dlna.org", "Streaming")
-        call.response.header("contentFeatures.dlna.org", "DLNA.ORG_OP=01;DLNA.ORG_CI=0")
+        call.response.header("contentFeatures.dlna.org", DLNA_FEATURES)
         Logger.withTag("SpottyFly").i { "Answering the receiver: ${status.value}, $type, $length of $size bytes" }
         if (call.request.httpMethod == HttpMethod.Head) {
             call.response.header(HttpHeaders.ContentLength, length.toString())

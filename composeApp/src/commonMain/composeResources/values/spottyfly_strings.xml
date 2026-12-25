@@ -92,6 +92,7 @@
     <string name="spottyfly_bluetooth_help">Pair or connect a speaker, including an Echo</string>
     <string name="spottyfly_devices_assistant">Music Assistant</string>
     <string name="spottyfly_playing_on">Playing on %1$s</string>
+    <string name="spottyfly_connected_to">Connected to %1$s</string>
     <string name="spottyfly_assistant_setup">To see your speakers, add the Music Assistant address and token in Settings.</string>
     <string name="spottyfly_assistant_unreachable">Music Assistant can't be reached. Check you are on your home Wi-Fi and the address is right.</string>
     <string name="spottyfly_assistant_refused">Music Assistant refused the token. Make a new one and paste it in Settings.</string>

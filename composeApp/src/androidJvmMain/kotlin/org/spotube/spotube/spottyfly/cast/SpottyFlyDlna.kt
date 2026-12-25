@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly.cast
 
+import kotlinx.coroutines.delay
 import co.touchlab.kermit.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -26,6 +27,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 private const val TRANSPORT = "urn:schemas-upnp-org:service:AVTransport:1"
 private const val RENDERING = "urn:schemas-upnp-org:service:RenderingControl:1"
+private const val MANAGER = "urn:schemas-upnp-org:service:ConnectionManager:1"
 
 internal data class DlnaDevice(
     val id: String,
@@ -35,6 +37,8 @@ internal data class DlnaDevice(
     val rendering: String?,
     /** Maker and model, for the troubleshooting log. */
     val model: String = "",
+    /** Where it says which formats it plays. */
+    val manager: String? = null,
 )
 
 internal fun xmlEscape(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -75,6 +79,7 @@ internal fun dlnaDevice(description: String, location: String): DlnaDevice? {
         host = host,
         transport = transport,
         rendering = control(RENDERING),
+        manager = control(MANAGER),
         model = listOfNotNull(root.text("manufacturer"), root.text("modelName"), root.text("modelNumber")).joinToString(" "),
     )
 }
@@ -86,10 +91,16 @@ internal class DlnaRenderer(
     override val localAddress: String,
 ) : SpottyFlyRenderer {
 
-    private suspend fun call(url: String, service: String, action: String, arguments: String = ""): Element {
+    private suspend fun call(
+        url: String,
+        service: String,
+        action: String,
+        arguments: String = "",
+        instance: Boolean = true,
+    ): Element {
         val body = """<?xml version="1.0" encoding="utf-8"?>""" +
             """<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">""" +
-            """<s:Body><u:$action xmlns:u="$service"><InstanceID>0</InstanceID>$arguments</u:$action></s:Body></s:Envelope>"""
+            """<s:Body><u:$action xmlns:u="$service">${if (instance) "<InstanceID>0</InstanceID>" else ""}$arguments</u:$action></s:Body></s:Envelope>"""
         val response = client.post(url) {
             header("SOAPAction", "\"$service#$action\"")
             header(HttpHeaders.ContentType, "text/xml; charset=\"utf-8\"")
@@ -108,7 +119,18 @@ internal class DlnaRenderer(
     // Many amps and TVs take MP3, AAC and FLAC but not the Opus that streaming services favour.
     override fun plays(contentType: String) = contentType !in setOf("audio/webm", "audio/ogg", "audio/opus")
 
-    override val needsWholeFile = true
+    override val converts = true
+
+    private var accepted: List<String>? = null
+
+    override suspend fun formats(): List<String> = accepted ?: device.manager?.let { url ->
+        val sink = call(url, MANAGER, "GetProtocolInfo", instance = false).text("Sink").orEmpty()
+        // Entries are "http-get:*:audio/mpeg:extras".
+        sink.split(',').mapNotNull { it.split(':').getOrNull(2)?.trim()?.lowercase() }.distinct().also {
+            accepted = it
+            Logger.withTag("SpottyFly").i { "The DLNA player says it plays: ${it.joinToString()}" }
+        }
+    }.orEmpty()
 
     private var lastHeard: String? = null
 
@@ -123,7 +145,7 @@ internal class DlnaRenderer(
             """<item id="0" parentID="-1" restricted="1"><dc:title>${xmlEscape(title)}</dc:title>""" +
             """<upnp:artist>${xmlEscape(artist)}</upnp:artist><dc:creator>${xmlEscape(artist)}</dc:creator>$art""" +
             """<upnp:class>object.item.audioItem.musicTrack</upnp:class>""" +
-            """<res protocolInfo="http-get:*:$contentType:DLNA.ORG_OP=01">${xmlEscape(url)}</res></item></DIDL-Lite>"""
+            """<res protocolInfo="http-get:*:$contentType:$DLNA_FEATURES">${xmlEscape(url)}</res></item></DIDL-Lite>"""
         reached = 0
         length = 0
         lastHeard = null
@@ -141,7 +163,19 @@ internal class DlnaRenderer(
         Logger.withTag("SpottyFly").i { "The DLNA player accepted the song and the order to play" }
     }
 
-    override suspend fun play() { transport("Play", "<Speed>1</Speed>") }
+    override suspend fun play() {
+        // "Transport is locked": busy with the song just given to it. Worth asking again.
+        repeat(3) {
+            try {
+                transport("Play", "<Speed>1</Speed>")
+                return
+            } catch (e: IllegalStateException) {
+                if ("UPnP error 705" !in e.message.orEmpty()) throw e
+                delay(700)
+            }
+        }
+        transport("Play", "<Speed>1</Speed>")
+    }
     override suspend fun pause() { transport("Pause") }
     override suspend fun stop() { transport("Stop") }
 

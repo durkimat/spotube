@@ -28,8 +28,12 @@ interface SpottyFlyRenderer {
     val localAddress: String
     /** Whether it can be expected to play this kind of audio. */
     fun plays(contentType: String): Boolean = true
-    /** Whether an MP4 has to be an ordinary one, not the fragmented kind that streaming services send. */
-    val needsWholeFile: Boolean get() = false
+    /** Whether songs may be converted on the phone to suit it, moving on to another form if it won't play one. */
+    val converts: Boolean get() = false
+    /** Whether it plays the fragmented MP4 that streaming services send. */
+    val takesFragmented: Boolean get() = false
+    /** The content types it says it plays; empty if it doesn't say. */
+    suspend fun formats(): List<String> = emptyList()
     suspend fun load(url: String, contentType: String, title: String, artist: String, artwork: String?)
     suspend fun play()
     suspend fun pause()

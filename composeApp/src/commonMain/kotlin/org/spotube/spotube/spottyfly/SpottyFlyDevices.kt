@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import spotube.composeapp.generated.resources.spottyfly_connected_to
 import org.spotube.spotube.core.discovery.rememberLocalNetworkPermissionRequester
 import org.spotube.millennium.composables.MillenniumDialogHeader
 import org.spotube.millennium.composables.MillenniumDialogTitle
@@ -184,6 +185,17 @@ internal fun SpottyFlyDevicesButton() {
     if (open) SpottyFlyDevicesDialog { open = false }
 }
 
+/** "Playing on" the speaker in use, or "Connected to" it while nothing is sounding; null for the phone. */
+@Composable
+internal fun speakerLine(name: String? = null): String? {
+    val speakers: SpottyFlySpeakers = koinInject()
+    val state by speakers.state.collectAsState()
+    val remote by speakers.remote.collectAsState()
+    val speaker = name ?: state.activeSpeaker?.name ?: return null
+    val playing = remote?.playing ?: (state.activeSpeaker?.playing == true)
+    return stringResource(if (playing) Res.string.spottyfly_playing_on else Res.string.spottyfly_connected_to, speaker)
+}
+
 /** Above the tabs while a speaker is in use, so a paused phone isn't a puzzle. */
 @Composable
 internal fun SpottyFlySpeakerBanner() {
@@ -197,7 +209,7 @@ internal fun SpottyFlySpeakerBanner() {
     if (!playerOpen) shown = state.activeSpeaker?.name
     shown?.let { name ->
         Words(
-            stringResource(Res.string.spottyfly_playing_on, name), 12,
+            speakerLine(name).orEmpty(), 12,
             Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = rowSpace(8.dp)),
             color = MillenniumTheme.colors.accent, weight = FontWeight.Bold,
         )

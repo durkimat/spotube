@@ -64,6 +64,23 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
         _sources.value = value
     }
 
+    private val castFormats = dir / "cast_formats"
+
+    private fun readCastFormats(): Map<String, String> =
+        if (!fileSystem.exists(castFormats)) emptyMap()
+        else fileSystem.read(castFormats) { readUtf8() }.lines()
+            .filter { '\t' in it }
+            .associate { it.substringBefore('\t') to it.substringAfter('\t') }
+
+    /** The form of song that worked on a DLNA player, by name of the form. */
+    fun castFormat(player: String): String? = readCastFormats()[player]
+
+    fun setCastFormat(player: String, format: String) {
+        val all = readCastFormats() + (player to format)
+        fileSystem.createDirectories(dir)
+        fileSystem.write(castFormats) { writeUtf8(all.entries.joinToString("\n") { "${it.key}\t${it.value}" }) }
+    }
+
     private val lyricsList = dir / "lyrics_sources"
     private val _lyricsSources = MutableStateFlow(
         if (fileSystem.exists(lyricsList)) fileSystem.read(lyricsList) { readUtf8() }.lines()
