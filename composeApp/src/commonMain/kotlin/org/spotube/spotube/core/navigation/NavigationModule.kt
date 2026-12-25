@@ -76,6 +76,10 @@ sealed interface Routes : NavKey {
     @Serializable
     data object Lyrics : Routes
 
+    /** SpottyFly: live radio, podcasts and audiobooks. */
+    @Serializable
+    data object Broadcast : Routes
+
     @Serializable
     data class Playlist(val playlistId: String) : Routes
 
@@ -218,6 +222,9 @@ val navigationModule = module {
                 audioPlayer = get(),
                 navigationCommands = get())
         }
+    }
+    navigation<Routes.Broadcast> {
+        org.spotube.spotube.spottyfly.SpottyFlyBroadcastScreen()
     }
     navigation<Routes.Lyrics> {
         LyricsScreen(viewModel = koinViewModel())

@@ -19,6 +19,7 @@ package org.spotube.spotube.core.discovery
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -26,23 +27,23 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 
 /**
- * On Android 13+ (and especially 16+ where it became a runtime permission),
- * mDNS/NSD discovery requires `NEARBY_WIFI_DEVICES`. Requests it when the
- * returned lambda is invoked; the caller decides when (e.g. first visit to the
- * Devices screen).
+ * Android 17 blocks the local network without `ACCESS_LOCAL_NETWORK`; before that, discovery asks for
+ * `NEARBY_WIFI_DEVICES`. Requested when the returned lambda is invoked; [onGranted] runs if the answer is yes.
  */
 @Composable
-actual fun rememberLocalNetworkPermissionRequester(): () -> Unit {
+actual fun rememberLocalNetworkPermissionRequester(onGranted: () -> Unit): () -> Unit {
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()) { /* result is picked up by discovery/advertising retry loops */ }
+        ActivityResultContracts.RequestPermission()) { granted -> if (granted) onGranted() }
 
     return {
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            launcher.launch(Manifest.permission.NEARBY_WIFI_DEVICES)
+        val permission = when {
+            Build.VERSION.SDK_INT >= 37 -> "android.permission.ACCESS_LOCAL_NETWORK"
+            Build.VERSION.SDK_INT >= 33 -> Manifest.permission.NEARBY_WIFI_DEVICES
+            else -> null
         }
+        if (permission != null &&
+            ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
+        ) launcher.launch(permission)
     }
 }

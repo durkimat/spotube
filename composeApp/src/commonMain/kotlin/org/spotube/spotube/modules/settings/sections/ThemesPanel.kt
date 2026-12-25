@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.modules.settings.sections
 
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.spottyfly.SettingSlider
 import org.spotube.spotube.core.ui.theming.appPanelBrush
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -533,7 +535,9 @@ private fun ThemeParameterControl(p: ThemeParamUi, onChange: (String) -> Unit) {
                     Text(shown, style = AppTheme.typography.labelMedium, color = AppTheme.colors.onSurfaceVariant)
                 }
                 val steps = (((p.max - p.min) / p.step).toInt() - 1).coerceAtLeast(0)
-                MillenniumSlider(
+                if (LocalSpottyFly.current != null) SettingSlider(
+                    (p.value.toFloatOrNull() ?: p.min).coerceIn(p.min, p.max), p.min..p.max, p.step, p.label,
+                ) { onChange(it.toString()) } else MillenniumSlider(
                     value = (p.value.toFloatOrNull() ?: p.min).coerceIn(p.min, p.max),
                     onValueChange = { onChange(it.toString()) },
                     label = p.label,

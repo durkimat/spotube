@@ -178,7 +178,9 @@ class TrackAnalysisService(
         val key = entry.analysisKey()
         if (key in failed) return
         val location: Pair<String, Long?>? = when (entry) {
-            is QueueEntry.LocalTrack -> entry.url to localFileSize(entry.url)
+            // SpottyFly: a station or episode is a "local" entry with a web address. Measuring one would
+            // download it whole, and a live station never ends.
+            is QueueEntry.LocalTrack -> if (entry.url.startsWith("http")) null else entry.url to localFileSize(entry.url)
             is QueueEntry.StreamingTrack -> cacheManager.findCachedEntry(entry.track.id)
                 ?.let { (path, cacheEntry) -> path.toString() to cacheEntry.sizeBytes }
         }

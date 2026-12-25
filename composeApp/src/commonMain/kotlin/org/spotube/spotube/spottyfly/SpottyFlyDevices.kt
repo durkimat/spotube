@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.core.discovery.rememberLocalNetworkPermissionRequester
 import org.spotube.millennium.composables.MillenniumDialogHeader
 import org.spotube.millennium.composables.MillenniumDialogTitle
 import org.spotube.millennium.composables.MillenniumDialogClose
@@ -43,7 +44,13 @@ internal fun SpottyFlyDevicesDialog(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val colors = MillenniumTheme.colors
     LaunchedEffect(configured) { speakers.refresh() }
-    LaunchedEffect(Unit) { speakers.scan() }
+    // Nothing on the network can be found without this permission; search again as soon as it is given.
+    val permissionScope = rememberCoroutineScope()
+    val askForNetwork = rememberLocalNetworkPermissionRequester { permissionScope.launch { speakers.scan() } }
+    LaunchedEffect(Unit) {
+        askForNetwork()
+        speakers.scan()
+    }
 
     MillenniumDialog(visible = true, onDismissRequest = onDismiss) {
         MillenniumDialogHeader {

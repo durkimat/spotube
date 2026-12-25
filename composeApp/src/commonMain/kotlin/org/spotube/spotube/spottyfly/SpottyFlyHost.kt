@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.core.discovery.rememberLocalNetworkPermissionRequester
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
@@ -131,6 +133,7 @@ fun SpottyFlyHost(
     val ui = remember { SpottyFlyUi() }
     InstallTheme(prefs, enabled)
     val calm = rememberCalmStyle(active)
+    SystemBarIcons(MillenniumTheme.colors.background.luminance() > 0.5f)
     CompositionLocalProvider(
         LocalSpottyFly provides ui.takeIf { active },
         LocalCalm provides calm,
@@ -169,6 +172,14 @@ private fun InstallTheme(prefs: SpottyFlyPrefs, enabled: Boolean) {
             Logger.withTag("SpottyFly").w(e) { "Couldn't add the Calm Glass theme" }
         }
     }
+    // Home servers and speakers are unreachable on Android 17 without it, so it is asked for once at the start.
+    val askForNetwork = rememberLocalNetworkPermissionRequester()
+    LaunchedEffect(enabled) {
+        if (enabled && !prefs.askedForNetwork) {
+            prefs.askedForNetwork = true
+            askForNetwork()
+        }
+    }
     LaunchedEffect(enabled) {
         if (!enabled || prefs.themeInstalled) return@LaunchedEffect
         try {
@@ -200,7 +211,8 @@ private fun rememberCalmStyle(active: Boolean): CalmStyle? {
     val clarity = ((value("glass")?.toFloatOrNull() ?: 75f) / 100f).coerceIn(0f, 1f)
     val bend = ((value("bend")?.toFloatOrNull() ?: 0f) / 100f).coerceIn(0f, 1f)
     val areas = GlassArea.entries.filter { value(it.setting) == "true" }.toSet()
-    return remember(clarity, bend, areas, pages, app) { CalmStyle(clarity, bend, areas, pages, app) }
+    val merge = value("mergeBars") == "true"
+    return remember(clarity, bend, areas, pages, app, merge) { CalmStyle(clarity, bend, areas, pages, app, merge) }
 }
 
 /** The profile picture at the top left of the main tabs; tapping it opens the menu. */
@@ -327,6 +339,7 @@ private fun SideMenu(ui: SpottyFlyUi, prefs: SpottyFlyPrefs) {
                 ui.standardLibrary = true
                 openLibrary(LibraryTab.Playlists)
             }
+            MenuItem(stringResource(Res.string.spottyfly_broadcast)) { open(Routes.Broadcast) }
             MenuItem(stringResource(Res.string.spottyfly_devices)) { open(Routes.Devices) }
             MenuItem(stringResource(Res.string.spottyfly_jam)) { open(Routes.Jam) }
             MenuItem(stringResource(Res.string.spottyfly_plugins)) { open(Routes.Plugins) }

@@ -51,15 +51,16 @@ import org.spotube.millennium.theme.MillenniumTheme
 internal const val CALM_THEME_ID = "calm-glass"
 
 /** Raised whenever the bundled theme file changes, so that installed copies are replaced. */
-internal const val CALM_THEME_VERSION = 2
+internal const val CALM_THEME_VERSION = 3
 
 /** Where glass can go. Each has its own switch in the theme's settings, named [setting]. */
-internal enum class GlassArea(val setting: String) { Bars("glassBars"), TopBar("glassTopBar"), Menus("glassMenus"), SideMenu("glassSideMenu") }
+internal enum class GlassArea(val setting: String) { Bars("glassBars"), TopBar("glassTopBar"), Menus("glassMenus"), SideMenu("glassSideMenu"), Player("glassPlayer") }
 
 /**
  * Present while the Calm Glass theme is the selected one. [clarity] is how see-through its glass is and
  * [bend] how much it bends what's behind it, both 0 to 1. [pages] is what the bottom bars sit over;
- * [app] also includes those bars, for panels that cover them.
+ * [app] also includes those bars, for panels that cover them. [merge] folds the bottom bars into one row
+ * as a list is scrolled.
  */
 internal class CalmStyle(
     val clarity: Float,
@@ -67,6 +68,7 @@ internal class CalmStyle(
     val areas: Set<GlassArea>,
     val pages: HazeState,
     val app: HazeState,
+    val merge: Boolean,
 )
 
 internal val LocalCalm = staticCompositionLocalOf<CalmStyle?> { null }

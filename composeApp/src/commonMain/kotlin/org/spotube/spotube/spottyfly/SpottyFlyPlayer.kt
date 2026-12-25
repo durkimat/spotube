@@ -4,6 +4,25 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.size.Size
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -60,8 +79,12 @@ internal fun SpottyFlyPlayerBody(
     onOpen: (Routes) -> Unit,
 ) {
     val colors = MillenniumTheme.colors
+    val glass = glassOn(GlassArea.Player)
+    val behind = rememberHazeState()
+    CompositionLocalProvider(LocalPlayerGlass provides behind.takeIf { glass }) {
     Box(Modifier.fillMaxSize()) {
-        ColourWash(state.coverModel, Modifier.fillMaxSize(), strength = 0.45f)
+        if (glass) PlayerBackdrop(state.coverModel, Modifier.fillMaxSize().hazeSource(behind))
+        else ColourWash(state.coverModel, Modifier.fillMaxSize(), strength = 0.45f)
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
                 .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
@@ -70,6 +93,7 @@ internal fun SpottyFlyPlayerBody(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RoundButton(
                     SpottyFlyIcons.Down, stringResource(Res.string.player_collapse_content_description),
+                    modifier = Modifier.playerGlass(RoundedCornerShape(22.dp)),
                     onClick = onCollapse,
                 )
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -78,14 +102,20 @@ internal fun SpottyFlyPlayerBody(
                 }
                 RoundButton(
                     SpottyFlyIcons.More, stringResource(Res.string.player_options_content_description),
+                    modifier = Modifier.playerGlass(RoundedCornerShape(22.dp)),
                     onClick = onMore,
                 )
             }
-            Cover(
-                state.coverModel,
-                Modifier.fillMaxWidth().aspectRatio(1f).spottyFlySwipeTracks(!isJamGuest, onNext, onPrevious),
-                RoundedCornerShape(8.dp),
-            )
+            // Tapping the cover swaps it for the analyser and back.
+            var analyser by rememberSaveable { mutableStateOf(false) }
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(1f).artFlightEnd().spottyFlySwipeTracks(!isJamGuest, onNext, onPrevious)
+                    .clickable(remember { MutableInteractionSource() }, indication = null) { analyser = !analyser }
+            ) {
+                if (analyser) SpectrumBars(
+                    Modifier.fillMaxSize().playerGlass(RoundedCornerShape(24.dp), colors.raised).padding(16.dp)
+                ) else Cover(state.coverModel, Modifier.fillMaxSize(), RoundedCornerShape(8.dp))
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Words(state.title, 22, weight = FontWeight.ExtraBold)
@@ -111,11 +141,12 @@ internal fun SpottyFlyPlayerBody(
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Words(formatPlayerTime(state.position), 11, color = colors.muted)
-                    Words(formatPlayerTime(state.displayDuration), 11, color = colors.muted)
+                    Words(if (state.album == LIVE_RADIO) "LIVE" else formatPlayerTime(state.displayDuration), 11, color = colors.muted)
                 }
             }
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth()
+                    .then(if (glass) Modifier.playerGlass(RoundedCornerShape(44.dp)).padding(horizontal = 8.dp, vertical = 6.dp) else Modifier),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -163,7 +194,7 @@ internal fun SpottyFlyPlayerBody(
                 SpottyFlyDevicesButton()
                 Spacer(Modifier.weight(1f))
                 Row(
-                    Modifier.clip(RoundedCornerShape(50)).background(colors.raised).clickable(onClick = onQueue)
+                    Modifier.playerGlass(RoundedCornerShape(50), colors.raised).clip(RoundedCornerShape(50)).clickable(onClick = onQueue)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -176,5 +207,34 @@ internal fun SpottyFlyPlayerBody(
             SpottyFlyPlayerInfo(!isJamGuest, onQueue, onOpen)
             Spacer(Modifier.height(24.dp))
         }
+    }
+    }
+}
+
+/** What the player's glass shows, when the player is glass. */
+private val LocalPlayerGlass = staticCompositionLocalOf<HazeState?> { null }
+
+/** Glass on the full player; without it, [solid] (or nothing). */
+@Composable
+internal fun Modifier.playerGlass(shape: RoundedCornerShape, solid: Color = Color.Transparent): Modifier {
+    val behind = LocalPlayerGlass.current ?: return background(solid, shape)
+    return calmGlass(shape, MillenniumTheme.colors.raised, behind)
+}
+
+/** The cover, large and soft, so that the glass has colour and shape to bend. */
+@Composable
+private fun PlayerBackdrop(model: Any?, modifier: Modifier) {
+    val background = MillenniumTheme.colors.background
+    val context = LocalPlatformContext.current
+    Box(modifier.background(background)) {
+        if (model != null && model != "") AsyncImage(
+            model = ImageRequest.Builder(context).data(model).size(Size(48, 48)).build(),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize().blur(48.dp),
+            contentScale = ContentScale.Crop,
+            filterQuality = FilterQuality.Medium,
+            alpha = 0.7f,
+        )
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, background.copy(alpha = 0.75f)))))
     }
 }
