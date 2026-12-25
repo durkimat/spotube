@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.plugin
 
 import org.koin.core.component.inject
+import org.spotube.spotube.spottyfly.SpottyFlyBackupServices
 import org.spotube.spotube.core.offline.OfflineSnapshots
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -166,6 +167,7 @@ class PluginViewModel(
     private val webViewController: WebViewController,
     private val gitHubRepo: GitHubPluginRepository) : ViewModel(), KoinComponent {
     private val offlineSnapshots: OfflineSnapshots by inject()
+    private val accounts: SpottyFlyBackupServices by inject()
 
 
     private val logger by injectLogger<PluginViewModel>()
@@ -327,9 +329,15 @@ class PluginViewModel(
                 ?.key
             ability?.let { services?.get(it) }
         }.distinctUntilChanged()
-            .flatMapLatest { service ->
-                if (service == null) return@flatMapLatest flowOf(PluginAuthState())
+            .flatMapLatest { selected ->
                 flow {
+                    var service = selected
+                    if (service == null) {
+                        emit(PluginAuthState())
+                        // Only a plugin that can show a page can have an account to sign in to.
+                        if (plugin.isBuiltIn || plugin.capabilities.none { it.name == "WEBVIEW" }) return@flow
+                        service = accounts.one(plugin) ?: return@flow
+                    }
                     val requiresAuth = try {
                         service.use { coreAPI.requiresAuthentication }
                     } catch (e: Exception) {
@@ -570,16 +578,17 @@ class PluginViewModel(
 
     fun login(plugin: PluginEntry) {
         if (plugin.id in _screenState.value.authInProgressIds) return
-        val service = findServiceForPlugin(plugin.id) ?: return
+        val active = findServiceForPlugin(plugin.id)
         trackAuthTask(plugin.id, pluginManager.launchTask {
-            service.use { coreAPI.login() }
+            (active ?: accounts.one(plugin))?.use { coreAPI.login() }
         })
     }
 
     fun logout(plugin: PluginEntry) {
         if (plugin.id in _screenState.value.authInProgressIds) return
-        val service = findServiceForPlugin(plugin.id) ?: return
+        val active = findServiceForPlugin(plugin.id)
         val task = pluginManager.launchTask {
+            val service = active ?: accounts.one(plugin) ?: return@launchTask
             service.use { coreAPI.logout() }
             // Don't show this account's library to whoever signs in next.
             offlineSnapshots.clear(service.pluginId)
@@ -612,6 +621,7 @@ class PluginViewModel(
         viewModelScope.launch {
             try {
                 task.join()
+                if (!task.isCancelled) _screenState.update { it.copy(showInstallSheet = false) }
             } finally {
                 _screenState.update {
                     it.copy(

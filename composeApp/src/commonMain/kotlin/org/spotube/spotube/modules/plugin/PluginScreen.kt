@@ -35,6 +35,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.selection.SelectionContainer
 import com.mikepenz.markdown.m3.Markdown
 import spotube.composeapp.generated.resources.plugin_support_unavailable
+import spotube.composeapp.generated.resources.plugin_action_login
+import spotube.composeapp.generated.resources.plugin_action_logout
 import spotube.composeapp.generated.resources.plugin_action_support
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -272,6 +274,12 @@ internal fun PluginScreenContent(
                 supportText = state.supportText,
                 isLoadingSupport = state.isLoadingSupport,
                 onRemove = if (state.pluginInfoRemovable) viewModel::removeShownPlugin else null,
+                account = state.plugins.firstOrNull { it.plugin.id == plugin.id }?.authState,
+                onAccount = { signedIn ->
+                    // Closed first, so the sign-in page isn't hidden behind this sheet.
+                    viewModel.dismissPluginInfo()
+                    if (signedIn) viewModel.logout(plugin) else viewModel.login(plugin)
+                },
                 onDismiss = { viewModel.dismissPluginInfo() }
             )
         }
@@ -362,6 +370,7 @@ internal fun PluginScreenContent(
                                         .fillMaxWidth()
                                         .let { if (!onboarding) it.pluginTutorialTarget(PluginTutorialTarget.DEFAULT_PLUGINS_SECTION) else it },
                                     selections = data.abilitySelections,
+                                    installed = data.plugins,
                                     onSelected = { ability, plugin ->
                                         viewModel.selectPlugin(ability, plugin)
                                     },
@@ -729,6 +738,8 @@ private fun PluginInfoDialog(
     supportText: String?,
     isLoadingSupport: Boolean,
     onRemove: (() -> Unit)?,
+    account: PluginAuthState?,
+    onAccount: (signedIn: Boolean) -> Unit,
     onDismiss: () -> Unit) {
     AdaptiveDialogBottomSheet(
         onDismiss = onDismiss,
@@ -777,6 +788,16 @@ private fun PluginInfoDialog(
                         modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
                         style = AppTheme.typography.bodySmall,
                         color = AppTheme.colors.onSurfaceVariant)
+                }
+            }
+
+            if (account?.requiresAuth == true) {
+                MillenniumButton(
+                    onClick = { onAccount(account.isLoggedIn) },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = if (account.isLoggedIn) MillenniumButtonStyle.Secondary else MillenniumButtonStyle.Primary) {
+                    Text(stringResource(
+                        if (account.isLoggedIn) Res.string.plugin_action_logout else Res.string.plugin_action_login))
                 }
             }
 

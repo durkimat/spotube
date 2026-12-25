@@ -711,7 +711,7 @@ class DeviceAudioPlayerQueue(
     private suspend fun resolveMediaItems(entries: List<QueueEntry>): List<Pair<MediaItem, QueueEntry>> {
         val needsPort = entries.any { it is QueueEntry.StreamingTrack && it.url.isBlank() }
         val port = if (needsPort) {
-            ActiveProxyPort.value ?: settingsProvider.settingsState.mapNotNull { it?.playbackProxyServerPort }.first()
+            ActiveProxyPort.await() ?: settingsProvider.settingsState.mapNotNull { it?.playbackProxyServerPort }.first()
         } else {
             null
         }
@@ -859,7 +859,7 @@ class DeviceAudioPlayerQueue(
 
     private suspend fun buildStreamingUrl(trackId: String, protocol: StreamProtocol, cachedPort: Int? = null): String {
         val port: Int = cachedPort
-            ?: ActiveProxyPort.value
+            ?: ActiveProxyPort.await()
             ?: settingsProvider.settingsState.mapNotNull { it?.playbackProxyServerPort }.first()
         val baseUrl = "http://127.0.0.1:$port"
         return when (protocol) {

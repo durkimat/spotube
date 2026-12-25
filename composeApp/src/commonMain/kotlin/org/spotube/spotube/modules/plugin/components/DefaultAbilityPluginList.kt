@@ -87,6 +87,8 @@ import org.spotube.spotube.core.ui.component.AdaptiveMenuItem
 import org.spotube.spotube.core.ui.component.HeaderDisplayMode
 import org.spotube.spotube.modules.plugin.AbilitySelection
 import org.spotube.spotube.modules.plugin.PluginAbility
+import org.spotube.spotube.modules.plugin.PluginListItem
+import org.spotube.spotube.spottyfly.SpottyFlyAudioSources
 import org.spotube.spotube.modules.plugin.PluginEntry
 import org.spotube.spotube.resources.iconsax.Iconsax
 import org.spotube.spotube.resources.iconsax.IconsaxArrowDown4
@@ -170,11 +172,15 @@ internal fun DefaultAbilityPluginList(
     onLogin: (PluginEntry) -> Unit,
     onLogout: (PluginEntry) -> Unit,
     onConfigure: (PluginEntry) -> Unit,
-    modifier: Modifier = Modifier) {
+    modifier: Modifier = Modifier,
+    installed: List<PluginListItem> = emptyList()) {
     PluginListPanel(modifier = modifier) {
         selections.forEachIndexed { index, selection ->
             if (index > 0) PluginRowSeparator()
-            DefaultAbilityPluginRow(
+            // Several audio sources can be used at once, so that job is an ordered list.
+            if (selection.ability == PluginAbility.AUDIO && selection.plugins.isNotEmpty()) {
+                SpottyFlyAudioSources(installed, onLogin)
+            } else DefaultAbilityPluginRow(
                 selection = selection,
                 onSelected = { onSelected(selection.ability, it) },
                 onLogin = onLogin,

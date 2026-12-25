@@ -13,6 +13,7 @@ import org.spotube.spotube.core.ui.theming.AppTheme
 import com.composeunstyled.Text
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import org.spotube.spotube.modules.settings.components.SelectionSettingCard
 import androidx.compose.ui.Modifier
@@ -21,6 +22,9 @@ import org.spotube.spotube.modules.plugin.PluginAbility
 import org.spotube.spotube.modules.plugin.PluginManager
 import org.spotube.spotube.modules.plugin.PluginManagerStates
 import org.jetbrains.compose.resources.stringResource
+import org.spotube.millennium.composables.MillenniumButton
+import org.spotube.spotube.modules.plugin.PluginEntry
+import org.spotube.spotube.modules.plugin.PluginListItem
 import spotube.composeapp.generated.resources.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.collectAsState
@@ -108,6 +112,25 @@ internal fun LazyListScope.spottyFlySettingsSection() {
     )
 }
 
+/** The ordered sources on the plugins page, with a sign-in button for any that still needs one. */
+@Composable
+internal fun SpottyFlyAudioSources(installed: List<PluginListItem>, onLogin: (PluginEntry) -> Unit) {
+    Column {
+        MusicSources()
+        val on = koinInject<SpottyFlyPrefs>().sources.collectAsState().value
+        installed.filter { item ->
+            item.authState.requiresAuth && !item.authState.isLoggedIn && PluginAbility.AUDIO in item.plugin.abilities &&
+                (on == null || on.any { it.id == item.plugin.id && it.on })
+        }.forEach { item ->
+            MillenniumButton(
+                onClick = { onLogin(item.plugin) },
+                loading = item.isAuthInProgress,
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            ) { Text(stringResource(Res.string.spottyfly_sign_in_to, item.plugin.name)) }
+        }
+    }
+}
+
 /** The music sources, dragged into order of preference. */
 @Composable
 private fun MusicSources() {
@@ -125,6 +148,14 @@ private fun MusicSources() {
         .map { SpottyFlySource(it.id, false) }
     // A source picked on the plugins page leads the list.
     rows.firstOrNull { it.id == main }?.let { rows = listOf(it.copy(on = true)) + (rows - it) }
+
+    // With nothing selected (the first source was removed, say) the list's first one takes over.
+    val lead = rows.firstOrNull { it.on }?.id
+    LaunchedEffect(main, lead) {
+        if (main == null) installed.firstOrNull { it.id == lead }?.let {
+            plugins.setSelectedPlugin(PluginAbility.AUDIO, it)
+        }
+    }
 
     fun save(value: List<SpottyFlySource>) {
         if (value.none { it.on }) return

@@ -364,6 +364,8 @@ val sharedModules = module {
     }
     singleOf(::CacheManager)
     singleOf(::AlternativeTracksRepository)
+    // Said here, before anything is built, so the restored queue waits for the proxy's port.
+    org.spotube.spotube.core.server.ActiveProxyPort.expected = true
     singleOf(::LocalServer) withOptions {
         createdAtStart()
     }

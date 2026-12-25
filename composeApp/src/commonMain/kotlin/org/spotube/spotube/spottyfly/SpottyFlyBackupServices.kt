@@ -9,39 +9,60 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.spotube.spotube.modules.plugin.PluginAbility
+import org.spotube.spotube.modules.plugin.PluginEntry
 import org.spotube.spotube.core.zipline.PluginService
 import org.spotube.spotube.modules.plugin.PluginManager
 import org.spotube.spotube.modules.plugin.PluginManagerStates
 
-/** Keeps the backup audio plugins running; Spotube itself only runs the selected ones. */
-internal class SpottyFlyBackupServices(private val plugins: PluginManager) {
+/**
+ * Runs the plugins Spotube doesn't: it only runs the selected ones, but backup sources must answer
+ * too, and a plugin has to be running before it can be signed in to.
+ */
+class SpottyFlyBackupServices(private val plugins: PluginManager) {
     private val lock = Mutex()
     private val started = HashMap<Pair<String, Long>, PluginService>()
 
     suspend fun get(ids: List<String>): List<PluginService> = lock.withLock {
         val state = plugins.state.value as? PluginManagerStates.Data ?: return emptyList()
-        val wanted = ids.mapNotNull { id ->
+        dropStale(state)
+        ids.mapNotNull { id ->
             state.plugins.firstOrNull { it.id == id && PluginAbility.AUDIO in it.abilities }
+                ?.let { running(it, state) }
         }
-        // Switched off, removed or updated: stop the old copy.
-        val keys = wanted.mapTo(HashSet()) { it.id to state.generation }
-        started.keys.filter { it !in keys }.forEach { key ->
+    }
+
+    /** A running copy of [plugin], whether or not it is selected for anything. */
+    suspend fun one(plugin: PluginEntry): PluginService? = lock.withLock {
+        val state = plugins.state.value as? PluginManagerStates.Data ?: return null
+        dropStale(state)
+        running(plugin, state)
+    }
+
+    /** Stops copies of plugins that have since been removed or replaced. */
+    private suspend fun dropStale(state: PluginManagerStates.Data) {
+        val installed = state.plugins.mapTo(HashSet()) { it.id }
+        started.keys.filter { (id, generation) -> generation != state.generation || id !in installed }
+            .forEach { key -> runCatching { started.remove(key)?.stop() } }
+    }
+
+    private suspend fun running(plugin: PluginEntry, state: PluginManagerStates.Data): PluginService? {
+        val key = plugin.id to state.generation
+        plugins.ziplineServices.value?.values?.firstOrNull { it?.pluginId == plugin.id }?.let { active ->
+            // Our own copy would not see a sign-in made on the selected one.
             runCatching { started.remove(key)?.stop() }
+            return active
         }
-        wanted.mapNotNull { plugin ->
-            plugins.ziplineServices.value?.values?.firstOrNull { it?.pluginId == plugin.id }
-                ?: started[plugin.id to state.generation]
-                ?: try {
-                    plugins.createService(plugin).also {
-                        it.start()
-                        started[plugin.id to state.generation] = it
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Logger.withTag("SpottyFly").w(e) { "Couldn't start the backup source ${plugin.name}" }
-                    null
-                }
+        started[key]?.let { return it }
+        return try {
+            plugins.createService(plugin).also {
+                it.start()
+                started[key] = it
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.withTag("SpottyFly").w(e) { "Couldn't start the plugin ${plugin.name}" }
+            null
         }
     }
 }

@@ -48,9 +48,10 @@ val spottyFlyModule = module {
         }
         index
     }
+    single { SpottyFlyBackupServices(get()) }
     single {
         val prefs = get<SpottyFlyPrefs>()
-        val extras = SpottyFlyBackupServices(get())
+        val extras = get<SpottyFlyBackupServices>()
         val network = get<NetworkMonitor>()
         val device = getOrNull<SpottyFlyDevice>()
         SpottyFlySources(
