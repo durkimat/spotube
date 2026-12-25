@@ -174,18 +174,25 @@ internal fun DefaultAbilityPluginList(
     onConfigure: (PluginEntry) -> Unit,
     modifier: Modifier = Modifier,
     installed: List<PluginListItem> = emptyList()) {
-    PluginListPanel(modifier = modifier) {
-        selections.forEachIndexed { index, selection ->
-            if (index > 0) PluginRowSeparator()
-            // SpottyFly: libraries are combined and music and lyrics sources back each other up, in order.
-            if (selection.ability != PluginAbility.SCROBBLE && selection.plugins.isNotEmpty()) {
-                SpottyFlyOrderedSources(selection.ability, installed, onLogin)
-            } else DefaultAbilityPluginRow(
-                selection = selection,
-                onSelected = { onSelected(selection.ability, it) },
-                onLogin = onLogin,
-                onLogout = onLogout,
-                onConfigure = onConfigure)
+    // SpottyFly: scrobbling reports what you play and supplies nothing, so it gets a panel of its
+    // own, apart from the sources.
+    val (scrobble, sources) = selections.partition { it.ability == PluginAbility.SCROBBLE }
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        listOf(sources, scrobble).filter { it.isNotEmpty() }.forEach { group ->
+            PluginListPanel {
+                group.forEachIndexed { index, selection ->
+                    if (index > 0) PluginRowSeparator()
+                    // SpottyFly: libraries are combined and music and lyrics sources back each other up, in order.
+                    if (selection.ability != PluginAbility.SCROBBLE && selection.plugins.isNotEmpty()) {
+                        SpottyFlyOrderedSources(selection.ability, installed, onLogin)
+                    } else DefaultAbilityPluginRow(
+                        selection = selection,
+                        onSelected = { onSelected(selection.ability, it) },
+                        onLogin = onLogin,
+                        onLogout = onLogout,
+                        onConfigure = onConfigure)
+                }
+            }
         }
     }
 }
