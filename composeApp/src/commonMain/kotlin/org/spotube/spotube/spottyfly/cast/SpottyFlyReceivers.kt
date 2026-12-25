@@ -24,6 +24,8 @@ data class SpottyFlyRemotePlayback(
 interface SpottyFlyRenderer {
     /** This phone's address as the receiver sees it, for handing it songs. */
     val localAddress: String
+    /** Whether it can be expected to play this kind of audio. */
+    fun plays(contentType: String): Boolean = true
     suspend fun load(url: String, contentType: String, title: String, artist: String, artwork: String?)
     suspend fun play()
     suspend fun pause()

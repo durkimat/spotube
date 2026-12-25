@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly.cast
 
+import co.touchlab.kermit.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.head
 import io.ktor.client.request.header
@@ -98,6 +99,10 @@ class SpottyFlyCastRelay(private val client: HttpClient) {
         val source = songs.value[call.parameters["file"]?.substringBefore('.')]
             ?: return call.respond(HttpStatusCode.NotFound)
         val headOnly = call.request.httpMethod == HttpMethod.Head
+        // For the troubleshooting log: a receiver that never asks can't reach the phone.
+        Logger.withTag("SpottyFly").i {
+            "The receiver asked for a song: ${call.request.httpMethod.value} range=${call.request.headers[HttpHeaders.Range]}"
+        }
         client.prepareRequest(source) {
             method = call.request.httpMethod
             call.request.headers[HttpHeaders.Range]?.let { header(HttpHeaders.Range, it) }

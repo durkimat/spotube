@@ -4,6 +4,11 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.modules.settings.sections.streamingFormatPresets
+import org.spotube.spotube.modules.settings.SettingsRepository
+import org.spotube.spotube.core.server.StreamRequest
+import org.spotube.spotube.core.server.StreamingUrlRepository
+import org.spotube.spotube.core.audioplayer.QueueEntry
 import org.spotube.spotube.spottyfly.library.spottyFlyCollection
 import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
 import kotlinx.coroutines.flow.combine
@@ -86,6 +91,9 @@ val spottyFlyModule = module {
     }
     single {
         val prefs = get<SpottyFlyPrefs>()
+        val queue = get<AudioPlayerQueue>()
+        val streams = get<StreamingUrlRepository>()
+        val settings = get<SettingsRepository>()
         SpottyFlySpeakers(
             SpottyFlyMusicAssistant(get<HttpClientFactory>().default) { prefs.musicAssistant.value },
             AppPhonePlayer(get(), get()),
@@ -95,6 +103,7 @@ val spottyFlyModule = module {
                 val client = get<HttpClientFactory>().create { install(HttpTimeout) { connectTimeoutMillis = 10_000 } }
                 SpottyFlyDirectSpeakers(
                     platform, SpottyFlyCastRelay(client), CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                    plainCopy = { source -> plainCopy(source, queue, streams, settings) },
                 )
             },
             assistantReady = { prefs.musicAssistant.value.let { it.first.isNotBlank() && it.second.isNotBlank() } },
@@ -113,4 +122,22 @@ val spottyFlyModule = module {
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
         ).also { it.start() }
     }
+}
+
+/** The upstream address of the queued song behind [source], in a format nearly every player takes. */
+private suspend fun plainCopy(
+    source: String,
+    queue: AudioPlayerQueue,
+    streams: StreamingUrlRepository,
+    settings: SettingsRepository,
+): String? {
+    val track = queue.queueFlow.value.filterIsInstance<QueueEntry.StreamingTrack>()
+        .firstOrNull { source.endsWith("/stream/${it.track.id}") }?.track ?: return null
+    val request = StreamRequest(
+        format = streamingFormatPresets.first { it.container == "mp4" },
+        quality = settings.userSettings.value.streamingMusicQuality,
+        progressiveOnly = true,
+        containers = setOf("mp4", "m4a", "aac", "mp3", "mpeg", "flac", "wav"),
+    )
+    return streams.resolveStreamInfo(track, request = request)?.url
 }

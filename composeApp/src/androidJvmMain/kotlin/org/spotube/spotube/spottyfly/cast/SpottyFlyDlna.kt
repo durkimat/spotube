@@ -85,12 +85,18 @@ internal class DlnaRenderer(
             header(HttpHeaders.ContentType, "text/xml; charset=\"utf-8\"")
             setBody(body)
         }
-        check(response.status.value in 200..299) { "$action was refused: ${response.status}" }
+        check(response.status.value in 200..299) {
+            val code = Regex("<errorCode>(\\d+)</errorCode>").find(response.bodyAsText())?.groupValues?.get(1)
+            "$action was refused: ${response.status}, UPnP error ${code ?: "not given"}"
+        }
         return parse(response.bodyAsText())
     }
 
     private suspend fun transport(action: String, arguments: String = "") =
         call(device.transport, TRANSPORT, action, arguments)
+
+    // Many amps and TVs take MP3, AAC and FLAC but not the Opus that streaming services favour.
+    override fun plays(contentType: String) = contentType !in setOf("audio/webm", "audio/ogg", "audio/opus")
 
     /** How far in and how long, in seconds, when last heard while playing. */
     private var reached = 0
@@ -112,6 +118,9 @@ internal class DlnaRenderer(
             "SetAVTransportURI",
             "<CurrentURI>${xmlEscape(url)}</CurrentURI><CurrentURIMetaData>${xmlEscape(about)}</CurrentURIMetaData>",
         )
+        // Some say yes and then keep what they had; playing that would be somebody else's music.
+        val holding = runCatching { transport("GetMediaInfo").text("CurrentURI") }.getOrNull()
+        check(holding.isNullOrBlank() || url.substringAfterLast('/') in holding) { "The player didn't take the song" }
         play()
     }
 

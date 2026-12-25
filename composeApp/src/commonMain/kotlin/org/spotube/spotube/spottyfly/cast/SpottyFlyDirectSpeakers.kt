@@ -33,6 +33,8 @@ class SpottyFlyDirectSpeakers(
     private val relay: SpottyFlyCastRelay,
     private val scope: CoroutineScope,
     private val pollMillis: Long = 1_000,
+    /** An address for the same song as MP3, AAC or FLAC, or null if it can't be had that way. */
+    private val plainCopy: suspend (source: String) -> String? = { null },
 ) {
     private var found: List<SpottyFlyReceiver> = emptyList()
     private var renderer: SpottyFlyRenderer? = null
@@ -88,9 +90,15 @@ class SpottyFlyDirectSpeakers(
 
     /** False if this song can't be sent to a receiver. */
     suspend fun play(id: String, song: SpottyFlySong): Boolean = lock.withLock {
-        val source = song.source ?: return@withLock refused("it has no address to send")
-        val type = relay.contentType(source) ?: return@withLock refused("it isn't available as one audio file")
+        var source = song.source ?: return@withLock refused("it has no address to send")
+        var type = relay.contentType(source) ?: return@withLock refused("it isn't available as one audio file")
         val target = open(id)
+        if (!target.plays(type)) {
+            val cannot = "the player can't be expected to play $type, and there is no other copy"
+            source = plainCopy(source) ?: return@withLock refused(cannot)
+            type = relay.contentType(source)?.takeIf(target::plays) ?: return@withLock refused(cannot)
+        }
+        Logger.withTag("SpottyFly").i { "Casting as $type" }
         poll?.cancel()
         title = song.title
         state = SpottyFlyReceiverState.Loading
