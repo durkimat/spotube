@@ -15,6 +15,10 @@ import org.spotube.spotube.spottyfly.cast.SpottyFlyDlnaFinder
 import org.spotube.spotube.spottyfly.cast.SpottyFlyGoogleCastFinder
 import org.spotube.spotube.spottyfly.cast.SpottyFlyReceiver
 import org.spotube.spotube.spottyfly.cast.SpottyFlyReceiverFinder
+import org.spotube.spotube.spottyfly.cast.SpottyFlyWholeFiles
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okio.Path.Companion.toPath
 
 @SuppressLint("WakelockTimeout")
 class AndroidSpottyFlyCast(context: Context, client: HttpClient) : SpottyFlyCastPlatform {
@@ -45,6 +49,12 @@ class AndroidSpottyFlyCast(context: Context, client: HttpClient) : SpottyFlyCast
             }
         }
     }
+
+    private val preparing = context.cacheDir.resolve("spottyfly-cast").absolutePath
+
+    override fun wholeFiles(client: HttpClient) = SpottyFlyWholeFiles(client, preparing.toPath(), remux = { input, output ->
+        withContext(Dispatchers.IO) { remuxToM4a(input.toString(), output.toString()) }
+    })
 
     override fun keepAwake(on: Boolean) {
         if (on) {

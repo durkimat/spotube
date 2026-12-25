@@ -4,6 +4,12 @@
 
 package org.spotube.spotube.spottyfly.cast
 
+import io.ktor.utils.io.writeFully
+import okio.FileSystem
+import okio.Path
+import okio.Path.Companion.toPath
+import okio.SYSTEM
+import okio.use
 import co.touchlab.kermit.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.head
@@ -58,7 +64,7 @@ class SpottyFlyCastRelay(private val client: HttpClient) {
         }
     }
 
-    /** An address on [host] (this phone, as the receiver sees it) that serves [source]. */
+    /** An address on [host] (this phone, as the receiver sees it) that serves [source], a URL or a file here. */
     suspend fun address(host: String, source: String, contentType: String): String {
         start()
         val token = Random.Default.nextBytes(16).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
@@ -101,8 +107,10 @@ class SpottyFlyCastRelay(private val client: HttpClient) {
         val headOnly = call.request.httpMethod == HttpMethod.Head
         // For the troubleshooting log: a receiver that never asks can't reach the phone.
         Logger.withTag("SpottyFly").i {
-            "The receiver asked for a song: ${call.request.httpMethod.value} range=${call.request.headers[HttpHeaders.Range]}"
+            "The receiver asked for a song: ${call.request.httpMethod.value} range=${call.request.headers[HttpHeaders.Range]} " +
+                "as ${call.request.headers[HttpHeaders.UserAgent]}"
         }
+        if (!source.startsWith("http")) return serveFile(call, source.toPath())
         client.prepareRequest(source) {
             method = call.request.httpMethod
             call.request.headers[HttpHeaders.Range]?.let { header(HttpHeaders.Range, it) }
@@ -114,6 +122,9 @@ class SpottyFlyCastRelay(private val client: HttpClient) {
             call.response.header("transferMode.dlna.org", "Streaming")
             call.response.header("contentFeatures.dlna.org", "DLNA.ORG_OP=01;DLNA.ORG_CI=0")
             val type = response.headers[HttpHeaders.ContentType]?.let(ContentType::parse)
+            Logger.withTag("SpottyFly").i {
+                "Answering the receiver: ${response.status.value}, $type, ${response.contentLength()} bytes"
+            }
             if (headOnly) {
                 response.contentLength()?.let { call.response.header(HttpHeaders.ContentLength, it.toString()) }
                 type?.let { call.response.header(HttpHeaders.ContentType, it.toString()) }
@@ -121,6 +132,47 @@ class SpottyFlyCastRelay(private val client: HttpClient) {
             } else {
                 call.respondBytesWriter(type, response.status, response.contentLength()) {
                     response.bodyAsChannel().copyTo(this)
+                }
+            }
+        }
+    }
+
+    /** An ordinary M4A made on this phone, whole or the part asked for. */
+    private suspend fun serveFile(call: ApplicationCall, file: Path) {
+        val size = FileSystem.SYSTEM.metadataOrNull(file)?.size ?: return call.respond(HttpStatusCode.NotFound)
+        val asked = call.request.headers[HttpHeaders.Range]?.let { Regex("bytes=(\\d*)-(\\d*)").matchEntire(it.trim()) }
+        val first = asked?.groupValues?.get(1)?.toLongOrNull()
+        val last = asked?.groupValues?.get(2)?.toLongOrNull()
+        // "bytes=-500" is the last 500.
+        val from = first ?: last?.let { (size - it).coerceAtLeast(0) } ?: 0
+        val to = if (first != null) minOf(last ?: (size - 1), size - 1) else size - 1
+        val part = first != null || last != null
+        if (part && (from > to || from >= size)) {
+            call.response.header(HttpHeaders.ContentRange, "bytes */$size")
+            return call.respond(HttpStatusCode.RequestedRangeNotSatisfiable)
+        }
+        val status = if (part) HttpStatusCode.PartialContent else HttpStatusCode.OK
+        val length = to - from + 1
+        val type = ContentType("audio", "mp4")
+        call.response.header(HttpHeaders.AcceptRanges, "bytes")
+        if (part) call.response.header(HttpHeaders.ContentRange, "bytes $from-$to/$size")
+        call.response.header("transferMode.dlna.org", "Streaming")
+        call.response.header("contentFeatures.dlna.org", "DLNA.ORG_OP=01;DLNA.ORG_CI=0")
+        Logger.withTag("SpottyFly").i { "Answering the receiver: ${status.value}, $type, $length of $size bytes" }
+        if (call.request.httpMethod == HttpMethod.Head) {
+            call.response.header(HttpHeaders.ContentLength, length.toString())
+            call.response.header(HttpHeaders.ContentType, type.toString())
+            return call.respond(status)
+        }
+        call.respondBytesWriter(type, status, length) {
+            FileSystem.SYSTEM.openReadOnly(file).use { handle ->
+                val chunk = ByteArray(64 * 1024)
+                var at = from
+                while (at <= to) {
+                    val read = handle.read(at, chunk, 0, minOf(chunk.size.toLong(), to - at + 1).toInt())
+                    if (read <= 0) break
+                    writeFully(chunk, 0, read)
+                    at += read
                 }
             }
         }

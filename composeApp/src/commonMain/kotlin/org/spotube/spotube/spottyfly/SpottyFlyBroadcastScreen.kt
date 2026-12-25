@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -61,7 +62,7 @@ private val genres = listOf("pop", "rock", "dance", "classical", "jazz", "countr
 /** Live radio, podcasts and public-domain audiobooks. */
 @Composable
 internal fun SpottyFlyBroadcastScreen() {
-    var tab by remember { mutableStateOf(Tab.Radio) }
+    var tab by rememberSaveable { mutableStateOf(Tab.Radio) }
     Column(Modifier.fillMaxSize().background(MillenniumTheme.colors.background).statusBarsPadding()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             SpottyFlyMenuAvatar()

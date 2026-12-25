@@ -193,7 +193,9 @@ class SpottyFlySpeakers(
     private suspend fun followPhone(speaker: String) {
         phone.pause()
         var chosen: Any? = NOT_SEEN
-        var sent: TimeMark? = null
+        // The song has just been sent, and the phone may go on saying it is playing for a moment after
+        // being told to pause; neither is somebody pressing play.
+        var sent: TimeMark? = TimeSource.Monotonic.markNow()
         phone.current.distinctUntilChanged().collect { (song, playing) ->
             val changed = chosen !== NOT_SEEN && song != chosen
             chosen = song
@@ -210,7 +212,10 @@ class SpottyFlySpeakers(
                 }
                 // A slow song may start on the phone well after it was sent; that isn't a button press.
                 sent?.let { it.elapsedNow() < LATE_START } == true -> Unit
-                else -> playPause()
+                else -> {
+                    Logger.withTag("SpottyFly").i { "Play was pressed on the phone; passing it to the speaker" }
+                    playPause()
+                }
             }
         }
     }

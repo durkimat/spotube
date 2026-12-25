@@ -104,6 +104,7 @@ val spottyFlyModule = module {
                 SpottyFlyDirectSpeakers(
                     platform, SpottyFlyCastRelay(client), CoroutineScope(SupervisorJob() + Dispatchers.Default),
                     plainCopy = { source -> plainCopy(source, queue, streams, settings) },
+                    wholeFiles = platform.wholeFiles(client),
                 )
             },
             assistantReady = { prefs.musicAssistant.value.let { it.first.isNotBlank() && it.second.isNotBlank() } },
@@ -139,5 +140,7 @@ private suspend fun plainCopy(
         progressiveOnly = true,
         containers = setOf("mp4", "m4a", "aac", "mp3", "mpeg", "flac", "wav"),
     )
-    return streams.resolveStreamInfo(track, request = request)?.url
+    // A source now and then comes back empty once and answers the next time.
+    return (streams.resolveStreamInfo(track, request = request)
+        ?: streams.resolveStreamInfo(track, request = request))?.url
 }

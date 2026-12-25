@@ -35,6 +35,7 @@ class SpottyFlyDirectSpeakers(
     private val pollMillis: Long = 1_000,
     /** An address for the same song as MP3, AAC or FLAC, or null if it can't be had that way. */
     private val plainCopy: suspend (source: String) -> String? = { null },
+    private val wholeFiles: SpottyFlyWholeFiles? = null,
 ) {
     private var found: List<SpottyFlyReceiver> = emptyList()
     private var renderer: SpottyFlyRenderer? = null
@@ -98,12 +99,16 @@ class SpottyFlyDirectSpeakers(
             source = plainCopy(source) ?: return@withLock refused(cannot)
             type = relay.contentType(source)?.takeIf(target::plays) ?: return@withLock refused(cannot)
         }
-        Logger.withTag("SpottyFly").i { "Casting as $type" }
+        val receiver = found.firstOrNull { it.id == id }
+        Logger.withTag("SpottyFly").i { "Casting to ${receiver?.name} (${receiver?.kind}) as $type" }
         poll?.cancel()
         title = song.title
         state = SpottyFlyReceiverState.Loading
         where = SpottyFlyReceiverPosition(0, 0)
         publish()
+        if (target.needsWholeFile && type == "audio/mp4") {
+            source = wholeFiles?.fileFor(source) ?: source
+        }
         val address = relay.address(target.localAddress, source, type)
         target.load(address, type, song.title, song.artists.joinToString(), song.artwork)
         volume = runCatching { target.volume() }.getOrNull()
