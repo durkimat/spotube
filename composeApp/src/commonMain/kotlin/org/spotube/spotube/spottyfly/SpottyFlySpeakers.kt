@@ -127,6 +127,15 @@ class SpottyFlySpeakers(
         false
     }
 
+    /** The player wouldn't play the song at all, so stop saying the music is there. */
+    private suspend fun giveUp(speaker: String) {
+        if (state_.value.active != speaker) return
+        stopFollowing()
+        casting { direct!!.stop() }
+        state_.update { it.copy(active = null, castFailed = true) }
+        publish()
+    }
+
     /** Moves the music to [speaker]. */
     suspend fun playOn(speaker: String) {
         stopFollowing()
@@ -145,7 +154,10 @@ class SpottyFlySpeakers(
             return
         }
         follow = scope.launch {
-            if (isDirect(speaker)) launch { direct!!.finished.collect { phone.skip(true) } }
+            if (isDirect(speaker)) {
+                launch { direct!!.finished.collect { phone.skip(true) } }
+                launch { direct!!.failed.collect { scope.launch { giveUp(speaker) } } }
+            }
             followPhone(speaker)
         }
         poll = scope.launch {

@@ -86,7 +86,9 @@ internal fun CalmFloatingPlayer(
                 Cover(state.coverModel, Modifier.size(40.dp).then(artModifier).artFlightStart(state.coverModel), Capsule)
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     Words(state.title, 14, weight = FontWeight.Bold)
-                    if (state.queue.isNotEmpty()) Words(state.artists, 12, color = colors.muted)
+                    val speaker = speakerLine()
+                    if (speaker != null) Words(speaker, 12, color = colors.accent, weight = FontWeight.Bold)
+                    else if (state.queue.isNotEmpty()) Words(state.artists, 12, color = colors.muted)
                 }
                 if (!folded) heartButton()
                 SpottyFlyPlayButton(

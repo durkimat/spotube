@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.spottyfly.cast.SpottyFlyCastFormat
+import org.spotube.spotube.spottyfly.cast.SpottyFlyCastChoices
 import org.spotube.spotube.modules.settings.sections.streamingFormatPresets
 import org.spotube.spotube.modules.settings.SettingsRepository
 import org.spotube.spotube.core.server.StreamRequest
@@ -105,6 +107,12 @@ val spottyFlyModule = module {
                     platform, SpottyFlyCastRelay(client), CoroutineScope(SupervisorJob() + Dispatchers.Default),
                     plainCopy = { source -> plainCopy(source, queue, streams, settings) },
                     wholeFiles = platform.wholeFiles(client),
+                    choices = object : SpottyFlyCastChoices {
+                        override fun get(player: String) =
+                            SpottyFlyCastFormat.entries.firstOrNull { it.name == prefs.castFormat(player) }
+                        override fun set(player: String, format: SpottyFlyCastFormat) =
+                            prefs.setCastFormat(player, format.name)
+                    },
                 )
             },
             assistantReady = { prefs.musicAssistant.value.let { it.first.isNotBlank() && it.second.isNotBlank() } },

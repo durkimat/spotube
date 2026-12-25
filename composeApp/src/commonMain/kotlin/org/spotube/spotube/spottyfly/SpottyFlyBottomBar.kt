@@ -129,7 +129,6 @@ private fun CalmTabBar(
     val merge = LocalBarMerge.current
     val folded by remember(merge) { derivedStateOf { merge() > 0.5f } }
     Column(modifier) {
-        SpottyFlySpeakerBanner()
         BoxWithConstraints(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = TabCapsuleLift).height(TabCapsuleHeight)) {
             val width = maxWidth
             Row(
