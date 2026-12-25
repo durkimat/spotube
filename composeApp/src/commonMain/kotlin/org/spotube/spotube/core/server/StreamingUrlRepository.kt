@@ -74,7 +74,9 @@ private data class CachedAlternatives(
 data class StreamRequest(
     val format: AudioFormat,
     val quality: AudioQuality,
-    val progressiveOnly: Boolean)
+    val progressiveOnly: Boolean,
+    /** If set, only streams in one of these containers will do. */
+    val containers: Set<String>? = null)
 
 data class StreamInfo(
     val url: String,
@@ -190,9 +192,10 @@ class StreamingUrlRepository(
                         preferredQuality = level.nominal,
                         useUrlCache = false,
                         select = { source, origin ->
-                            val streams = if (request?.progressiveOnly == true) {
-                                source.streams.filter { it.protocol == StreamProtocol.PROGRESSIVE }
-                            } else source.streams
+                            val streams = source.streams.filter {
+                                (request?.progressiveOnly != true || it.protocol == StreamProtocol.PROGRESSIVE) &&
+                                    request.allows(it)
+                            }
                             val picked = spottyFlyPick(streams, level, request?.format?.container)
                             logger.i {
                                 "[Resolve $trackId] ${plugin.pluginId} ($origin) offers for $level: " +
@@ -251,7 +254,7 @@ class StreamingUrlRepository(
             } else {
                 stream.streams
             }
-            return selectPreferredAudioStream(candidates, preferredFormat, preferredQuality)
+            return selectPreferredAudioStream(candidates.filter { request.allows(it) }, preferredFormat, preferredQuality)
                 .also { logSelection(trackId, origin, candidates, preferredFormat, preferredQuality, it) }
         }
 
@@ -598,6 +601,9 @@ internal fun normalizeManifestUrl(url: String, protocol: StreamProtocol): String
         StreamProtocol.PROGRESSIVE -> url
     }
 }
+
+private fun StreamRequest?.allows(stream: AudioStream): Boolean =
+    this?.containers?.let { stream.container.lowercase() in it } ?: true
 
 /**
  * Selects the available stream closest to the user's preferred format and quality. Every

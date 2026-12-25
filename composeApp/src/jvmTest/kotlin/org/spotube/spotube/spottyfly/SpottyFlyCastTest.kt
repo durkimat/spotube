@@ -173,6 +173,33 @@ class SpottyFlyCastTest {
     }
 
     @Test
+    fun `a player that can't take Opus is sent another copy`() = server { base, _ ->
+        val dlna = DlnaRenderer(client, dlnaDevice(device(), "$base/d.xml")!!, "127.0.0.1")
+        assertFalse(dlna.plays("audio/webm"))
+        assertTrue(dlna.plays("audio/mp4"))
+        val renderer = object : SpottyFlyRenderer by FakeRenderer() {
+            override fun plays(contentType: String) = contentType != "audio/mp4"
+        }
+        val platform = object : SpottyFlyCastPlatform {
+            override val finders = listOf(object : SpottyFlyReceiverFinder {
+                override val prefix = "fake:"
+                override suspend fun find() = emptyList<SpottyFlyReceiver>()
+                override suspend fun open(id: String) = renderer
+            })
+            override fun keepAwake(on: Boolean) = Unit
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val song = SpottyFlySong("One", listOf("Band"), null, source = "$base/stream/a")
+        val asked = mutableListOf<String>()
+        val direct = SpottyFlyDirectSpeakers(platform, SpottyFlyCastRelay(client), scope, plainCopy = { asked += it; null })
+        // With no copy it can take, nothing is sent.
+        assertFalse(direct.play("fake:tv", song))
+        assertEquals(listOf("$base/stream/a"), asked)
+        direct.stop()
+        scope.cancel()
+    }
+
+    @Test
     fun `a finished song moves the phone's queue on and sends the next`() = server { base, _ ->
         val renderer = FakeRenderer()
         val awake = mutableListOf<Boolean>()
