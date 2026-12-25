@@ -177,4 +177,6 @@
     <string name="spottyfly_settings_spotube">Spotube</string>
     <string name="spottyfly_settings_spotube_help">From Spotube, the app SpottyFly is built on.</string>
     <string name="spottyfly_sign_in_to">Sign in to %1$s</string>
+    <string name="spottyfly_lyrics_title">Lyrics sources</string>
+    <string name="spottyfly_lyrics_help">Drag into order of preference. Each is tried in turn, and synced lyrics are preferred.</string>
 </resources>

@@ -88,7 +88,7 @@ import org.spotube.spotube.core.ui.component.HeaderDisplayMode
 import org.spotube.spotube.modules.plugin.AbilitySelection
 import org.spotube.spotube.modules.plugin.PluginAbility
 import org.spotube.spotube.modules.plugin.PluginListItem
-import org.spotube.spotube.spottyfly.SpottyFlyAudioSources
+import org.spotube.spotube.spottyfly.SpottyFlyOrderedSources
 import org.spotube.spotube.modules.plugin.PluginEntry
 import org.spotube.spotube.resources.iconsax.Iconsax
 import org.spotube.spotube.resources.iconsax.IconsaxArrowDown4
@@ -177,9 +177,11 @@ internal fun DefaultAbilityPluginList(
     PluginListPanel(modifier = modifier) {
         selections.forEachIndexed { index, selection ->
             if (index > 0) PluginRowSeparator()
-            // Several audio sources can be used at once, so that job is an ordered list.
-            if (selection.ability == PluginAbility.AUDIO && selection.plugins.isNotEmpty()) {
-                SpottyFlyAudioSources(installed, onLogin)
+            // Several music or lyrics sources can back each other up, so those jobs are ordered lists.
+            if ((selection.ability == PluginAbility.AUDIO || selection.ability == PluginAbility.LYRICS) &&
+                selection.plugins.isNotEmpty()
+            ) {
+                SpottyFlyOrderedSources(selection.ability, installed, onLogin)
             } else DefaultAbilityPluginRow(
                 selection = selection,
                 onSelected = { onSelected(selection.ability, it) },

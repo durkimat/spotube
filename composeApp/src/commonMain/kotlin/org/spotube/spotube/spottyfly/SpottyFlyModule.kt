@@ -49,6 +49,7 @@ val spottyFlyModule = module {
         index
     }
     single { SpottyFlyBackupServices(get()) }
+    single { SpottyFlyLyrics(get(), get(), get()) }
     single {
         val prefs = get<SpottyFlyPrefs>()
         val extras = get<SpottyFlyBackupServices>()
