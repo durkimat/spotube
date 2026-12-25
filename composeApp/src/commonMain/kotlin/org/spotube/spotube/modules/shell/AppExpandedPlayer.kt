@@ -20,6 +20,7 @@ package org.spotube.spotube.modules.shell
 
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.spottyfly.SpottyFlyPlayerBody
+import org.spotube.spotube.spottyfly.rememberSpottyFlyRemote
 import org.spotube.spotube.core.ui.theming.appBackground
 import org.spotube.spotube.core.ui.theming.AppIcon
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -255,7 +256,10 @@ fun AppExpandedPlayer(
         }
     }
 
+    val remote = rememberSpottyFlyRemote()
+
     fun onPlayPause() {
+        if (remote != null) return remote.playPause()
         scope.launch {
             if (playerUiState.isPlaying || playerUiState.isBuffering) {
                 audioPlayer.pause()
@@ -288,6 +292,7 @@ fun AppExpandedPlayer(
     fun onSeekFinished() {
         val durationMillis = playerUiState.seekDuration.inWholeMilliseconds
         if (durationMillis <= 0L) return
+        if (remote != null) return remote.seek((durationMillis * seekProgress.coerceIn(0f, 1f)).toLong())
         scope.launch {
             audioPlayer.seekTo(
                 (durationMillis * seekProgress.coerceIn(

@@ -185,4 +185,13 @@
     <string name="spottyfly_library_sync">Update library now</string>
     <string name="spottyfly_lyrics_title">Lyrics sources</string>
     <string name="spottyfly_lyrics_help">Drag into order of preference. Each is tried in turn, and synced lyrics are preferred.</string>
+    <string name="spottyfly_devices_network">On your network</string>
+    <string name="spottyfly_cast_looking">Looking for DLNA and Google Cast players\u2026</string>
+    <string name="spottyfly_cast_none">No DLNA or Google Cast players found. They need to be on the same wifi.</string>
+    <string name="spottyfly_cast_failed">That player couldn\u2019t play this song.</string>
+    <string name="spottyfly_cast_again">Look again</string>
+    <string name="spottyfly_log_title">Save troubleshooting log</string>
+    <string name="spottyfly_log_help">Recent messages and the last crash. Passwords and server names are removed; song and speaker names may remain.</string>
+    <string name="spottyfly_log_saved">Saved.</string>
+    <string name="spottyfly_log_failed">Couldn’t save the log.</string>
 </resources>

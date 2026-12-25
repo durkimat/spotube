@@ -29,7 +29,7 @@ import org.spotube.spotube.modules.shell.output.label
 import org.spotube.spotube.resources.iconsax.*
 import spotube.composeapp.generated.resources.*
 
-/** Where to play: this phone and what is paired with it, or a Music Assistant speaker. */
+/** Where to play: this phone and what is paired with it, a player on the network, or a Music Assistant speaker. */
 @Composable
 internal fun SpottyFlyDevicesDialog(onDismiss: () -> Unit) {
     val speakers: SpottyFlySpeakers = koinInject()
@@ -42,7 +42,8 @@ internal fun SpottyFlyDevicesDialog(onDismiss: () -> Unit) {
     val configured = server.first.isNotBlank() && server.second.isNotBlank()
     val scope = rememberCoroutineScope()
     val colors = MillenniumTheme.colors
-    LaunchedEffect(configured) { if (configured) speakers.refresh() }
+    LaunchedEffect(configured) { speakers.refresh() }
+    LaunchedEffect(Unit) { speakers.scan() }
 
     MillenniumDialog(visible = true, onDismissRequest = onDismiss) {
         MillenniumDialogHeader {
@@ -98,6 +99,24 @@ internal fun SpottyFlyDevicesDialog(onDismiss: () -> Unit) {
                     onDismiss()
                 }
 
+                Section(stringResource(Res.string.spottyfly_devices_network))
+                val direct = state.speakers.filter { it.kind != null }
+                val castNote = when {
+                    state.castFailed -> Res.string.spottyfly_cast_failed
+                    state.scanning -> Res.string.spottyfly_cast_looking
+                    direct.isEmpty() -> Res.string.spottyfly_cast_none
+                    else -> null
+                }
+                if (castNote != null) Words(stringResource(castNote), 12, color = colors.muted, lines = 4)
+                direct.forEach { speaker ->
+                    DeviceRow(speaker.name, speaker.kind, selected = speaker.id == state.active) {
+                        speakers.launchPlayOn(speaker.id)
+                    }
+                }
+                if (!state.scanning) DeviceRow(stringResource(Res.string.spottyfly_cast_again), null) {
+                    scope.launch { speakers.scan() }
+                }
+
                 Section(stringResource(Res.string.spottyfly_devices_assistant))
                 val note = when {
                     !configured -> Res.string.spottyfly_assistant_setup
@@ -110,7 +129,7 @@ internal fun SpottyFlyDevicesDialog(onDismiss: () -> Unit) {
                 }
                 if (note != null) Words(stringResource(note), 12, color = colors.muted, lines = 4)
                 if (state.missing > 0) Words(stringResource(Res.string.spottyfly_assistant_missing, state.missing), 12, color = colors.muted, lines = 2)
-                if (configured) state.speakers.forEach { speaker ->
+                if (configured) state.speakers.filter { it.kind == null }.forEach { speaker ->
                     DeviceRow(speaker.name, speaker.nowPlaying.takeIf { speaker.playing }, selected = speaker.id == state.active) {
                         // Carries on if the list is closed.
                         speakers.launchPlayOn(speaker.id)

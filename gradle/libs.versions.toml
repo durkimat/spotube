@@ -64,6 +64,7 @@ mokkery = "3.6.0"
 jmustache = "1.16"
 
 [libraries]
+castwire = { module = "io.github.biolend83:castwire", version = "0.1.0" }
 # buildSrc: renders the package manager manifests in packaging/
 jmustache = { module = "com.samskivert:jmustache", version.ref = "jmustache" }
 appdirs = { module = "net.harawata:appdirs", version.ref = "appdirs" }

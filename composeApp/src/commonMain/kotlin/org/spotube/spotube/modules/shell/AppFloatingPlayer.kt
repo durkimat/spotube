@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.shell
 
 
+import org.spotube.spotube.spottyfly.rememberSpottyFlyRemote
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.spotube.spotube.spottyfly.spottyFlySwipeTracks
 import org.spotube.spotube.spottyfly.LocalSpottyFly
@@ -98,7 +99,10 @@ fun AppFloatingPlayer(
     val albumArtModifier =
         rememberSharedAlbumArtModifier(sharedTransitionScope, animatedVisibilityScope)
 
+    val remote = rememberSpottyFlyRemote()
+
     fun onPlayPause() {
+        if (remote != null) return remote.playPause()
         scope.launch {
             if (playerUiState.isPlaying || playerUiState.isBuffering) {
                 audioPlayer.pause()

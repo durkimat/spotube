@@ -18,6 +18,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
+import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
+import io.github.vinceglb.filekit.writeString
+import org.spotube.spotube.getPlatform
 import org.spotube.spotube.modules.settings.components.SelectionSettingCard
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -86,7 +93,7 @@ internal fun LazyListScope.spottyFlySettingsSection() {
         )
     )
     settingsSectionCard(
-        items = listOf({ SpottyFlyUpdateStatus() })
+        items = listOf({ SpottyFlyUpdateStatus() }, { SpottyFlyLogRow() })
     )
     settingsSectionCard(
         items = listOf({
@@ -113,6 +120,32 @@ internal fun LazyListScope.spottyFlySettingsSection() {
             )
         })
     )
+}
+
+/** Saves what the app has noted down, for finding out why something went wrong. */
+@Composable
+private fun SpottyFlyLogRow() {
+    val log: SpottyFlyLog = koinInject()
+    val scope = rememberCoroutineScope()
+    var saved by remember { mutableStateOf<Boolean?>(null) }
+    val saver = rememberFileSaverLauncher(dialogSettings = FileKitDialogSettings.createDefault()) { file ->
+        if (file != null) scope.launch {
+            saved = runCatching {
+                file.writeString(log.export("SpottyFly build $SPOTTYFLY_BUILD on ${getPlatform().name}"))
+            }.isSuccess
+        }
+    }
+    DeviceRow(
+        stringResource(Res.string.spottyfly_log_title),
+        stringResource(
+            when (saved) {
+                true -> Res.string.spottyfly_log_saved
+                false -> Res.string.spottyfly_log_failed
+                null -> Res.string.spottyfly_log_help
+            }
+        ),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    ) { saver.launch(suggestedName = "spottyfly-log", defaultExtension = "txt") }
 }
 
 /** The ordered sources on the plugins page, with a sign-in button for any that still needs one. */

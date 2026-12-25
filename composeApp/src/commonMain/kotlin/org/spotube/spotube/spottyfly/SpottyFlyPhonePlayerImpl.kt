@@ -11,10 +11,12 @@ import org.spotube.spotube.core.audioplayer.AudioPlayerInterface
 import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
 import org.spotube.spotube.core.audioplayer.PlayerState
 import org.spotube.spotube.core.audioplayer.QueueEntry
+import org.spotube.spotube.core.server.ActiveProxyPort
 
 internal class AppPhonePlayer(
     private val queue: AudioPlayerQueue,
     private val player: AudioPlayerInterface,
+    private val port: () -> Int? = { ActiveProxyPort.value },
 ) : SpottyFlyPhonePlayer {
     override fun upcoming(): List<SpottyFlySong> {
         val entries = queue.queueFlow.value
@@ -23,11 +25,15 @@ internal class AppPhonePlayer(
             when (entry) {
                 is QueueEntry.StreamingTrack -> SpottyFlySong(
                     entry.track.title, entry.track.artists.map { it.name }, entry.track.externalUri,
+                    source = entry.url.ifBlank { songAddress(entry.track.id) }, artwork = entry.artworkUrl,
                 )
                 is QueueEntry.LocalTrack -> SpottyFlySong(entry.name, entry.artists, null)
             }
         }
     }
+
+    /** Entries are queued without an address; this is the one the player itself fills in. */
+    private fun songAddress(trackId: String): String? = port()?.let { "http://127.0.0.1:$it/stream/$trackId" }
 
     override val current = combine(queue.currentQueueEntryFlow, player.playerStateFlow) { entry, state ->
         // Queue entries for streamed songs carry no address, so tell songs apart by what they are.
@@ -37,6 +43,10 @@ internal class AppPhonePlayer(
             null -> null
         }
         song to (state == PlayerState.PLAYING)
+    }
+
+    override suspend fun skip(forward: Boolean) = withContext(Dispatchers.Main) {
+        if (forward) player.skipToNext() else player.skipToPrevious()
     }
 
     override suspend fun pause() = withContext(Dispatchers.Main) { player.pause() }

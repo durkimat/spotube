@@ -20,10 +20,19 @@ data class SpottyFlySpeaker(
     val playing: Boolean,
     val volume: Int?,
     val nowPlaying: String?,
+    /** How the phone reaches it, or null for one of Music Assistant's. */
+    val kind: String? = null,
 )
 
 /** What a song is called, for finding it in Music Assistant. */
-data class SpottyFlySong(val title: String, val artists: List<String>, val link: String?)
+data class SpottyFlySong(
+    val title: String,
+    val artists: List<String>,
+    val link: String?,
+    /** Where this phone's own song server has the audio. */
+    val source: String? = null,
+    val artwork: String? = null,
+)
 
 class SpottyFlyMusicAssistantError(val status: Int, message: String) : Exception(message)
 

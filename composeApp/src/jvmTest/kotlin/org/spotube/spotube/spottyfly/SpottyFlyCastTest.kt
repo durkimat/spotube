@@ -1,0 +1,237 @@
+/*
+ * SpottyFly, a fork of Spotube. Licensed under the GNU Affero General Public License v3 or later.
+ */
+
+package org.spotube.spotube.spottyfly
+
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.head
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.request.receiveText
+import io.ktor.server.response.header
+import io.ktor.server.response.respondBytes
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.head
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.spotube.spotube.spottyfly.cast.DlnaRenderer
+import org.spotube.spotube.spottyfly.cast.SpottyFlyCastPlatform
+import org.spotube.spotube.spottyfly.cast.SpottyFlyCastRelay
+import org.spotube.spotube.spottyfly.cast.SpottyFlyDirectSpeakers
+import org.spotube.spotube.spottyfly.cast.SpottyFlyReceiver
+import org.spotube.spotube.spottyfly.cast.SpottyFlyReceiverFinder
+import org.spotube.spotube.spottyfly.cast.SpottyFlyReceiverPosition
+import org.spotube.spotube.spottyfly.cast.SpottyFlyReceiverState
+import org.spotube.spotube.spottyfly.cast.SpottyFlyRenderer
+import org.spotube.spotube.spottyfly.cast.dlnaDevice
+import org.spotube.spotube.spottyfly.cast.seconds
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val SONG = "0123456789"
+
+/** Answers as the app's own song server does, ranges included. */
+private suspend fun ApplicationCall.song(head: Boolean) {
+    val from = request.headers[HttpHeaders.Range]?.removePrefix("bytes=")?.substringBefore('-')?.toInt()
+    response.header(HttpHeaders.AcceptRanges, "bytes")
+    val body = SONG.substring(from ?: 0).encodeToByteArray()
+    if (from != null) response.header(HttpHeaders.ContentRange, "bytes $from-9/10")
+    val status = if (from == null) HttpStatusCode.OK else HttpStatusCode.PartialContent
+    respondBytes(if (head) ByteArray(0) else body, ContentType.parse("audio/x-m4a"), status)
+}
+
+private fun device(control: String = "/control") = """<?xml version="1.0"?>
+<root xmlns="urn:schemas-upnp-org:device-1-0"><device><friendlyName>Kitchen &amp; Diner</friendlyName><UDN>uuid:1</UDN>
+<serviceList><service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>
+<controlURL>$control</controlURL></service></serviceList></device></root>"""
+
+private class FakeRenderer : SpottyFlyRenderer {
+    override val localAddress = "127.0.0.1"
+    val loaded = mutableListOf<String>()
+    var now = SpottyFlyReceiverState.Playing
+    var stopped = false
+    override suspend fun load(url: String, contentType: String, title: String, artist: String, artwork: String?) {
+        loaded += url
+        now = SpottyFlyReceiverState.Playing
+    }
+    override suspend fun play() { now = SpottyFlyReceiverState.Playing }
+    override suspend fun pause() { now = SpottyFlyReceiverState.Paused }
+    override suspend fun stop() { stopped = true }
+    override suspend fun state() = now
+    override suspend fun volume() = 40
+    override suspend fun setVolume(volume: Int) = Unit
+    override suspend fun close() = Unit
+}
+
+class SpottyFlyCastTest {
+    private val client = HttpClient()
+
+    private fun server(block: suspend (String, MutableList<String>) -> Unit) = runBlocking {
+        val asked = mutableListOf<String>()
+        var state = "PLAYING"
+        var at = "0:00:10"
+        val server = embeddedServer(CIO, port = 0) {
+            routing {
+                get("/stream/a") { call.song(head = false) }
+                head("/stream/a") { call.song(head = true) }
+                get("/set/{state}/{at}") {
+                    state = call.parameters["state"]!!
+                    at = "0:" + call.parameters["at"]!!.replace('-', ':')
+                    call.respondText("")
+                }
+                post("/control") {
+                    val action = call.request.headers["SOAPAction"]!!.substringAfter('#').trim('"')
+                    asked += "$action ${call.receiveText()}"
+                    val inside = when (action) {
+                        "GetTransportInfo" -> "<CurrentTransportState>$state</CurrentTransportState>"
+                        "GetPositionInfo" -> "<TrackDuration>0:03:00</TrackDuration><RelTime>$at</RelTime>"
+                        else -> ""
+                    }
+                    call.respondText("<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body>$inside</s:Body></s:Envelope>")
+                }
+            }
+        }.start(wait = false)
+        try {
+            block("http://127.0.0.1:${server.engine.resolvedConnectors().first().port}", asked)
+        } finally {
+            server.stop(0, 0)
+        }
+    }
+
+    @Test
+    fun `the relay serves a song, in parts too, and nothing else`() = server { base, _ ->
+        val relay = SpottyFlyCastRelay(client)
+        assertEquals("audio/mp4", relay.contentType("$base/stream/a"))
+        assertNull(relay.contentType("$base/nothing"))
+        val address = relay.address("127.0.0.1", "$base/stream/a", "audio/mp4")
+        assertTrue(address.endsWith(".m4a"))
+        assertEquals(SONG, client.get(address).bodyAsText())
+        val part = client.get(address) { header(HttpHeaders.Range, "bytes=4-") }
+        assertEquals(HttpStatusCode.PartialContent, part.status)
+        assertEquals("456789", part.bodyAsText())
+        assertEquals("bytes 4-9/10", part.headers[HttpHeaders.ContentRange])
+        assertEquals("audio/x-m4a", client.head(address).headers[HttpHeaders.ContentType]?.substringBefore(';'))
+        assertEquals(HttpStatusCode.NotFound, client.get(address.substringBefore("/cast/") + "/cast/guess.m4a").status)
+        assertEquals(HttpStatusCode.NotFound, client.get(address.substringBefore("/cast/") + "/stream/a").status)
+        // Only this song and the one before keep their addresses.
+        val second = relay.address("127.0.0.1", "$base/stream/a", "audio/mp4")
+        relay.address("127.0.0.1", "$base/stream/a", "audio/mp4")
+        assertEquals(HttpStatusCode.NotFound, client.get(address).status)
+        assertEquals(HttpStatusCode.OK, client.get(second).status)
+        relay.stop()
+    }
+
+    @Test
+    fun `a description is only trusted to point at itself`() {
+        val found = dlnaDevice(device(), "http://192.168.1.9:80/description.xml")!!
+        assertEquals("Kitchen & Diner", found.name)
+        assertEquals("http://192.168.1.9:80/control", found.transport)
+        assertNull(dlnaDevice(device("http://10.0.0.1/control"), "http://192.168.1.9/description.xml"))
+        assertEquals(205, seconds("0:03:25.000"))
+        assertEquals(0, seconds("NOT_IMPLEMENTED"))
+    }
+
+    @Test
+    fun `a DLNA player is told the song, and stopping it early isn't the end`() = server { base, asked ->
+        val renderer = DlnaRenderer(client, dlnaDevice(device(), "$base/d.xml")!!, "127.0.0.1")
+        renderer.load("http://phone/cast/x.mp3?a=1&b=2", "audio/mpeg", "Tom & Jerry", "A <B>", null)
+        val set = asked.first { it.startsWith("SetAVTransportURI") }
+        assertTrue("<CurrentURI>http://phone/cast/x.mp3?a=1&amp;b=2</CurrentURI>" in set)
+        assertTrue("Tom &amp;amp; Jerry" in set)
+        assertEquals("Play", asked.last().substringBefore(' '))
+
+        assertEquals(SpottyFlyReceiverState.Playing, renderer.state())
+        assertEquals(SpottyFlyReceiverPosition(10_000, 180_000), renderer.position())
+        renderer.seek(65_000)
+        assertTrue("<Target>0:01:05</Target>" in asked.last())
+        client.get("$base/set/STOPPED/00-10")
+        assertEquals(SpottyFlyReceiverState.Failed, renderer.state())
+        client.get("$base/set/PLAYING/02-58")
+        renderer.state()
+        client.get("$base/set/STOPPED/00-00")
+        assertEquals(SpottyFlyReceiverState.Idle, renderer.state())
+    }
+
+    @Test
+    fun `a finished song moves the phone's queue on and sends the next`() = server { base, _ ->
+        val renderer = FakeRenderer()
+        val awake = mutableListOf<Boolean>()
+        val platform = object : SpottyFlyCastPlatform {
+            override val finders = listOf(object : SpottyFlyReceiverFinder {
+                override val prefix = "fake:"
+                override suspend fun find() = listOf(SpottyFlyReceiver("fake:tv", "Telly", "DLNA"))
+                override suspend fun open(id: String) = renderer
+            })
+            override fun keepAwake(on: Boolean) { awake += on }
+        }
+        val queue = listOf("One", "Two").map { SpottyFlySong(it, listOf("Band"), null, source = "$base/stream/a") }
+        val at = MutableStateFlow(0)
+        val phone = object : SpottyFlyPhonePlayer {
+            var paused = 0
+            override fun upcoming() = queue.drop(at.value)
+            override val current = MutableStateFlow<Pair<Any?, Boolean>>("One" to false)
+            override suspend fun pause() { paused++ }
+            override suspend fun skip(forward: Boolean) {
+                at.value = 1
+                current.value = "Two" to false
+            }
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val direct = SpottyFlyDirectSpeakers(platform, SpottyFlyCastRelay(client), scope, pollMillis = 20)
+        val speakers = SpottyFlySpeakers(
+            SpottyFlyMusicAssistant(client) { "" to "" }, phone, scope, settleMillis = 20,
+            direct = direct, assistantReady = { false },
+        )
+        speakers.scan()
+        speakers.playOn("fake:tv")
+        assertEquals("fake:tv", speakers.state.value.active)
+        assertEquals(1, renderer.loaded.size)
+        delay(100)
+        assertTrue(phone.paused > 0)
+        // The phone's player shows the receiver: playing, then paused, and where it was sent to.
+        assertEquals(true, speakers.remote.value?.playing)
+        speakers.playPause()
+        assertEquals(false, speakers.remote.value?.playing)
+        speakers.playPause()
+
+        renderer.now = SpottyFlyReceiverState.Finished
+        withTimeout(3_000) { while (renderer.loaded.size < 2) delay(10) }
+        speakers.refresh()
+        assertEquals("Two", speakers.state.value.activeSpeaker?.nowPlaying)
+        assertFalse(speakers.state.value.castFailed)
+
+        // Stopped from the receiver's own remote: the phone's play button starts it again.
+        withTimeout(3_000) { while (speakers.remote.value?.playing != true) delay(10) }
+        renderer.now = SpottyFlyReceiverState.Failed
+        withTimeout(3_000) { while (speakers.remote.value?.playing != false) delay(10) }
+        speakers.playPause()
+        assertEquals(SpottyFlyReceiverState.Playing, renderer.now)
+
+        speakers.backToPhone()
+        assertNull(speakers.state.value.active)
+        assertNull(speakers.remote.value)
+        assertTrue(renderer.stopped)
+        assertEquals(false, awake.last())
+        scope.cancel()
+    }
+}
