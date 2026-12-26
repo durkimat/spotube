@@ -71,9 +71,9 @@ internal fun SpottyFlyDevicesDialog(onDismiss: () -> Unit) {
                         ) { scope.launch { speakers.playPause() } }
                         RoundButton(Iconsax.IconsaxNext, stringResource(Res.string.player_next_content_description)) { scope.launch { speakers.next() } }
                         if (speaker.volume != null) {
-                            DeviceRow("\u2212", null, Modifier.width(32.dp)) { scope.launch { speakers.changeVolume(-5) } }
+                            DeviceRow("\u2212", null, Modifier.width(32.dp)) { scope.launch { speakers.changeVolume(-1) } }
                             Words("${speaker.volume}", 13)
-                            DeviceRow("+", null, Modifier.width(32.dp)) { scope.launch { speakers.changeVolume(5) } }
+                            DeviceRow("+", null, Modifier.width(32.dp)) { scope.launch { speakers.changeVolume(1) } }
                         }
                     }
                 }

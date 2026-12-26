@@ -234,6 +234,8 @@ internal class DlnaRenderer(
         Logger.withTag("SpottyFly").i { "The DLNA player's volume goes to $it" }
     }
 
+    override suspend fun volumeTop(): Int = loudest()
+
     override suspend fun volume(): Int? = device.rendering?.let {
         val top = loudest()
         call(it, RENDERING, "GetVolume", "<Channel>Master</Channel>").text("CurrentVolume")?.toIntOrNull()
