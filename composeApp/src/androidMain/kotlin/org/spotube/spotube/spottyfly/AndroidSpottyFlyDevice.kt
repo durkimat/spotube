@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import android.content.ComponentName
+import android.content.pm.PackageManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
@@ -32,11 +34,35 @@ private const val NOTIFICATION = 7301
 private const val DONE = "done"
 private const val TOTAL = "total"
 
+/** The colours there is an icon for, the manifest's own first. */
+private val ICON_COLOURS = listOf("green", "red", "orange", "teal", "blue", "purple", "pink")
+
 class AndroidSpottyFlyDevice(private val context: Context) : SpottyFlyDevice {
     private var shown: Pair<Int, Int>? = null
 
     override fun isMetered(): Boolean =
         context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
+
+    override fun wearIcon(colour: String) {
+        val packages = context.packageManager
+        val wanted = colour.takeIf { it in ICON_COLOURS } ?: ICON_COLOURS.first()
+        fun entry(name: String) = ComponentName(context.packageName, "org.spotube.spotube.Icon_$name")
+        fun on(name: String) = when (packages.getComponentEnabledSetting(entry(name))) {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> name == ICON_COLOURS.first()
+            else -> false
+        }
+        if (on(wanted) && ICON_COLOURS.none { it != wanted && on(it) }) return
+        // The new one first, so there is never a moment with no icon to open the app from.
+        (listOf(wanted) + (ICON_COLOURS - wanted)).forEach { name ->
+            packages.setComponentEnabledSetting(
+                entry(name),
+                if (name == wanted) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP,
+            )
+        }
+    }
 
     override fun openBluetoothSettings() {
         try {

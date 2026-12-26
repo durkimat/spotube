@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SpottyFly's additions, merged with the main manifest for this flavour only. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -9,6 +10,102 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application>
+        <!-- Opens the app for whichever icon was tapped. -->
+        <activity
+            android:name=".spottyfly.SpottyFlyEntry"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <!-- One home screen entry for each icon colour; the app keeps one of them switched on. -->
+        <activity android:name=".MainActivity">
+            <intent-filter tools:node="removeAll" />
+        </activity>
+        <activity-alias
+            android:name=".Icon_green"
+            android:targetActivity=".spottyfly.SpottyFlyEntry"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/spottyfly_icon_green"
+            android:roundIcon="@mipmap/spottyfly_icon_green">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_red"
+            android:targetActivity=".spottyfly.SpottyFlyEntry"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/spottyfly_icon_red"
+            android:roundIcon="@mipmap/spottyfly_icon_red">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_orange"
+            android:targetActivity=".spottyfly.SpottyFlyEntry"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/spottyfly_icon_orange"
+            android:roundIcon="@mipmap/spottyfly_icon_orange">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_teal"
+            android:targetActivity=".spottyfly.SpottyFlyEntry"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/spottyfly_icon_teal"
+            android:roundIcon="@mipmap/spottyfly_icon_teal">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_blue"
+            android:targetActivity=".spottyfly.SpottyFlyEntry"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/spottyfly_icon_blue"
+            android:roundIcon="@mipmap/spottyfly_icon_blue">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_purple"
+            android:targetActivity=".spottyfly.SpottyFlyEntry"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/spottyfly_icon_purple"
+            android:roundIcon="@mipmap/spottyfly_icon_purple">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_pink"
+            android:targetActivity=".spottyfly.SpottyFlyEntry"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/spottyfly_icon_pink"
+            android:roundIcon="@mipmap/spottyfly_icon_pink">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.spottyfly.updates"

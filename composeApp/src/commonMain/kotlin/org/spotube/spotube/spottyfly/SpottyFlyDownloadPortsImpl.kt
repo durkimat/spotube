@@ -25,6 +25,8 @@ interface SpottyFlyDevice {
     fun openBluetoothSettings()
     /** Hands a downloaded app file to Android's installer, which asks before using it. */
     fun install(file: String)
+    /** Switches the home screen icon to the one in the named theme colour. */
+    fun wearIcon(colour: String)
 }
 
 internal class AppDownloadPorts(private val koin: Scope) : SpottyFlyDownloadPorts {

@@ -4,6 +4,11 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.koin.compose.getKoin
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import org.spotube.spotube.core.discovery.rememberLocalNetworkPermissionRequester
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.WindowInsets
@@ -131,6 +136,7 @@ fun SpottyFlyHost(
     val enabled by prefs.enabled.collectAsState()
     val active = enabled && !(currentWindowWidthBreakpoint() isAtLeast WindowBreakpoints.Expanded)
     val ui = remember { SpottyFlyUi() }
+    MatchingIcon()
     InstallTheme(prefs, enabled)
     val calm = rememberCalmStyle(active)
     SystemBarIcons(MillenniumTheme.colors.background.luminance() > 0.5f)
@@ -148,6 +154,22 @@ fun SpottyFlyHost(
             if (active) SpottyFlyItemMenu(ui)
             SpottyFlyNotice()
             SpottyFlyUpdatePrompt()
+        }
+    }
+}
+
+/** The home screen icon follows the theme's accent colour. It changes on leaving, as some phones close the app. */
+@Composable
+private fun MatchingIcon() {
+    val repository: SettingsRepository = koinInject()
+    val device = getKoin().getOrNull<SpottyFlyDevice>() ?: return
+    val scope = rememberCoroutineScope()
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        scope.launch {
+            val settings = repository.getCurrentSettings()
+            // Themes without a colour choice get the first, green.
+            runCatching { device.wearIcon(settings.themeParameters["${settings.selectedThemeId}.accent"] ?: "green") }
+                .onFailure { Logger.withTag("SpottyFly").w(it) { "Couldn't change the icon" } }
         }
     }
 }
