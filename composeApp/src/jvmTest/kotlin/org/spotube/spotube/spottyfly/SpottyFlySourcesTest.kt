@@ -14,6 +14,7 @@ import org.spotube.spotube.core.server.FakeAudioPluginSource
 import org.spotube.spotube.core.server.FakeStreamingAudioPlayerQueue
 import org.spotube.spotube.core.server.FakeTrackSourceRepository
 import org.spotube.spotube.core.server.FakeUserSettingsSource
+import org.spotube.spotube.core.server.StreamRequest
 import org.spotube.spotube.core.server.StreamingUrlRepository
 import org.spotube.spotube.core.ui.component.previewTracks
 import kotlin.test.AfterTest
@@ -208,7 +209,46 @@ class SpottyFlySourcesTest {
         val sources = sources(second)
         sources.use(track.id, "second")
         assertEquals("second96", url(sources, source("first", lossy("first256", 256))))
-        assertEquals(SpottyFlyCopy("second", 96), sources.copies.value[track.id])
+        assertEquals(SpottyFlyCopy("second", 96, "opus"), sources.copies.value[track.id])
+    }
+
+    @Test
+    fun aDownloadNotesWhatItWasFetchedFrom() = runTest {
+        val sources = sources()
+        val repository = StreamingUrlRepository(
+            pluginManager = FakeAudioPluginSource(source("first", lossy("first128", 128))),
+            audioPlayerQueue = FakeStreamingAudioPlayerQueue(),
+            matchedTracksRepository = FakeTrackSourceRepository(),
+            settingsRepository = FakeUserSettingsSource(),
+            sources = sources,
+        )
+        val settings = FakeUserSettingsSource().userSettings.value
+        val request = StreamRequest(settings.downloadMusicFormat, settings.downloadMusicQuality, progressiveOnly = false)
+
+        repository.resolveStreamInfo(track, request = request)
+        assertEquals(null, sources.kept.value[track.id])
+        repository.resolveStreamInfo(track, request = request.copy(keep = true))
+        assertEquals(SpottyFlyCopy("first", 128, "opus"), sources.kept.value[track.id])
+    }
+
+    @Test
+    fun aDownloadThatWasRefusedIsAskedOfTheNextSource() = runTest {
+        val second = source("second", lossy("second256", 256))
+        val repository = StreamingUrlRepository(
+            pluginManager = FakeAudioPluginSource(source("first", lossy("first256", 256))),
+            audioPlayerQueue = FakeStreamingAudioPlayerQueue(),
+            matchedTracksRepository = FakeTrackSourceRepository(),
+            settingsRepository = FakeUserSettingsSource(),
+            sources = sources(second),
+        )
+        val settings = FakeUserSettingsSource().userSettings.value
+        val request = StreamRequest(settings.downloadMusicFormat, settings.downloadMusicQuality, progressiveOnly = false)
+
+        assertEquals("first256", repository.resolveStreamInfo(track, request = request)?.url)
+        assertEquals("first", repository.sourceOf(track.id))
+        repository.sourceFailed(track.id)
+        assertEquals("second256", repository.resolveStreamInfo(track, request = request)?.url)
+        assertEquals("second", repository.sourceOf(track.id))
     }
 
     @Test

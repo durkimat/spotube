@@ -58,7 +58,7 @@ class SpottyFlyDownloaderTest {
             }
         }
         fun fail() {
-            downloads.value = downloads.value.map { it.copy(status = DownloadStatus.Failed("no")) }
+            downloads.value = downloads.value.map { it.copy(status = DownloadStatus.Failed("no"), errorMessage = "no") }
         }
     }
 
@@ -90,6 +90,23 @@ class SpottyFlyDownloaderTest {
         downloader.tick()
         assertEquals(before + 1, phone.asked.size)
         assertEquals(emptySet(), downloader.failed.value)
+    }
+
+    @Test
+    fun checkingNowFindsNewSongsAndAFailureSaysWhy() = runBlocking {
+        val downloader = downloader()
+        phone.remote[first] = tracks.take(1)
+        downloader.turnOn(first, tracks.take(1))
+        downloader.tick()
+        phone.fail()
+        downloader.tick()
+        assertEquals("no", downloader.reasons.value[tracks[0].id])
+
+        assertEquals(0, downloader.checkNow())
+        phone.remote[first] = tracks.take(3)
+        assertEquals(2, downloader.checkNow())
+        phone.network.value = NetworkStatus.Offline
+        assertEquals(null, downloader.checkNow())
     }
 
     @Test

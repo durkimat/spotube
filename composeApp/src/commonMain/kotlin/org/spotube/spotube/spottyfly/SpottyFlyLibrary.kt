@@ -192,6 +192,9 @@ private fun DownloadedLists(
     onAllSongs: () -> Unit,
 ) {
     val lists = spottyFlyDownloadedLists()
+    var managing by remember { mutableStateOf(false) }
+    val downloader: SpottyFlyDownloader = koinInject()
+    val failed by downloader.failed.collectAsState()
     val all = stringResource(Res.string.spottyfly_all_downloads)
     val rows = lists.filter { kind == null || it.kind == kind || (kind == SpottyFlyListKind.Playlist && it.kind == SpottyFlyListKind.LikedSongs) }
         .filter { it.title.contains(query, ignoreCase = true) }
@@ -199,7 +202,16 @@ private fun DownloadedLists(
     val songs = if (kind == null && query.isBlank()) {
         listOf(LibraryRow("all-songs", null, all, "", false, null))
     } else emptyList()
-    Entries(rows, false, null, {}, { _, _ -> }, navigation, bottom = songs, onSpecial = { onAllSongs() })
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(start = 16.dp, bottom = 4.dp)) {
+            val name = stringResource(Res.string.spottyfly_manage_downloads)
+            FilterChip(if (failed.isEmpty()) name else "$name  •  ${failed.size}", false) { managing = true }
+        }
+        Column(Modifier.weight(1f)) {
+            Entries(rows, false, null, {}, { _, _ -> }, navigation, bottom = songs, onSpecial = { onAllSongs() })
+        }
+    }
+    if (managing) SpottyFlyDownloadManager { managing = false }
 }
 
 /** One downloaded list, ready to show. */
@@ -386,31 +398,47 @@ private fun Albums(navigation: NavigationCommands, viewModel: LibraryAlbumsViewM
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val album = stringResource(Res.string.spottyfly_type_album)
     val onDevice = stringResource(Res.string.spottyfly_on_device)
-    val entries = (state as? LibraryAlbumsState.Data)?.items.orEmpty()
-    // A downloaded album is also found as files on the phone; show it once, as the library's.
-    val inLibrary = entries.filterIsInstance<LibraryAlbumEntry.Online>().map { entry ->
-        entry.title.lowercase() to entry.album.artists.map { it.name.lowercase() }
+    val downloader: SpottyFlyDownloader = koinInject()
+    val index: SpottyFlyDownloadIndex = koinInject()
+    val marked by downloader.lists.collectAsState()
+    val downloaded by index.tracks.collectAsState()
+    val data = state as? LibraryAlbumsState.Data
+    val entries = data?.items.orEmpty()
+    val saved = entries.filterIsInstance<LibraryAlbumEntry.Online>()
+    val query = data?.query.orEmpty()
+    // Downloaded albums that aren't saved as well, so each is shown once.
+    val kept = spottyFlyDownloadedAlbums(marked).filter { mine ->
+        saved.none { it.id == mine.id } && (query.isBlank() || mine.title.contains(query, true) ||
+            mine.artists.any { it.contains(query, true) })
     }
-    val rows = entries.filterNot { entry ->
-        entry is LibraryAlbumEntry.Local && inLibrary.any { (title, artists) ->
-            title == entry.title.lowercase() &&
-                entry.album.tracks.any { track -> track.artists.any { it.lowercase() in artists } }
-        }
-    }.map { entry ->
-        when (entry) {
-            is LibraryAlbumEntry.Online -> LibraryRow(
-                entry.id, entry.album.thumbnails.firstOrNull()?.url, entry.title,
-                "$album • " + entry.album.artists.joinToString { it.name }, false, Routes.Album(entry.id),
-                item(SpottyFlyItemKind.Album, entry.id, entry.title, entry.album.thumbnails.firstOrNull()?.url),
-            )
-            is LibraryAlbumEntry.Local -> LibraryRow(
+    val phone = remember(entries, downloaded) {
+        spottyFlyPhoneAlbums(entries.filterIsInstance<LibraryAlbumEntry.Local>().map { it.album }, downloaded)
+    }
+    val rows = saved.map { entry ->
+        LibraryRow(
+            entry.id, entry.album.thumbnails.firstOrNull()?.url, entry.title,
+            "$album • " + entry.album.artists.joinToString { it.name }, false, Routes.Album(entry.id),
+            item(SpottyFlyItemKind.Album, entry.id, entry.title, entry.album.thumbnails.firstOrNull()?.url),
+        )
+    } + kept.map { mine ->
+        val image = mine.image.ifBlank { null }
+        LibraryRow(
+            mine.id, image, mine.title, "$album • " + mine.artists.joinToString(), false, Routes.Album(mine.id),
+            item(SpottyFlyItemKind.Album, mine.id, mine.title, image),
+        )
+    } + entries.filterIsInstance<LibraryAlbumEntry.Local>()
+        // A whole album kept on the phone is also a set of files; show it once, as the library's.
+        .filter { local -> local.album in phone && kept.none { it.title.equals(local.title, true) } &&
+            saved.none { it.title.equals(local.title, true) } }
+        .map { entry ->
+            LibraryRow(
                 entry.id, entry.album.coverBytes, entry.title, "$album • $onDevice", false, Routes.LocalAlbum(entry.id),
                 item(SpottyFlyItemKind.LocalAlbum, entry.id, entry.title, null),
             )
         }
-    }
     Entries(
-        rows, state is LibraryAlbumsState.Loading, (state as? LibraryAlbumsState.Error)?.message,
+        rows, state is LibraryAlbumsState.Loading && rows.isEmpty(),
+        (state as? LibraryAlbumsState.Error)?.message?.takeIf { rows.isEmpty() },
         viewModel::refresh, viewModel::onItemsVisible, navigation,
     )
 }

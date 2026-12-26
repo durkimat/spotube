@@ -76,7 +76,9 @@ data class StreamRequest(
     val quality: AudioQuality,
     val progressiveOnly: Boolean,
     /** If set, only streams in one of these containers will do. */
-    val containers: Set<String>? = null)
+    val containers: Set<String>? = null,
+    /** SpottyFly: the file is kept as a download, so note where it came from. */
+    val keep: Boolean = false)
 
 data class StreamInfo(
     val url: String,
@@ -250,8 +252,11 @@ class StreamingUrlRepository(
 
         val found = offer.value
         if (request == null) {
-            sources.supplying(trackId, found.stream.toCopy(offer.pluginId))
+            sources.supplying(trackId, found.stream.toCopy(offer.pluginId).copy(codec = found.info.codec))
             cacheStreamInfo(trackId, found.info, format, level.nominal, found.source, found.stream, offer.pluginId)
+        }
+        if (request?.keep == true) {
+            sources.keeping(trackId, found.stream.toCopy(offer.pluginId).copy(codec = found.info.codec))
         }
         found.info
     }
@@ -638,6 +643,9 @@ class StreamingUrlRepository(
             entry
         }
     }
+
+    /** SpottyFly: the source last asked to supply [trackId]. */
+    fun sourceOf(trackId: String): String? = sources?.usedFor(trackId)
 
     /** The audio we resolved for [trackId] was refused, so another source should have a go. */
     fun sourceFailed(trackId: String) {

@@ -148,7 +148,7 @@ internal fun SpottyFlyPlayerBody(
                 )
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Words(formatPlayerTime(state.position), 11, color = colors.muted)
-                    SpottyFlyCopyChip(state)
+                    SpottyFlyCopyChip(state, Modifier.weight(1f).padding(horizontal = 8.dp))
                     Words(if (state.album == LIVE_RADIO) "LIVE" else formatPlayerTime(state.displayDuration), 11, color = colors.muted)
                 }
             }

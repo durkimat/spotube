@@ -307,6 +307,7 @@
     <string name="spottyfly_add_favourite">Add to Liked Songs</string>
     <string name="spottyfly_copy_lossless">Lossless</string>
     <string name="spottyfly_copy_kbps">%1$d kbps</string>
+    <string name="spottyfly_copy_kbps_short">%1$dk</string>
     <string name="spottyfly_copy_downloaded">Downloaded</string>
     <string name="spottyfly_copy_unknown">Sources</string>
     <string name="spottyfly_copy_title">Play this song from</string>
@@ -342,4 +343,16 @@
     <string name="spottyfly_profile_about">Yours, on this phone. It isn’t tied to any account you sign in to.</string>
     <string name="spottyfly_profile_name">Your name</string>
     <string name="spottyfly_profile_edit">Edit profile</string>
+    <string name="spottyfly_manage_downloads">Manage downloads</string>
+    <string name="spottyfly_manager_summary">%1$d of %2$d songs</string>
+    <string name="spottyfly_manager_waiting">%1$d to come</string>
+    <string name="spottyfly_manager_failed">%1$d failed</string>
+    <string name="spottyfly_manager_retry_all">Retry all failed</string>
+    <string name="spottyfly_manager_check">Check for new songs</string>
+    <string name="spottyfly_manager_checking">Checking your downloaded lists…</string>
+    <string name="spottyfly_manager_nothing_new">No new songs.</string>
+    <string name="spottyfly_manager_new">New songs found: %1$d. Downloading them now.</string>
+    <string name="spottyfly_manager_no_connection">No connection, so the lists can’t be checked.</string>
+    <string name="spottyfly_manager_missing">Didn’t download</string>
+    <string name="spottyfly_manager_lists">Downloaded lists</string>
 </resources>

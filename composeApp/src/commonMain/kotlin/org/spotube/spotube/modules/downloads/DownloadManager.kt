@@ -258,53 +258,82 @@ class DownloadManager(
 
             logger.i { "[Download ${item.id}] resolving stream for '${track.title}'" }
             val settings = settingsRepository.userSettings.value
-            val streamInfo = streamingUrlRepository.resolveStreamInfo(
-                track,
-                request = StreamRequest(
-                    format = settings.downloadMusicFormat,
-                    quality = settings.downloadMusicQuality,
-                    // A manifest URL would be saved as-is instead of the audio it points to.
-                    progressiveOnly = true))
-            if (streamInfo == null) {
-                logger.w { "Could not resolve stream URL for ${track.title}" }
-                val unresolvedStatus = getString(Res.string.downloads_error_stream_unresolved_short)
-                val unresolvedMessage = getString(Res.string.downloads_error_stream_unresolved)
-                downloadsMap.update { map ->
-                    map[item.id]?.let {
-                        map + (item.id to it.copy(
-                            status = DownloadStatus.Failed(unresolvedStatus),
-                            errorMessage = unresolvedMessage))
-                    } ?: map
+            // SpottyFly: a source can offer a song and then not hand it over, so the next has a go.
+            val tried = mutableSetOf<String>()
+            var refusal: Exception? = null
+            var fetched: Fetched? = null
+            while (fetched == null) {
+                val streamInfo = streamingUrlRepository.resolveStreamInfo(
+                    track,
+                    request = StreamRequest(
+                        format = settings.downloadMusicFormat,
+                        quality = settings.downloadMusicQuality,
+                        // A manifest URL would be saved as-is instead of the audio it points to.
+                        progressiveOnly = true,
+                        keep = true))
+                if (streamInfo == null) {
+                    // Every source that had it has been tried: say what went wrong with the last.
+                    refusal?.let { throw it }
+                    logger.w { "Could not resolve stream URL for ${track.title}" }
+                    val unresolvedStatus = getString(Res.string.downloads_error_stream_unresolved_short)
+                    val unresolvedMessage = getString(Res.string.downloads_error_stream_unresolved)
+                    downloadsMap.update { map ->
+                        map[item.id]?.let {
+                            map + (item.id to it.copy(
+                                status = DownloadStatus.Failed(unresolvedStatus),
+                                errorMessage = unresolvedMessage))
+                        } ?: map
+                    }
+                    return
                 }
-                return
+
+                val source = streamingUrlRepository.sourceOf(track.id)
+                // Back round to one that has already failed: there is nothing else to ask.
+                refusal?.let { if (source == null || source in tried) throw it }
+                if (source != null) tried += source
+                try {
+                    val url = streamInfo.url
+                    logResolvedStream(item, streamInfo)
+
+                    val filename = buildFilename(item, streamInfo)
+                    val targetFolder = settings.downloadFolderPath(paths)
+                    val extension = fileExtension(streamInfo)
+
+                    val tempDir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "spotube_downloads".toPath()
+                    fileSystem.createDirectories(tempDir)
+                    val stagedPath = tempDir / "${item.id}_staged.$extension".toPath()
+
+                    val (totalSize, supportsRanges) = probeUrl(item.id, url)
+
+                    if (totalSize > 0 && supportsRanges) {
+                        logger.i { "[Download ${item.id}] multi-segment download ($SEGMENT_COUNT segments, $totalSize bytes) -> $targetFolder/$filename" }
+                        executeMultiSegmentDownload(url, stagedPath, item, tempDir, totalSize)
+                    } else {
+                        logger.i { "[Download ${item.id}] single-connection download (size=$totalSize ranges=$supportsRanges) -> $targetFolder/$filename" }
+                        executeSingleConnectionDownload(url, stagedPath, item)
+                    }
+
+                    val writtenBytes = fileSystem.metadataOrNull(stagedPath)?.size
+                    logger.i { "[Download ${item.id}] staged $stagedPath ($writtenBytes bytes, expected $totalSize)" }
+                    if (totalSize > 0 && writtenBytes != null && writtenBytes != totalSize) {
+                        logger.w { "[Download ${item.id}] SIZE MISMATCH: wrote $writtenBytes bytes, server reported $totalSize" }
+                    }
+                    fetched = Fetched(filename, targetFolder, extension, stagedPath)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (source == null) throw e
+                    logger.w(e) { "[Download ${item.id}] $source did not deliver; trying another source" }
+                    refusal = e
+                    streamingUrlRepository.sourceFailed(track.id)
+                    cleanupTempFiles(item.id)
+                    downloadsMap.update { map ->
+                        map[item.id]?.let { map + (item.id to it.copy(progress = 0f, downloadedBytes = 0L)) } ?: map
+                    }
+                }
             }
-
-            val url = streamInfo.url
-            logResolvedStream(item, streamInfo)
-
-            val filename = buildFilename(item, streamInfo)
-            val targetFolder = settings.downloadFolderPath(paths)
-            val extension = fileExtension(streamInfo)
-
-            val tempDir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "spotube_downloads".toPath()
-            fileSystem.createDirectories(tempDir)
-            val stagedPath = tempDir / "${item.id}_staged.$extension".toPath()
-
-            val (totalSize, supportsRanges) = probeUrl(item.id, url)
-
-            if (totalSize > 0 && supportsRanges) {
-                logger.i { "[Download ${item.id}] multi-segment download ($SEGMENT_COUNT segments, $totalSize bytes) -> $targetFolder/$filename" }
-                executeMultiSegmentDownload(url, stagedPath, item, tempDir, totalSize)
-            } else {
-                logger.i { "[Download ${item.id}] single-connection download (size=$totalSize ranges=$supportsRanges) -> $targetFolder/$filename" }
-                executeSingleConnectionDownload(url, stagedPath, item)
-            }
-
-            val writtenBytes = fileSystem.metadataOrNull(stagedPath)?.size
-            logger.i { "[Download ${item.id}] staged $stagedPath ($writtenBytes bytes, expected $totalSize)" }
-            if (totalSize > 0 && writtenBytes != null && writtenBytes != totalSize) {
-                logger.w { "[Download ${item.id}] SIZE MISMATCH: wrote $writtenBytes bytes, server reported $totalSize" }
-            }
+            val (filename, targetFolder, extension, stagedPath) = fetched
+            val tempDir = stagedPath.parent!!
 
             // Write native metadata & cover art onto the local staged file BEFORE copying to the
             // destination so SAF content:// folders on Android also receive embedded tags (#3238, #3243).
@@ -615,6 +644,8 @@ class DownloadManager(
     private fun fileExtension(info: StreamInfo): String =
         if (info.codec.equals("aac", ignoreCase = true) && info.container.equals("mp4", ignoreCase = true)) "m4a"
         else info.container
+
+    private data class Fetched(val filename: String, val targetFolder: String, val extension: String, val stagedPath: Path)
 
     private data class Segment(val index: Int, val start: Long, val end: Long)
 }

@@ -110,6 +110,12 @@ class SpottyFlyDownloader(
     private val _failed = MutableStateFlow<Set<String>>(emptySet())
     val failed: StateFlow<Set<String>> = _failed.asStateFlow()
 
+    /** Why the last try of a song still missing didn't work. */
+    private val _reasons = MutableStateFlow<Map<String, String>>(emptyMap())
+    val reasons: StateFlow<Map<String, String>> = _reasons.asStateFlow()
+
+    private val refreshing = Mutex()
+
     private var items: List<DownloadItem> = emptyList()
     /** Songs downloaded one at a time, counted until the last of them is finished. */
     private val singles = HashSet<String>()
@@ -234,6 +240,14 @@ class SpottyFlyDownloader(
         scope.launch { redownload(list) }
     }
 
+    /** Reads every switched-on list again. How many songs are new, or null with no connection. */
+    suspend fun checkNow(): Int? {
+        if (ports.network.value != NetworkStatus.Online) return null
+        val found = refresh(now = true)
+        wake.trySend(Unit)
+        return found
+    }
+
     suspend fun retryFailed() {
         lock.withLock { attempts.clear(); retryAt.clear() }
         wake.trySend(Unit)
@@ -330,11 +344,13 @@ class SpottyFlyDownloader(
                     saved += id
                     requested -= id
                     attempts -= id
+                    _reasons.update { it - id }
                 }
                 is DownloadStatus.Failed, DownloadStatus.Cancelled -> if (requested.remove(id) != null) {
                     // Losing the signal is not the song's fault, so it doesn't use up a try.
                     if (online && item.status is DownloadStatus.Failed) {
                         ports.sourceFailed(id)
+                        _reasons.update { it + (id to (item.errorMessage ?: "")) }
                         val count = (attempts[id] ?: 0) + 1
                         attempts[id] = count
                         retryAt[id] = now() + (FIRST_RETRY_MILLIS shl (count - 1)).coerceAtMost(MAX_RETRY_MILLIS)
@@ -348,10 +364,11 @@ class SpottyFlyDownloader(
         requested.entries.removeAll { (id, at) -> now() - at > LOST_MILLIS && items.none { it.track?.id == id } }
     }
 
-    private suspend fun refresh() {
-        if (_lists.value.isEmpty() || ports.network.value != NetworkStatus.Online) return
-        if (refreshedAt != 0L && now() - refreshedAt < REFRESH_MILLIS) return
+    private suspend fun refresh(now: Boolean = false): Int = refreshing.withLock {
+        if (_lists.value.isEmpty() || ports.network.value != NetworkStatus.Online) return 0
+        if (!now && refreshedAt != 0L && now() - refreshedAt < REFRESH_MILLIS) return 0
         refreshedAt = now()
+        var found = 0
         for (marked in _lists.value) {
             val tracks = try {
                 ports.fetch(marked.list)
@@ -363,16 +380,19 @@ class SpottyFlyDownloader(
                 refreshedAt = now() - REFRESH_MILLIS + FIRST_RETRY_MILLIS
                 continue
             }
-            lock.withLock { merge(marked.list, tracks) }
+            found += lock.withLock { merge(marked.list, tracks) }
         }
+        found
     }
 
-    private fun merge(list: SpottyFlyListId, tracks: List<MetadataTrack>) {
-        val marked = _lists.value.firstOrNull { it.list == list } ?: return
+    /** Adds to [list] what it doesn't hold yet, and says how many songs that was. */
+    private fun merge(list: SpottyFlyListId, tracks: List<MetadataTrack>): Int {
+        val marked = _lists.value.firstOrNull { it.list == list } ?: return 0
         val known = marked.tracks.mapTo(HashSet()) { it.id }
         val fresh = tracks.distinctBy { it.id }.filter { it.id !in known }
-        if (fresh.isEmpty()) return
+        if (fresh.isEmpty()) return 0
         store(_lists.value.map { if (it.list == list) it.copy(tracks = it.tracks + fresh) else it })
+        return fresh.size
     }
 
     private fun DownloadItem.isWaiting() = status == DownloadStatus.Queued || status == DownloadStatus.Downloading

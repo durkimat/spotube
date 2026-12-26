@@ -32,7 +32,7 @@ data class SpottyFlySource(val id: String, val on: Boolean)
 internal class SpottyFlyOffer<T>(val value: T, val rank: SpottyFlyRank, val pluginId: String)
 
 /** The copy of a song in use: from which source, and how good. No source means a download. */
-data class SpottyFlyCopy(val pluginId: String?, val kbps: Int?) {
+data class SpottyFlyCopy(val pluginId: String?, val kbps: Int?, val codec: String? = null) {
     val lossless get() = pluginId != null && kbps == null
 }
 
@@ -204,6 +204,8 @@ class SpottyFlySources(
         return offer
     }
 
+    fun usedFor(trackId: String): String? = kotlinx.atomicfu.locks.synchronized(lock) { used[trackId] }
+
     /** The audio last supplied for [trackId] couldn't be fetched: prefer another source next time. */
     fun failed(trackId: String) = kotlinx.atomicfu.locks.synchronized(lock) {
         val last = used.remove(trackId) ?: return@synchronized
@@ -239,19 +241,37 @@ class SpottyFlySources(
     private val copiesFile = dir?.let { it / "copies" }
 
     /** Track id to the copy last supplied for it, kept so a replay from the cache can still say. */
-    val copies: MutableStateFlow<Map<String, SpottyFlyCopy>> by lazy {
-        MutableStateFlow(lines(copiesFile).mapNotNull { line ->
-            val parts = line.split(' ')
-            if (parts.size != 3) null
-            else parts[0] to SpottyFlyCopy(parts[1].takeIf { it != "-" }, parts[2].toIntOrNull())
-        }.toMap())
-    }
+    val copies: MutableStateFlow<Map<String, SpottyFlyCopy>> by lazy { MutableStateFlow(readCopies(copiesFile)) }
 
-    fun supplying(trackId: String, copy: SpottyFlyCopy) = kotlinx.atomicfu.locks.synchronized(lock) {
-        if (copies.value[trackId] == copy) return@synchronized
-        copies.value = (copies.value - trackId + (trackId to copy)).entries.toList().takeLast(1_000)
+    fun supplying(trackId: String, copy: SpottyFlyCopy) = note(copies, copiesFile, trackId, copy, 1_000)
+
+    private val keptFile = dir?.let { it / "download_copies" }
+
+    /** Track id to what its download was fetched from. */
+    val kept: MutableStateFlow<Map<String, SpottyFlyCopy>> by lazy { MutableStateFlow(readCopies(keptFile)) }
+
+    fun keeping(trackId: String, copy: SpottyFlyCopy) = note(kept, keptFile, trackId, copy, 20_000)
+
+    private fun readCopies(file: Path?): Map<String, SpottyFlyCopy> = lines(file).mapNotNull { line ->
+        val parts = line.split(' ')
+        if (parts.size !in 3..4) null
+        else parts[0] to SpottyFlyCopy(parts[1].takeIf { it != "-" }, parts[2].toIntOrNull(), parts.getOrNull(3))
+    }.toMap()
+
+    private fun note(
+        held: MutableStateFlow<Map<String, SpottyFlyCopy>>,
+        file: Path?,
+        trackId: String,
+        copy: SpottyFlyCopy,
+        most: Int,
+    ) = kotlinx.atomicfu.locks.synchronized(lock) {
+        if (held.value[trackId] == copy) return@synchronized
+        held.value = (held.value - trackId + (trackId to copy)).entries.toList().takeLast(most)
             .associate { it.key to it.value }
-        write(copiesFile, copies.value.map { "${it.key} ${it.value.pluginId ?: "-"} ${it.value.kbps ?: "-"}" })
+        write(file, held.value.map { (id, one) ->
+            listOfNotNull(id, one.pluginId ?: "-", one.kbps?.toString() ?: "-", one.codec?.replace(" ", ""))
+                .joinToString(" ")
+        })
     }
 
     private fun lines(file: Path?): List<String> =

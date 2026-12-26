@@ -1,5 +1,10 @@
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
+import org.spotube.spotube.modules.downloads.DownloadedTracks
+import org.spotube.spotube.modules.downloads.DownloadedTrack
+import androidx.compose.ui.layout.Layout
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -72,9 +77,12 @@ private fun quality(copy: SpottyFlyCopy): String = when {
     else -> stringResource(Res.string.spottyfly_copy_kbps, copy.kbps ?: 0)
 }
 
-/** How good the song playing is. Tapping it lists the sources that hold the song. */
+/**
+ * Where the song playing comes from and how good it is: the source's mark, a button listing the
+ * sources that hold the song, then the details, with the codec left off if they would not fit.
+ */
 @Composable
-internal fun SpottyFlyCopyChip(state: PlayerUiState) {
+internal fun SpottyFlyCopyChip(state: PlayerUiState, modifier: Modifier = Modifier) {
     val sources: SpottyFlySources = koinInject()
     val copies by sources.copies.collectAsState()
     val track = (state.currentQueueEntry as? QueueEntry.StreamingTrack)?.track ?: return
@@ -82,15 +90,106 @@ internal fun SpottyFlyCopyChip(state: PlayerUiState) {
     var open by remember(track.id) { mutableStateOf(false) }
     val colors = MillenniumTheme.colors
     val shape = RoundedCornerShape(8.dp)
-    Words(
-        copy?.let { quality(it) } ?: stringResource(Res.string.spottyfly_copy_unknown),
-        11,
-        Modifier.clip(shape).clickable { open = true }.playerGlass(shape, colors.raised)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-        color = colors.text,
-        weight = FontWeight.Bold,
-    )
+    val downloaded = copy != null && copy.pluginId == null
+    val fetched = if (downloaded) downloadedCopy(track) else copy
+    val codec = codecName(fetched?.codec)
+    // A download's button says so, and its quality goes alongside; a stream's button is its quality.
+    val rate = if (!downloaded) null else when {
+        fetched == null -> null
+        fetched.lossless -> stringResource(Res.string.spottyfly_copy_lossless)
+        fetched.kbps != null -> stringResource(Res.string.spottyfly_copy_kbps, fetched.kbps)
+        else -> null
+    }
+    Row(modifier, Arrangement.Center, Alignment.CenterVertically) {
+        fetched?.pluginId?.let { SpottyFlySourceBadge(it, Modifier.padding(end = 6.dp), 18.dp) }
+        Words(
+            copy?.let { quality(it) } ?: stringResource(Res.string.spottyfly_copy_unknown),
+            11,
+            Modifier.clip(shape).clickable { open = true }.playerGlass(shape, colors.raised)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            color = colors.text,
+            weight = FontWeight.Bold,
+        )
+        val short = rate.orEmpty()
+        val full = listOfNotNull(rate, codec).joinToString(" · ")
+        if (full.isNotEmpty()) FirstThatFits(Modifier.weight(1f, fill = false).padding(start = 6.dp)) {
+            Words(full, 11, color = colors.muted)
+            Words(short, 11, color = colors.muted)
+            // Large text on a small screen: the figure on its own still says it.
+            Words(
+                fetched?.kbps?.takeIf { downloaded }?.let { stringResource(Res.string.spottyfly_copy_kbps_short, it) } ?: short,
+                11, color = colors.muted,
+            )
+        }
+    }
     if (open) SpottyFlyCopyList(track, copy) { open = false }
+}
+
+/** Shows the first of its children that fits on one line, or failing that the last. */
+@Composable
+private fun FirstThatFits(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { children, constraints ->
+        val fitting = children.firstOrNull { it.maxIntrinsicWidth(constraints.maxHeight) <= constraints.maxWidth }
+        val shown = (fitting ?: children.last()).measure(constraints.copy(minWidth = 0))
+        layout(shown.width, shown.height) { shown.place(0, 0) }
+    }
+}
+
+/**
+ * What the download of [track] is: as noted when it was fetched, or, for one fetched before that
+ * was noted, what its file and the song's length say.
+ */
+@Composable
+private fun downloadedCopy(track: MetadataTrack): SpottyFlyCopy? {
+    val sources: SpottyFlySources = koinInject()
+    val files: DownloadedTracks = koinInject()
+    val kept by sources.kept.collectAsState()
+    kept[track.id]?.let { return it }
+    val source = songSource(track).takeIf { ownsSong(track) }
+    val file by produceState<DownloadedTrack?>(null, track.id) { value = files.find(track.id, track) }
+    val found = file ?: return null
+    val estimate = spottyFlyFileCopy(found.contentType, found.sizeBytes, track.durationMs)
+    // A blank source is one not known: no mark is drawn for it.
+    return estimate.copy(pluginId = source.orEmpty())
+}
+
+/** Whether a source holds this very song, so that it is certainly where a download came from. */
+@Composable
+private fun ownsSong(track: MetadataTrack): Boolean {
+    val collection: SpottyFlyCollection = koinInject()
+    val library by collection.library.collectAsState()
+    return library?.ownerOf(track.id) != null
+}
+
+/** The kind and rough bit rate of an audio file. */
+internal fun spottyFlyFileCopy(contentType: String, sizeBytes: Long, durationMs: Long): SpottyFlyCopy {
+    val rate = if (durationMs > 0) (sizeBytes * 8 / durationMs).toInt() else null
+    val codec = when (contentType) {
+        "audio/mpeg" -> "mp3"
+        // An MP4 file this large is not AAC, and there is no telling what it is from here.
+        "audio/mp4" -> "aac".takeIf { rate == null || rate < 600 }
+        "audio/aac" -> "aac"
+        "audio/webm" -> "opus"
+        "audio/ogg" -> "ogg"
+        "audio/flac" -> "flac"
+        "audio/wav" -> "wav"
+        else -> null
+    }
+    val lossless = codec == "flac" || codec == "wav"
+    // SpottyFlyCopy takes no bit rate from a named source to mean lossless.
+    return SpottyFlyCopy("", rate.takeUnless { lossless }, codec)
+}
+
+private fun codecName(codec: String?): String? {
+    val name = codec?.lowercase()?.trim().orEmpty()
+    return when {
+        name.isEmpty() -> null
+        name.startsWith("mp4a") || name == "aac" -> "AAC"
+        name == "opus" -> "Opus"
+        name == "vorbis" -> "Vorbis"
+        name == "ogg" -> "Ogg"
+        else -> name.uppercase()
+    }
 }
 
 @Composable
