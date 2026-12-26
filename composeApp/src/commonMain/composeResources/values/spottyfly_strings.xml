@@ -248,4 +248,18 @@
     <string name="spottyfly_about_haze">The glass effects, by Chris Banes</string>
     <string name="spottyfly_about_mornye">A lovely music app whose design inspired the Calm Glass theme</string>
     <string name="spottyfly_credits_step">Credits</string>
+    <string name="spottyfly_for_you">For you</string>
+    <string name="spottyfly_for_you_options">Options</string>
+    <string name="spottyfly_for_you_name">ListenBrainz username</string>
+    <string name="spottyfly_for_you_name_help">Taken from the ListenBrainz plugin when it is signed in</string>
+    <string name="spottyfly_for_you_only">Only my mixes</string>
+    <string name="spottyfly_for_you_only_help">Hide the shelves that come from the music account</string>
+    <string name="spottyfly_for_you_connect">Mixes from your own listening, even on a shared account. Sign in to the ListenBrainz plugin, or enter your username under Options.</string>
+    <string name="spottyfly_for_you_not_now">Not now</string>
+    <string name="spottyfly_for_you_looking">Getting your mixes…</string>
+    <string name="spottyfly_for_you_failed">Couldn’t reach ListenBrainz. Pull down to try again.</string>
+    <string name="spottyfly_for_you_nothing">Nothing yet. ListenBrainz makes mixes once it has some of your listening to go on, which can take a week or two.</string>
+    <string name="spottyfly_for_you_finding">Finding songs…</string>
+    <string name="spottyfly_for_you_none_found">None of these could be found</string>
+    <string name="spottyfly_for_you_songs">%1$d songs</string>
 </resources>

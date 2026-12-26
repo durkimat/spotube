@@ -14,6 +14,8 @@ import org.spotube.spotube.core.audioplayer.QueueEntry
 import org.spotube.spotube.spottyfly.library.spottyFlyCollection
 import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import org.spotube.spotube.core.db.Database
 import kotlinx.coroutines.launch
 import org.spotube.spotube.core.network.HttpClientFactory
 import org.spotube.spotube.core.server.CacheManager
@@ -68,6 +70,16 @@ val spottyFlyModule = module {
         index
     }
     single { SpottyFlyBackupServices(get()) }
+    single {
+        val database = get<Database>()
+        SpottyFlyForYou(
+            get<HttpClientFactory>().default,
+            { database.pluginsDataStore.data.first() },
+            get(), get(), get(),
+            "${get<Paths>().getApplicationDataDirPath()}/spottyfly/foryou.json".toPath(),
+            CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        )
+    }
     single(createdAtStart = true) {
         SpottyFlyPlaceKeeper(get(), get(), get(), get<SpottyFlySpeakers>().remote, CoroutineScope(SupervisorJob() + Dispatchers.Main)).also { it.start() }
     }

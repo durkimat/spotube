@@ -233,7 +233,9 @@ class ScrobbleManager(
             "soundcloud" in host -> "soundcloud"
             "amazon" in host -> "amazon_music"
             "pandora" in host -> "pandora"
-            else -> host.substringBefore('.')
+            // SpottyFly: the start of an unknown address is the name of someone's own server,
+            // and listening histories can be public.
+            else -> UNKNOWN_PROVIDER
         }
     }
 

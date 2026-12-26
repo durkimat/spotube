@@ -90,6 +90,13 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
     // With no connection, only what will play.
     val recents = arrangement.recents.filter { networkStatus == NetworkStatus.Online || it.key in downloaded }
 
+    val forYou: SpottyFlyForYou = koinInject()
+    val forYouState by forYou.state.collectAsState()
+    LaunchedEffect(networkStatus, pulls) {
+        if (networkStatus == NetworkStatus.Online) forYou.refresh(force = pulls > 0)
+    }
+    val sharedShown = !(forYouState.saved.hideShared && forYouState.saved.listener != null)
+
     val behind = rememberHazeState()
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + CategoryBarHeight + 12.dp
     val sections = data?.selectedGenreId?.let { data.browseSections[it] }.orEmpty()
@@ -127,8 +134,9 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
                 else DownloadedShortcuts(navigation)
             }
             if (recents.isNotEmpty()) item(key = "recents") { Recents(recents, navigation) }
+            if (networkStatus == NetworkStatus.Online) item(key = "for-you") { SpottyFlyForYouShelf(forYou) }
             // Without a connection the shelves lead nowhere, so only what still works is shown.
-            if (networkStatus == NetworkStatus.Online) when (val current = state) {
+            if (networkStatus == NetworkStatus.Online && sharedShown) when (val current = state) {
                 is HomeScreenState.Loading -> item(key = "loading") { PlaceholderRow() }
                 is HomeScreenState.Error -> item(key = "error") {
                     SpottyFlyError(current.message, viewModel::refresh)
