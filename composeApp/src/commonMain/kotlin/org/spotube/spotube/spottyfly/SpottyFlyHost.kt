@@ -347,11 +347,6 @@ private fun SideMenu(ui: SpottyFlyUi, prefs: SpottyFlyPrefs) {
             })
             SettingsBlock(listOf({
                 MenuRow(
-                    FeatherIcons.Folder, stringResource(Res.string.spottyfly_local_files),
-                    stringResource(Res.string.spottyfly_menu_about_local), 2,
-                ) { openLibrary(LibraryTab.LocalTracks) }
-            }, {
-                MenuRow(
                     FeatherIcons.Repeat, stringResource(Res.string.spottyfly_import_export),
                     stringResource(Res.string.spottyfly_menu_about_import), 4,
                 ) {

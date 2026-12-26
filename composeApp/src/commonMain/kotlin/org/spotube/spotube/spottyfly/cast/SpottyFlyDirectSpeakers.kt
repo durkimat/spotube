@@ -114,8 +114,12 @@ class SpottyFlyDirectSpeakers(
         )
     }
 
-    /** False if this song can't be sent to a receiver. */
-    suspend fun play(id: String, song: SpottyFlySong): Boolean = lock.withLock {
+    /**
+     * False if this song can't be sent to a receiver. Whatever was playing stops at once, as
+     * finding the new song can take a while, unless [keepPlaying] says it is the same song.
+     */
+    suspend fun play(id: String, song: SpottyFlySong, keepPlaying: Boolean = false): Boolean = lock.withLock {
+        if (!keepPlaying && activeId == id) silence(song)
         var source = song.source ?: return@withLock refused("it has no address to send")
         var type = relay.contentType(source) ?: return@withLock refused("it isn't available as one audio file")
         val joining = renderer == null || activeId != id
@@ -138,7 +142,7 @@ class SpottyFlyDirectSpeakers(
         poll?.cancel()
         title = song.title
         state = SpottyFlyReceiverState.Loading
-        where = SpottyFlyReceiverPosition(0, 0)
+        where = SpottyFlyReceiverPosition(song.startMs, 0)
         publish()
         var accepted = emptyList<String>()
         var ladder = listOf(SpottyFlyCastFormat.Original)
@@ -150,11 +154,37 @@ class SpottyFlyDirectSpeakers(
         }
         val next = Sending(id, song, source, type, song.source, accepted, ladder)
         sending = next
-        send(target, next)
+        try {
+            send(target, next)
+        } catch (e: Exception) {
+            if (e !is CancellationException) {
+                state = SpottyFlyReceiverState.Failed
+                publish()
+            }
+            throw e
+        }
         volume = runCatching { target.volume() }.getOrNull()
         volumeTop = runCatching { target.volumeTop() }.getOrDefault(100)
         watch(target)
         true
+    }
+
+    /** Stops the song before [next] is looked for, so it isn't taken for it. */
+    private suspend fun silence(next: SpottyFlySong) {
+        val target = renderer ?: return
+        poll?.cancel()
+        sending = null
+        title = next.title
+        state = SpottyFlyReceiverState.Loading
+        where = SpottyFlyReceiverPosition(next.startMs, 0)
+        publish()
+        try {
+            target.stop()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.withTag("SpottyFly").w(e) { "Couldn't stop the song before the next" }
+        }
     }
 
     /** Turns it down to the level last used from here; never up. */
@@ -168,6 +198,11 @@ class SpottyFlyDirectSpeakers(
         } catch (e: Exception) {
             Logger.withTag("SpottyFly").w(e) { "Couldn't set the starting volume" }
         }
+    }
+
+    /** Drops what was prepared from [song], which is now to be had from somewhere else. */
+    suspend fun forget(song: SpottyFlySong) {
+        wholeFiles?.forget(song.source ?: return)
     }
 
     /** Gets the song after this one ready, so that it starts promptly. */
@@ -244,12 +279,18 @@ class SpottyFlyDirectSpeakers(
     }
 
     private fun refused(why: String): Boolean {
+        if (renderer != null && sending == null) {
+            state = SpottyFlyReceiverState.Failed
+            publish()
+        }
         Logger.withTag("SpottyFly").w { "Not casting this song: $why" }
         return false
     }
 
     suspend fun playPause() {
         val target = renderer ?: return
+        // Stopped for a song that then couldn't be sent: the receiver only has the one before.
+        if (sending == null) return
         if (state == SpottyFlyReceiverState.Playing || state == SpottyFlyReceiverState.Loading) {
             try {
                 target.pause()

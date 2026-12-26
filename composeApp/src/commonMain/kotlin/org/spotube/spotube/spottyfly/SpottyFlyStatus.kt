@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,6 +49,7 @@ import org.spotube.millennium.theme.MillenniumTheme
 import org.spotube.spotube.core.audioplayer.QueueEntry
 import org.spotube.spotube.core.audioplayer.recovery.PlaybackRecoveryService
 import org.spotube.spotube.core.audioplayer.recovery.PlaybackRecoveryState
+import org.spotube.spotube.modules.downloads.DownloadedTracks
 import org.spotube.spotube.modules.plugin.PluginManager
 import org.spotube.spotube.modules.plugin.PluginManagerStates
 import org.spotube.spotube.modules.shell.PlayerUiState
@@ -104,6 +106,14 @@ internal fun spottyFlyStatus(state: PlayerUiState): SpottyFlyStatus? {
     val trackId = (state.currentQueueEntry as? QueueEntry.StreamingTrack)?.track?.id
     val asking = tried[trackId]?.lastOrNull { it.outcome == SpottyFlyOutcome.Asking }
     val backup = asking?.takeIf { tried[trackId]?.firstOrNull()?.pluginId != it.pluginId }
+    // A downloaded song plays from its file, so there is nothing to find. Noted with the song it
+    // was asked about, so that the last song's answer is never taken for this one's.
+    val files: DownloadedTracks = koinInject()
+    val track = (state.currentQueueEntry as? QueueEntry.StreamingTrack)?.track
+    val checked by produceState<Pair<String, Boolean>?>(null, trackId) {
+        value = track?.let { it.id to (files.find(it.id, it) != null) }
+    }
+    val streamed = checked?.let { it.first == trackId && !it.second } == true
     return when {
         skipped != null -> SpottyFlyStatus(stringResource(Res.string.spottyfly_status_skipped, skipped.orEmpty()))
         recovering is PlaybackRecoveryState.WaitingForNetwork ->
@@ -112,7 +122,7 @@ internal fun spottyFlyStatus(state: PlayerUiState): SpottyFlyStatus? {
             SpottyFlyStatus(stringResource(Res.string.spottyfly_status_failed), failed = true)
         recovering is PlaybackRecoveryState.Retrying ->
             SpottyFlyStatus(stringResource(Res.string.spottyfly_status_again), busy = true)
-        state.isBuffering && state.position.inWholeSeconds == 0L && trackId != null -> SpottyFlyStatus(
+        state.isBuffering && state.position.inWholeSeconds == 0L && streamed -> SpottyFlyStatus(
             if (backup != null) stringResource(Res.string.spottyfly_status_trying, sourceName(backup.pluginId))
             else stringResource(Res.string.spottyfly_status_finding),
             busy = true,

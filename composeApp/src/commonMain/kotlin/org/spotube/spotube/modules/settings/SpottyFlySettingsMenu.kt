@@ -34,6 +34,8 @@ import org.spotube.spotube.resources.iconsax.IconsaxMirrorScreenRegular
 import org.spotube.spotube.spottyfly.RoundButton
 import org.spotube.spotube.spottyfly.SpottyFlyBack
 import org.spotube.spotube.spottyfly.SpottyFlyBadgeSheet
+import org.spotube.spotube.spottyfly.SpottyFlyPhoneMusicSheet
+import compose.icons.feathericons.Smartphone
 import compose.icons.feathericons.Tag
 import org.spotube.spotube.spottyfly.Words
 import org.spotube.spotube.spottyfly.turned
@@ -96,6 +98,8 @@ internal fun SettingsMenu(
     var open by rememberSaveable { mutableStateOf<SettingsTab?>(null) }
     var badges by rememberSaveable { mutableStateOf(false) }
     if (badges) SpottyFlyBadgeSheet { badges = false }
+    var phoneMusic by rememberSaveable { mutableStateOf(false) }
+    if (phoneMusic) SpottyFlyPhoneMusicSheet { phoneMusic = false }
     SpottyFlyBack(open != null) { open = null }
     val tab = open
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
@@ -128,9 +132,16 @@ internal fun SettingsMenu(
                                 stringResource(Res.string.spottyfly_badges_row), SettingsTab.entries.size + 1,
                             ) { badges = true }
                         }
+                        val files: @Composable () -> Unit = {
+                            MenuRow(
+                                FeatherIcons.Smartphone, stringResource(Res.string.spottyfly_phone_music),
+                                stringResource(Res.string.spottyfly_phone_music_about), SettingsTab.entries.size + 2,
+                            ) { phoneMusic = true }
+                        }
                         when (entry) {
                             SettingsTab.GroupJam -> listOf(row, remote)
                             SettingsTab.Plugins -> listOf(row, marks)
+                            SettingsTab.Data -> listOf(row, files)
                             else -> listOf(row)
                         }
                     })

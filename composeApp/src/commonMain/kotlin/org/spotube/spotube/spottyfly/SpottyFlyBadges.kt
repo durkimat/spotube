@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import compose.icons.FeatherIcons
+import compose.icons.feathericons.Smartphone
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -81,6 +83,9 @@ private val OwnMark: ImageVector by lazy {
     }.build()
 }
 
+/** Stands for a file on this phone, which no source holds. */
+internal const val PHONE_SOURCE_ID = "phone"
+
 /** Where something lives, as a small round mark beside it. */
 @Composable
 internal fun SpottyFlySourceBadge(sourceId: String, modifier: Modifier = Modifier, size: Dp = 14.dp) {
@@ -91,6 +96,9 @@ internal fun SpottyFlySourceBadge(sourceId: String, modifier: Modifier = Modifie
     val chosen = pictures.pathFor(paths, sourceId)
     val round = modifier.size(size).clip(CircleShape).semantics { contentDescription = name.orEmpty() }
     when {
+        sourceId == PHONE_SOURCE_ID -> Box(round.background(Color(0xFF3B6EA8)), contentAlignment = Alignment.Center) {
+            AppIcon(FeatherIcons.Smartphone, null, Modifier.size(size * 0.66f), tint = Color.White)
+        }
         chosen != null -> AsyncImage(chosen, null, round, contentScale = ContentScale.Fit)
         sourceId == OWN_SOURCE_ID -> Box(round.background(Color(0xFF121212)), contentAlignment = Alignment.Center) {
             AppIcon(OwnMark, null, Modifier.size(size * 0.85f), tint = MillenniumTheme.colors.accent)
@@ -156,7 +164,26 @@ internal fun songSource(track: MetadataTrack): String {
 @Composable
 internal fun SpottyFlySongBadge(track: MetadataTrack) {
     if (LocalSpottyFly.current == null) return
-    SpottyFlySourceBadge(songSource(track), Modifier.padding(end = 4.dp), 13.dp)
+    SpottyFlySourceBadge(audioSource(track), Modifier.padding(end = 4.dp), 13.dp)
+}
+
+/**
+ * The source of the sound itself, which need not be the one that lists the song: what the
+ * download was fetched from, else what last played it, else the source holding this very copy.
+ * Blank, and so no mark, until one of those is known.
+ */
+internal fun spottyFlyAudioSource(downloaded: Boolean, kept: String?, played: String?, owner: String?): String =
+    kept?.takeIf { downloaded && it.isNotBlank() } ?: played?.takeIf { it.isNotBlank() } ?: owner.orEmpty()
+
+@Composable
+internal fun audioSource(track: MetadataTrack): String {
+    val collection: SpottyFlyCollection = koinInject()
+    val sources: SpottyFlySources = koinInject()
+    val library by collection.library.collectAsState()
+    val kept by sources.kept.collectAsState()
+    val copies by sources.copies.collectAsState()
+    val downloaded = rememberDownloaded(track)
+    return spottyFlyAudioSource(downloaded, kept[track.id]?.pluginId, copies[track.id]?.pluginId, library?.ownerOf(track.id))
 }
 
 /** Lets each source's mark be replaced with a PNG of the listener's choosing. */

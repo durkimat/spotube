@@ -20,6 +20,7 @@ package org.spotube.spotube.modules.library.local_tracks.media
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -49,6 +50,12 @@ actual fun rememberLocalMediaPermissionState(): LocalMediaPermissionState {
         contract = ActivityResultContracts.RequestPermission()) { granted ->
         isGranted = granted ||
             context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+    }
+
+    // Allowed from another screen, or in the phone's own settings: noticed on coming back.
+    LifecycleResumeEffect(permission) {
+        isGranted = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        onPauseOrDispose {}
     }
 
     return LocalMediaPermissionState(

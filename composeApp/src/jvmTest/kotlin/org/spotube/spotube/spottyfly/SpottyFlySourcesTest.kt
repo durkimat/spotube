@@ -8,6 +8,7 @@ import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import org.spotube.plugin_interfaces.plugin_apis.audio.AudioSource
 import org.spotube.plugin_interfaces.plugin_apis.audio.AudioStream
+import org.spotube.plugin_interfaces.plugin_apis.audio.StreamProtocol
 import org.spotube.spotube.core.server.FakeAudioAPI
 import org.spotube.spotube.core.server.FakeAudioPluginService
 import org.spotube.spotube.core.server.FakeAudioPluginSource
@@ -249,6 +250,25 @@ class SpottyFlySourcesTest {
         repository.sourceFailed(track.id)
         assertEquals("second256", repository.resolveStreamInfo(track, request = request)?.url)
         assertEquals("second", repository.sourceOf(track.id))
+    }
+
+    @Test
+    fun aDownloadTakesASongInPiecesWhenThatIsAllThereIs() = runTest {
+        val inPieces = AudioStream.Lossy(
+            url = "pieces.m3u8", codec = "mp3", bitrate = 256_000, container = "mp3", protocol = StreamProtocol.HLS,
+        )
+        val repository = StreamingUrlRepository(
+            pluginManager = FakeAudioPluginSource(source("first", inPieces)),
+            audioPlayerQueue = FakeStreamingAudioPlayerQueue(),
+            matchedTracksRepository = FakeTrackSourceRepository(),
+            settingsRepository = FakeUserSettingsSource(),
+            sources = sources(),
+        )
+        val settings = FakeUserSettingsSource().userSettings.value
+        val request = StreamRequest(settings.downloadMusicFormat, settings.downloadMusicQuality, progressiveOnly = true)
+
+        assertEquals(null, repository.resolveStreamInfo(track, request = request))
+        assertEquals(StreamProtocol.HLS, repository.resolveStreamInfo(track, request = request.copy(pieces = true))?.protocol)
     }
 
     @Test

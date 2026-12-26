@@ -250,12 +250,15 @@ class SpottyFlyDownloader(
 
     suspend fun retryFailed() {
         lock.withLock { attempts.clear(); retryAt.clear() }
+        _reasons.value = emptyMap()
+        _failed.value = emptySet()
         wake.trySend(Unit)
     }
 
     /** Tries one song again, however often it has failed. */
     suspend fun retry(trackId: String) {
         lock.withLock { attempts -= trackId; retryAt -= trackId }
+        _reasons.update { it - trackId }
         wake.trySend(Unit)
     }
 

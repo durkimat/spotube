@@ -31,6 +31,7 @@ import org.spotube.spotube.modules.settings.LYRICS_SIZE_RANGE
 import org.spotube.spotube.modules.settings.LyricsSettings
 import org.spotube.spotube.modules.settings.UserSettingsStore
 import org.spotube.spotube.spottyfly.SpottyFlyLyrics
+import org.spotube.spotube.spottyfly.SpottyFlySpeakers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -97,7 +98,8 @@ class LyricsViewModel(
     private val audioPlayer: AudioPlayerInterface,
     private val audioPlayerQueue: AudioPlayerQueue,
     private val settingsStore: UserSettingsStore,
-    private val sources: SpottyFlyLyrics) : ViewModel() {
+    private val sources: SpottyFlyLyrics,
+    private val speakers: SpottyFlySpeakers) : ViewModel() {
 
     private val loaded = MutableStateFlow(LoadedLyrics())
     private val header = MutableStateFlow(TrackHeader())
@@ -106,22 +108,27 @@ class LyricsViewModel(
         .map { it.lyrics }
         .distinctUntilChanged()
 
-    /** Lyrics time from the player's last report, offset by the user's setting. */
-    private val lyricsPosition = combine(audioPlayer.positionFlow, lyricsSettings) { position, settings ->
-        position.inWholeMilliseconds - settings.offsetMs
-    }
+    /**
+     * Lyrics time from the last report, offset by the user's setting. While casting, the phone's
+     * player stands still and the place is the receiver's.
+     */
+    private val lyricsPosition =
+        combine(audioPlayer.positionFlow, speakers.remote, lyricsSettings) { position, cast, settings ->
+            (cast?.positionMs ?: position.inWholeMilliseconds) - settings.offsetMs
+        }
 
     /** Clock anchor for frame-accurate highlighting; changes on each position report. */
     val clock: StateFlow<LyricsClockAnchor> = combine(
         lyricsPosition,
         audioPlayer.playerStateFlow,
-        audioPlayer.playbackSpeedFlow
-    ) { position, state, speed ->
+        audioPlayer.playbackSpeedFlow,
+        speakers.remote
+    ) { position, state, speed, cast ->
         LyricsClockAnchor(
             positionMs = position,
             mark = TimeSource.Monotonic.markNow(),
-            playing = state == PlayerState.PLAYING,
-            speed = speed.takeIf { it > 0f } ?: 1f
+            playing = cast?.let { it.playing && !it.loading } ?: (state == PlayerState.PLAYING),
+            speed = speed.takeIf { it > 0f && cast == null } ?: 1f
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LyricsClockAnchor())
 
@@ -253,7 +260,9 @@ class LyricsViewModel(
     fun seekToMs(timeMs: Long) {
         viewModelScope.launch {
             val offset = settingsStore.userSettings.value.lyrics.offsetMs
-            audioPlayer.seekTo((timeMs + offset).coerceAtLeast(0).milliseconds)
+            val place = (timeMs + offset).coerceAtLeast(0)
+            if (speakers.remote.value != null) speakers.launchSeek(place)
+            else audioPlayer.seekTo(place.milliseconds)
         }
     }
 }

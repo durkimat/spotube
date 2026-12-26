@@ -78,7 +78,9 @@ data class StreamRequest(
     /** If set, only streams in one of these containers will do. */
     val containers: Set<String>? = null,
     /** SpottyFly: the file is kept as a download, so note where it came from. */
-    val keep: Boolean = false)
+    val keep: Boolean = false,
+    /** SpottyFly: a song in pieces (HLS) will do too, as the caller can join it. */
+    val pieces: Boolean = false)
 
 data class StreamInfo(
     val url: String,
@@ -214,10 +216,17 @@ class StreamingUrlRepository(
                         useUrlCache = false,
                         select = { source, origin ->
                             val streams = source.streams.filter {
-                                (request?.progressiveOnly != true || it.protocol == StreamProtocol.PROGRESSIVE) &&
+                                (request?.progressiveOnly != true || it.protocol == StreamProtocol.PROGRESSIVE ||
+                                    (request.pieces && it.protocol == StreamProtocol.HLS)) &&
                                     request.allows(it)
                             }
-                            val picked = spottyFlyPick(streams, level, request?.format?.container)
+                            // A whole file is the surer thing, so pieces only where they are better.
+                            val whole = spottyFlyPick(
+                                streams.filter { request?.pieces != true || it.protocol == StreamProtocol.PROGRESSIVE },
+                                level, request?.format?.container,
+                            )
+                            val any = spottyFlyPick(streams, level, request?.format?.container)
+                            val picked = whole?.takeIf { any == null || it.second.tier <= any.second.tier } ?: any
                             logger.i {
                                 "[Resolve $trackId] ${plugin.pluginId} ($origin) offers for $level: " +
                                     streams.joinToString("; ") { it.describeForLog() } +

@@ -173,7 +173,7 @@ class DownloadedTracks(
     }
 }
 
-private val AUDIO_EXTENSIONS = listOf("m4a", "webm", "mp3", "opus", "ogg", "flac", "mp4", "aac", "wav")
+private val AUDIO_EXTENSIONS = listOf("m4a", "webm", "mp3", "opus", "ogg", "flac", "mp4", "aac", "wav", "ts")
 
 /** The file name, without extension, that a download is saved under. */
 internal fun downloadBaseName(title: String, artists: String): String =
@@ -190,5 +190,6 @@ internal fun mimeTypeForExtension(extension: String): String = when (extension.l
     "flac" -> "audio/flac"
     "wav" -> "audio/wav"
     "aac" -> "audio/aac"
+    "ts" -> "audio/mp2t"
     else -> "audio/*"
 }

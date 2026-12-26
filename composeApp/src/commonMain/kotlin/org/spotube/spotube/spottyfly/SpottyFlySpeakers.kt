@@ -155,6 +155,16 @@ class SpottyFlySpeakers(
             state_.update { it.copy(active = null) }
             return
         }
+        startFollowing(speaker)
+        poll = scope.launch {
+            while (isActive) {
+                delay(3_000)
+                refresh()
+            }
+        }
+    }
+
+    private fun startFollowing(speaker: String) {
         follow = scope.launch {
             if (isDirect(speaker)) {
                 launch { direct!!.finished.collect { phone.skip(true) } }
@@ -162,11 +172,31 @@ class SpottyFlySpeakers(
             }
             followPhone(speaker)
         }
-        poll = scope.launch {
-            while (isActive) {
-                delay(3_000)
-                refresh()
+    }
+
+    /**
+     * Runs [change], which alters where the current song is fetched from. While playing elsewhere,
+     * what the phone's player does meanwhile isn't passed on, and a DLNA or Google Cast player
+     * carries on with what it has until it is sent the new copy, to go on from the same place.
+     */
+    suspend fun changeSource(change: suspend () -> Unit) {
+        val speaker = state_.value.active ?: return change()
+        follow?.cancel()
+        try {
+            change()
+            if (isDirect(speaker) && state_.value.active == speaker) sending.withLock {
+                val song = phone.upcoming().firstOrNull() ?: return@withLock
+                casting {
+                    direct!!.forget(song)
+                    val place = direct.playback.value?.positionMs ?: 0
+                    if (!direct.play(speaker, song.copy(startMs = place), keepPlaying = true)) {
+                        state_.update { it.copy(castFailed = true) }
+                    }
+                }
+                publish()
             }
+        } finally {
+            if (state_.value.active == speaker) startFollowing(speaker)
         }
     }
 

@@ -13,12 +13,7 @@ import org.spotube.spotube.modules.saved_tracks.SAVED_TRACKS_COLLECTION_ID
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
-import org.spotube.spotube.modules.library.LibraryState
-import org.spotube.spotube.modules.library.LibraryTab
 import spotube.composeapp.generated.resources.*
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +40,7 @@ fun spottyFlyEntries(base: (NavKey) -> NavEntry<NavKey>): (NavKey) -> NavEntry<N
                 if (offline) DownloadSearch() else BelowHeader(entry)
             }
         }
-        Routes.Library -> replacing(key, entry) { LibraryRoute(entry) }
+        Routes.Library -> replacing(key, entry) { LibraryRoute() }
         is Routes.Playlist -> if (isOwnPlaylist(key.playlistId)) {
             replacing(key, entry) { SpottyFlyOwnPlaylistPage(key.playlistId) }
         } else knowingList(key, entry, SpottyFlyListId(SpottyFlyListKind.Playlist, key.playlistId))
@@ -67,19 +62,11 @@ private fun replacing(key: NavKey, entry: NavEntry<NavKey>, content: @Composable
         if (LocalSpottyFly.current != null) content() else entry.Content()
     }
 
-/** SpottyFly's library, except where Spotube's own screen is needed. */
+/** SpottyFly's library, or its page for importing and exporting. */
 @Composable
-private fun LibraryRoute(entry: NavEntry<NavKey>, libraryState: LibraryState = koinInject()) {
-    val tab by libraryState.currentTab.collectAsState()
+private fun LibraryRoute() {
     val standard = LocalSpottyFly.current?.standardLibrary == true
-    if (standard || tab == LibraryTab.LocalTracks) {
-        Column {
-            SpottyFlyHeader()
-            BelowHeader(entry)
-        }
-    } else {
-        SpottyFlyLibrary()
-    }
+    if (standard) SpottyFlyTransferPage() else SpottyFlyLibrary()
 }
 
 /** The header has already taken the status bar, so the screen below mustn't again. */

@@ -102,12 +102,16 @@ internal fun MusicBrowserContent(
                     BrowserIconButton(FeatherIcons.CheckSquare, stringResource(Res.string.library_browser_select_tracks), !state.busy, viewModel::startSelection)
                 }
                 if (state.breadcrumb.isEmpty()) {
-                    BrowserIconButton(FeatherIcons.FolderPlus, stringResource(Res.string.library_browser_add_location), !state.busy) { picker.launch() }
+                    // SpottyFly adds folders in Settings.
+                    if (org.spotube.spotube.spottyfly.LocalSpottyFly.current == null) BrowserIconButton(FeatherIcons.FolderPlus, stringResource(Res.string.library_browser_add_location), !state.busy) { picker.launch() }
                 } else {
                     BrowserIconButton(FeatherIcons.FolderPlus, stringResource(Res.string.library_browser_new_folder), !state.busy, viewModel::showNewFolder)
                 }
             }
-            if (!state.canAccessMedia) Row(
+            if (!state.canAccessMedia && org.spotube.spotube.spottyfly.LocalSpottyFly.current != null) {
+                // SpottyFly keeps the permission with the other settings.
+                org.spotube.spotube.spottyfly.SpottyFlyPhoneMusicRow()
+            } else if (!state.canAccessMedia) Row(
                 Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {

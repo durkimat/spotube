@@ -54,7 +54,13 @@ private fun audioType(bytes: ByteArray): String {
 
 private const val LARGEST_SONG = 80L * 1024 * 1024
 
-internal suspend fun fetchHlsSong(client: HttpClient, url: String, resolve: (base: String, uri: String) -> String): HlsSong? {
+internal suspend fun fetchHlsSong(
+    client: HttpClient,
+    url: String,
+    resolve: (base: String, uri: String) -> String,
+    /** Told how many of the pieces have arrived. */
+    progress: (done: Int, total: Int) -> Unit = { _, _ -> },
+): HlsSong? {
     var at = url
     var plan: HlsPlan? = null
     // A list of variants, then the list of pieces.
@@ -70,6 +76,7 @@ internal suspend fun fetchHlsSong(client: HttpClient, url: String, resolve: (bas
     if (pieces.isEmpty()) return null
     val atOnce = Semaphore(6)
     var size = 0L
+    var done = 0
     val parts = coroutineScope {
         pieces.map { piece ->
             async {
@@ -78,6 +85,8 @@ internal suspend fun fetchHlsSong(client: HttpClient, url: String, resolve: (bas
                     check(response.status.isSuccess()) { "A piece of the song was refused: ${response.status}" }
                     response.bodyAsBytes().also {
                         size += it.size
+                        done += 1
+                        progress(done, pieces.size)
                         check(size <= LARGEST_SONG) { "Too large to be a song" }
                     }
                 }

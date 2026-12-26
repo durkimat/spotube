@@ -59,6 +59,14 @@ class SpottyFlyWholeFiles(
         null
     }
 
+    /** The song known as [key] has changed at its address: fetch and prepare it afresh. */
+    suspend fun forget(key: String) = lock.withLock {
+        outputs.keys.filter { it.first == key }.forEach { old ->
+            outputs.remove(old)?.let { fileSystem.delete(it, mustExist = false) }
+        }
+        fetched = null
+    }
+
     private suspend fun make(
         source: String,
         format: SpottyFlyCastFormat,

@@ -150,7 +150,7 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
                     Column(Modifier.weight(1f)) {
                         Words(track.title, 15, weight = FontWeight.Medium)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            SpottyFlySourceBadge(song.source, Modifier.padding(end = 4.dp), 13.dp)
+                            SpottyFlySongBadge(track)
                             SpottyFlyDownloadBadge(track)
                             Words(track.artists.joinToString { it.name }, 12, color = colors.muted)
                         }

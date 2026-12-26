@@ -45,7 +45,9 @@ fun LibraryPlaylistsScreen(
     showCreatePlaylist: Boolean = false,
     viewMode: LibraryViewMode = LibraryViewMode.Grid,
     viewModel: LibraryPlaylistsViewModel = koinViewModel(),
-    libraryState: LibraryState = koinInject()
+    libraryState: LibraryState = koinInject(),
+    /** False for just the pickers and dialogs, under a page that shows its own content. */
+    listed: Boolean = true,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val playlistFormState by viewModel.playlistFormState.collectAsStateWithLifecycle()
@@ -75,7 +77,7 @@ fun LibraryPlaylistsScreen(
     }
     val data = state as? LibraryPlaylistsState.Data
     Column(modifier) {
-        when (val current = state) {
+        if (listed) when (val current = state) {
             is LibraryPlaylistsState.Error -> Box(
                 Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center

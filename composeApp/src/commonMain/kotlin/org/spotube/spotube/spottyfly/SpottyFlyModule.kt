@@ -99,7 +99,7 @@ val spottyFlyModule = module {
         SpottyFlyPlaceKeeper(get(), get(), get(), get<SpottyFlySpeakers>().remote, CoroutineScope(SupervisorJob() + Dispatchers.Main)).also { it.start() }
     }
     single(createdAtStart = true) { spottyFlyCollection() }
-    single { SpottyFlySwitch(get(), get(), get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
+    single { SpottyFlySwitch(get(), get(), get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Main), get()) }
     single { SpottyFlyLyrics(get(), get(), get()) }
     single {
         val prefs = get<SpottyFlyPrefs>()

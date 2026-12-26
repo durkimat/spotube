@@ -17,6 +17,9 @@
 
 package org.spotube.spotube.modules.downloads
 
+import org.spotube.spotube.core.server.fetchHlsSong
+import io.ktor.http.takeFrom
+import io.ktor.http.URLBuilder
 import org.spotube.spotube.core.network.HttpClientFactory
 import co.touchlab.kermit.Logger
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
@@ -270,7 +273,8 @@ class DownloadManager(
                         quality = settings.downloadMusicQuality,
                         // A manifest URL would be saved as-is instead of the audio it points to.
                         progressiveOnly = true,
-                        keep = true))
+                        keep = true,
+                        pieces = true))
                 if (streamInfo == null) {
                     // Every source that had it has been tried: say what went wrong with the last.
                     refusal?.let { throw it }
@@ -295,30 +299,49 @@ class DownloadManager(
                     val url = streamInfo.url
                     logResolvedStream(item, streamInfo)
 
-                    val filename = buildFilename(item, streamInfo)
                     val targetFolder = settings.downloadFolderPath(paths)
-                    val extension = fileExtension(streamInfo)
-
                     val tempDir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "spotube_downloads".toPath()
                     fileSystem.createDirectories(tempDir)
-                    val stagedPath = tempDir / "${item.id}_staged.$extension".toPath()
 
-                    val (totalSize, supportsRanges) = probeUrl(item.id, url)
-
-                    if (totalSize > 0 && supportsRanges) {
-                        logger.i { "[Download ${item.id}] multi-segment download ($SEGMENT_COUNT segments, $totalSize bytes) -> $targetFolder/$filename" }
-                        executeMultiSegmentDownload(url, stagedPath, item, tempDir, totalSize)
+                    if (streamInfo.protocol == StreamProtocol.HLS) {
+                        // SpottyFly: the pieces are fetched and joined, and what they turn out to be names the file.
+                        val song = fetchHlsSong(
+                            httpClient, url,
+                            { base, uri -> URLBuilder(base).takeFrom(uri).buildString() },
+                        ) { done, total -> showPieces(item.id, done, total) }
+                            ?: throw DownloadException(getString(Res.string.spottyfly_download_pieces))
+                        val extension = when (song.contentType) {
+                            "audio/mp4" -> "m4a"
+                            "video/mp2t" -> "ts"
+                            "audio/aac" -> "aac"
+                            else -> "mp3"
+                        }
+                        val stagedPath = tempDir / "${item.id}_staged.$extension".toPath()
+                        fileSystem.write(stagedPath) { write(song.bytes) }
+                        val filename = "${downloadBaseName(item.title, item.artists)}.$extension"
+                        fetched = Fetched(filename, targetFolder, extension, stagedPath)
                     } else {
-                        logger.i { "[Download ${item.id}] single-connection download (size=$totalSize ranges=$supportsRanges) -> $targetFolder/$filename" }
-                        executeSingleConnectionDownload(url, stagedPath, item)
-                    }
+                        val filename = buildFilename(item, streamInfo)
+                        val extension = fileExtension(streamInfo)
+                        val stagedPath = tempDir / "${item.id}_staged.$extension".toPath()
 
-                    val writtenBytes = fileSystem.metadataOrNull(stagedPath)?.size
-                    logger.i { "[Download ${item.id}] staged $stagedPath ($writtenBytes bytes, expected $totalSize)" }
-                    if (totalSize > 0 && writtenBytes != null && writtenBytes != totalSize) {
-                        logger.w { "[Download ${item.id}] SIZE MISMATCH: wrote $writtenBytes bytes, server reported $totalSize" }
+                        val (totalSize, supportsRanges) = probeUrl(item.id, url)
+
+                        if (totalSize > 0 && supportsRanges) {
+                            logger.i { "[Download ${item.id}] multi-segment download ($SEGMENT_COUNT segments, $totalSize bytes) -> $targetFolder/$filename" }
+                            executeMultiSegmentDownload(url, stagedPath, item, tempDir, totalSize)
+                        } else {
+                            logger.i { "[Download ${item.id}] single-connection download (size=$totalSize ranges=$supportsRanges) -> $targetFolder/$filename" }
+                            executeSingleConnectionDownload(url, stagedPath, item)
+                        }
+
+                        val writtenBytes = fileSystem.metadataOrNull(stagedPath)?.size
+                        logger.i { "[Download ${item.id}] staged $stagedPath ($writtenBytes bytes, expected $totalSize)" }
+                        if (totalSize > 0 && writtenBytes != null && writtenBytes != totalSize) {
+                            logger.w { "[Download ${item.id}] SIZE MISMATCH: wrote $writtenBytes bytes, server reported $totalSize" }
+                        }
+                        fetched = Fetched(filename, targetFolder, extension, stagedPath)
                     }
-                    fetched = Fetched(filename, targetFolder, extension, stagedPath)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -503,6 +526,12 @@ class DownloadManager(
                 sink.write(buffer, 0, read)
                 updateProgress(itemId, read.toLong(), totalSize)
             }
+        }
+    }
+
+    private fun showPieces(id: String, done: Int, total: Int) {
+        downloadsMap.update { map ->
+            map[id]?.let { map + (id to it.copy(progress = done.toFloat() / total)) } ?: map
         }
     }
 

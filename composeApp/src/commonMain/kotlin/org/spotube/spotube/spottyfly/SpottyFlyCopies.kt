@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.spotube.millennium.theme.MillenniumTheme
@@ -48,17 +49,25 @@ class SpottyFlySwitch(
     private val queue: AudioPlayerQueue,
     private val player: AudioPlayerInterface,
     private val scope: CoroutineScope,
+    private val speakers: SpottyFlySpeakers,
 ) {
     fun to(trackId: String, pluginId: String) {
         scope.launch {
-            val place = player.positionFlow.value
-            sources.use(trackId, pluginId)
-            // Stopped first, or the player carries on with what it has already loaded.
-            player.stop()
-            streams.invalidateCachedStreamUrl(trackId)
-            cache.invalidateCacheEntry(trackId)
-            queue.reloadCurrent()
-            player.seekTo(place)
+            val away = speakers.state.value.active != null
+            val place = speakers.remote.value?.positionMs?.milliseconds ?: player.positionFlow.value
+            speakers.changeSource {
+                sources.use(trackId, pluginId)
+                // Stopped first, or the player carries on with what it has already loaded.
+                player.stop()
+                streams.invalidateCachedStreamUrl(trackId)
+                cache.invalidateCacheEntry(trackId)
+                if (away) {
+                    // Loaded but not started: the sound is coming from somewhere else.
+                    val index = queue.queueFlow.value.indexOf(queue.currentQueueEntryFlow.value)
+                    if (index >= 0) queue.jumpTo(index, autoPlay = false)
+                } else queue.reloadCurrent()
+                player.seekTo(place)
+            }
         }
     }
 }

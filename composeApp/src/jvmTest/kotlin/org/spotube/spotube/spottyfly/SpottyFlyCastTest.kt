@@ -434,6 +434,33 @@ class SpottyFlyCastTest {
     }
 
     @Test
+    fun `a new song that can't be sent doesn't leave the old one playing`() = server { base, _ ->
+        val renderer = FakeRenderer()
+        val platform = object : SpottyFlyCastPlatform {
+            override val finders = listOf(object : SpottyFlyReceiverFinder {
+                override val prefix = "fake:"
+                override suspend fun find() = emptyList<SpottyFlyReceiver>()
+                override suspend fun open(id: String) = renderer
+            })
+            override fun keepAwake(on: Boolean) = Unit
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val direct = SpottyFlyDirectSpeakers(platform, SpottyFlyCastRelay(client), scope, pollMillis = 20)
+        fun song(address: String) = SpottyFlySong(address, listOf("Band"), null, source = "$base/$address")
+        assertTrue(direct.play("fake:tv", song("stream/a")))
+        assertFalse(renderer.stopped)
+        assertFalse(direct.play("fake:tv", song("nothing")))
+        assertTrue(renderer.stopped)
+        assertEquals(false, direct.playback.value?.playing)
+        // Nor does the play button bring the old one back.
+        renderer.now = SpottyFlyReceiverState.Idle
+        direct.playPause()
+        assertEquals(SpottyFlyReceiverState.Idle, renderer.now)
+        direct.stop()
+        scope.cancel()
+    }
+
+    @Test
     fun `a finished song moves the phone's queue on and sends the next`() = server { base, _ ->
         val renderer = FakeRenderer()
         val awake = mutableListOf<Boolean>()
@@ -475,8 +502,14 @@ class SpottyFlyCastTest {
         assertEquals(false, speakers.remote.value?.playing)
         speakers.playPause()
 
+        // A change of source: sent again from the same place, and nothing is paused or left stopped.
+        speakers.changeSource {}
+        assertEquals(2, renderer.loaded.size)
+        assertEquals("fake:tv", speakers.state.value.active)
+        assertEquals(false, speakers.remote.value?.playing == false && !speakers.remote.value!!.loading)
+
         renderer.now = SpottyFlyReceiverState.Finished
-        withTimeout(3_000) { while (renderer.loaded.size < 2) delay(10) }
+        withTimeout(3_000) { while (renderer.loaded.size < 3) delay(10) }
         speakers.refresh()
         assertEquals("Two", speakers.state.value.activeSpeaker?.nowPlaying)
         assertFalse(speakers.state.value.castFailed)

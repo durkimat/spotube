@@ -7,6 +7,7 @@ package org.spotube.spotube.spottyfly
 import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbum
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 import org.spotube.spotube.modules.library.local.LocalMediaAlbum
+import org.spotube.spotube.modules.library.local_tracks.media.LocalMediaTrack
 
 /*
  * What counts as an album in the library. A song downloaded on its own, or as part of a playlist,
@@ -56,13 +57,17 @@ internal fun spottyFlyPhoneAlbums(
     albums: List<LocalMediaAlbum>,
     downloaded: List<MetadataTrack>,
 ): List<LocalMediaAlbum> {
+    val others = spottyFlyNotDownloads(albums.flatMap { it.tracks }, downloaded).toHashSet()
+    return albums.filter { album -> album.tracks.count { it in others } >= 2 }
+}
+
+/** Those of [files] that aren't the app's own downloads, going by title and artist. */
+internal fun spottyFlyNotDownloads(files: List<LocalMediaTrack>, downloaded: List<MetadataTrack>): List<LocalMediaTrack> {
     val ours = downloaded.groupBy({ it.title.trim().lowercase() }) { track ->
         track.artists.map { it.name.trim().lowercase() }
     }
-    return albums.filter { album ->
-        album.tracks.count { file ->
-            val artists = file.artists.flatMap { it.split(';', ',') }.map { it.trim().lowercase() }
-            ours[file.name.trim().lowercase()].orEmpty().none { names -> names.any { it in artists } }
-        } >= 2
+    return files.filter { file ->
+        val artists = file.artists.flatMap { it.split(';', ',') }.map { it.trim().lowercase() }
+        ours[file.name.trim().lowercase()].orEmpty().none { names -> names.any { it in artists } }
     }
 }
