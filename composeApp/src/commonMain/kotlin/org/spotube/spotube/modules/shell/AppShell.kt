@@ -17,6 +17,9 @@
 
 package org.spotube.spotube.modules.shell
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.rememberUpdatedState
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.spottyfly.ArtFlight
@@ -513,7 +516,14 @@ internal fun CompactPlayerOverlay(
                 .fillMaxSize()
                 .zeroSizeUnless(!chromeUiState.hideFloatingPlayer || expandedPlayerVisible)
         ) {
-            Sheet(modifier = Modifier.fillMaxSize()) {
+            // Folded, the mini player is a row lower. The whole sheet goes down with it, so that
+            // what drags and taps it open is where it is seen and not the row it left behind.
+            Sheet(
+                modifier = Modifier.fillMaxSize().offset {
+                    val drop = bottomBarHeightPx - navBarInsetPx - 4.dp.toPx()
+                    IntOffset(0, (merge() * (1f - progress) * drop).roundToInt())
+                }
+            ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (expandedPlayerComposed) {
                         expandedPlayer(

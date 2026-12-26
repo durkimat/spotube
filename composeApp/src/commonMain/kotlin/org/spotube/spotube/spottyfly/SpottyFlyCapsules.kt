@@ -19,9 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.offset
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.spotube.millennium.theme.MillenniumTheme
-import org.spotube.spotube.modules.shell.LocalAppShellViewModel
 import org.spotube.spotube.modules.shell.PlayerUiState
 
 /** The one shape of the floating player, the tab bar and its two buttons. */
@@ -62,9 +60,6 @@ internal fun CalmFloatingPlayer(
     val colors = MillenniumTheme.colors
     val merge = LocalBarMerge.current
     val folded by remember(merge) { derivedStateOf { merge() > 0.5f } }
-    val barHeight = LocalAppShellViewModel.current?.compactChromeUiState?.collectAsStateWithLifecycle()?.value?.measuredBottomBarHeight
-    val navigationBar = WindowInsets.navigationBars
-    // Where the capsule is drawn, not where it was laid out: folded, the two are a row apart.
     val expand = onExpand ?: LocalExpandPlayer.current
     val status = spottyFlyStatus(state)
     // The height the shell expects; the capsule sits at the top of it, leaving a gap above the tabs.
@@ -75,10 +70,6 @@ internal fun CalmFloatingPlayer(
                     val side = lerp(CapsuleMargin, 80.dp, merge()).roundToPx().coerceAtLeast(0)
                     val placed = measurable.measure(constraints.offset(horizontal = -2 * side))
                     layout(constraints.maxWidth, placed.height) { placed.place(side, 0) }
-                }
-                .graphicsLayer {
-                    val bar = barHeight ?: return@graphicsLayer
-                    translationY = merge() * (bar.toPx() - navigationBar.getBottom(this) - 4.dp.toPx())
                 }
                 .fillMaxWidth().height(PlayerCapsuleHeight)
                 .capsuleGlass()
