@@ -4,6 +4,14 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import spotube.composeapp.generated.resources.spottyfly_broadcast_continue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
+import org.spotube.spotube.core.audioplayer.PlayerState
+import org.spotube.spotube.core.audioplayer.AudioPlayerInterface
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -83,6 +91,57 @@ internal fun SpottyFlyBroadcastScreen() {
     }
 }
 
+/** Plays a podcast or book from [at], going back to where that one was left. */
+@Composable
+private fun rememberResume(broadcast: SpottyFlyBroadcast): (Origin, List<Episode>, Int) -> Unit {
+    val queue: AudioPlayerQueue = koinInject()
+    val player: AudioPlayerInterface = koinInject()
+    val scope = rememberCoroutineScope()
+    return remember(queue, player) {
+        { origin, list, at ->
+            val from = broadcast.place(list[at].url)?.takeIf { !it.finished }?.positionMs ?: 0
+            broadcast.playing(origin.copy(urls = list.map { it.url }))
+            scope.launch {
+                queue.load(list.map { entry(it.title, origin.by, origin.title, it.url, it.seconds, origin.art) }, autoPlay = true, startPosition = at)
+                if (from > 0) {
+                    // It can't be moved until the player knows how long it is.
+                    withTimeoutOrNull(20_000) {
+                        player.durationFlow.first { it.inWholeMilliseconds > from && player.playerStateFlow.value == PlayerState.PLAYING }
+                        player.seekTo(from.milliseconds)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** What was being listened to, and how much of it is left. */
+private fun resumes(saved: Saved, books: Boolean): List<Resume> = saved.origins.filter { it.book == books }.mapNotNull { origin ->
+    // Places are newest first.
+    val place = saved.places.firstOrNull { it.url in origin.urls } ?: return@mapNotNull null
+    // A finished book chapter leads on to the next; a finished podcast episode is done with.
+    val done = place.finished && (!books || place.url == origin.urls.last())
+    if (done) null else Resume(origin, place)
+}
+
+private fun left(place: Place): String = when {
+    place.finished -> "Played"
+    place.durationMs > 0 -> "${((place.durationMs - place.positionMs) / 60_000).coerceAtLeast(1)} min left"
+    else -> "Part heard"
+}
+
+private val podcastTopics = listOf(
+    "Popular" to null, "Comedy" to 1303, "News" to 1489, "True crime" to 1488, "History" to 1487, "Science" to 1533,
+    "Society" to 1324, "Sport" to 1545, "TV and film" to 1309, "Business" to 1321, "Arts" to 1301,
+    "Kids" to 1305, "Music" to 1310,
+)
+
+private val bookCategories = listOf(
+    "Popular" to null, "Mystery" to "mystery", "Science fiction" to "science fiction", "Adventure" to "adventure",
+    "Children's" to "children", "Romance" to "romance", "History" to "history", "Poetry" to "poetry",
+    "Philosophy" to "philosophy", "Horror" to "horror",
+)
+
 /** Puts [entries] in the player and starts at [at]. */
 @Composable
 private fun rememberPlay(): (List<QueueEntry>, Int) -> Unit {
@@ -91,8 +150,11 @@ private fun rememberPlay(): (List<QueueEntry>, Int) -> Unit {
     return remember(queue) { { entries, at -> scope.launch { queue.load(entries, autoPlay = true, startPosition = at) } } }
 }
 
-private fun entry(title: String, by: String, from: String, url: String, seconds: Long = 0) =
-    QueueEntry.LocalTrack(name = title, artists = listOf(by), duration = seconds * 1000, album = from, url = url)
+private fun entry(title: String, by: String, from: String, url: String, seconds: Long = 0, art: String = "") =
+    QueueEntry.LocalTrack(
+        name = title, artists = listOf(by), duration = seconds * 1000, album = from, url = url,
+        art = art.ifEmpty { null },
+    )
 
 @OptIn(FlowPreview::class)
 @Composable
@@ -236,10 +298,20 @@ private fun TunerDial(stations: List<Station>, playing: String?, onTune: (Statio
 @Composable
 private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
     val saved by broadcast.saved.collectAsState()
-    val play = rememberPlay()
+    val resume = rememberResume(broadcast)
     val queue: AudioPlayerQueue = koinInject()
     val playing by queue.currentQueueEntryFlow.collectAsState()
     var open by remember { mutableStateOf<Show?>(null) }
+    var topic by rememberSaveable { mutableStateOf<Int?>(null) }
+    var popular by remember { mutableStateOf<Answer<Show>>(Answer.Asking) }
+    var popularAttempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(topic, popularAttempt) {
+        popular = Answer.Asking
+        popular = answer(broadcast.popularShows(topic))
+    }
+    // An episode picked from "Continue listening", to be played once its podcast's list has arrived.
+    var wanted by remember { mutableStateOf<String?>(null) }
+    fun originOf(show: Show) = Origin(false, show.feed, show.title, show.author, show.art)
     val field = rememberTextFieldState()
     var term by remember { mutableStateOf("") }
     LaunchedEffect(field) { snapshotFlow { field.text.toString().trim() }.map { it }.distinctUntilChanged().collect { term = it } }
@@ -261,6 +333,10 @@ private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
         if (show == null) return@LaunchedEffect
         episodes = Answer.Asking
         episodes = answer(broadcast.episodes(show))
+        val list = (episodes as? Answer.Got)?.items.orEmpty()
+        val index = list.indexOfFirst { it.url == wanted }
+        wanted = null
+        if (index >= 0) resume(originOf(show), list, index)
     }
     SpottyFlyBack(show != null) { open = null }
 
@@ -274,13 +350,26 @@ private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
                 )
             }
             if (term.length < 3) {
-                if (saved.shows.isEmpty()) item {
-                    Words(stringResource(Res.string.spottyfly_broadcast_podcasts_about), 13, Modifier.padding(16.dp), color = MillenniumTheme.colors.muted, lines = 3)
+                val going = resumes(saved, books = false)
+                if (going.isNotEmpty()) {
+                    item { Heading(stringResource(Res.string.spottyfly_broadcast_continue)) }
+                    items(going.take(5)) { (origin, place) ->
+                        Line(place.name, "${origin.title}  •  ${left(place)}", art = origin.art) {
+                            wanted = place.url
+                            open = Show(origin.title, origin.by, origin.id, origin.art)
+                        }
+                    }
                 }
-                items(saved.shows) { Line(it.title, it.author) { open = it } }
+                if (saved.shows.isNotEmpty()) {
+                    item { Heading(stringResource(Res.string.spottyfly_broadcast_following)) }
+                    items(saved.shows) { Line(it.title, it.author, art = it.art) { open = it } }
+                }
+                item { Chips(podcastTopics, topic) { topic = it } }
+                status(popular, stringNone = Res.string.spottyfly_broadcast_none) { popularAttempt++ }
+                items((popular as? Answer.Got)?.items.orEmpty()) { Line(it.title, it.author, art = it.art) { open = it } }
             } else {
                 status(found, stringNone = Res.string.spottyfly_broadcast_none) {}
-                items((found as? Answer.Got)?.items.orEmpty()) { Line(it.title, it.author) { open = it } }
+                items((found as? Answer.Got)?.items.orEmpty()) { Line(it.title, it.author, art = it.art) { open = it } }
             }
         } else {
             val followed = saved.shows.any { it.feed == show.feed }
@@ -297,11 +386,13 @@ private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
             status(episodes, stringNone = Res.string.spottyfly_broadcast_none) { attempt++ }
             val list = (episodes as? Answer.Got)?.items.orEmpty()
             itemsIndexed(list) { index, episode ->
+                val place = saved.places.firstOrNull { it.url == episode.url }
+                val length = place?.let(::left) ?: episode.seconds.takeIf { it > 0 }?.let { "${it / 60} min" }
                 Line(
                     episode.title,
-                    listOfNotNull(episode.date.ifEmpty { null }, episode.seconds.takeIf { it > 0 }?.let { "${it / 60} min" }).joinToString("  •  "),
+                    listOfNotNull(episode.date.ifEmpty { null }, length).joinToString("  •  "),
                     current = playing?.url == episode.url,
-                ) { play(list.map { entry(it.title, show.title, show.title, it.url, it.seconds) }, index) }
+                ) { resume(originOf(show), list, index) }
             }
         }
     }
@@ -309,7 +400,17 @@ private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
 
 @Composable
 private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject()) {
-    val play = rememberPlay()
+    val resume = rememberResume(broadcast)
+    val saved by broadcast.saved.collectAsState()
+    var category by rememberSaveable { mutableStateOf<String?>(null) }
+    var popular by remember { mutableStateOf<Answer<Book>>(Answer.Asking) }
+    var popularAttempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(category, popularAttempt) {
+        popular = Answer.Asking
+        popular = answer(broadcast.popularBooks(category))
+    }
+    var wanted by remember { mutableStateOf<String?>(null) }
+    fun originOf(book: Book) = Origin(true, book.id, book.title, book.author, book.art)
     val queue: AudioPlayerQueue = koinInject()
     val playing by queue.currentQueueEntryFlow.collectAsState()
     var open by remember { mutableStateOf<Book?>(null) }
@@ -333,6 +434,12 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject()) {
         if (book == null) return@LaunchedEffect
         chapters = Answer.Asking
         chapters = answer(broadcast.chapters(book))
+        val list = (chapters as? Answer.Got)?.items.orEmpty()
+        var index = list.indexOfFirst { it.url == wanted }
+        // Carry on with the next chapter if that one was heard to the end.
+        if (index >= 0 && saved.places.firstOrNull { it.url == wanted }?.finished == true && index < list.lastIndex) index++
+        wanted = null
+        if (index >= 0) resume(originOf(book), list, index)
     }
     SpottyFlyBack(book != null) { open = null }
 
@@ -346,9 +453,25 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject()) {
                 )
                 Words(stringResource(Res.string.spottyfly_broadcast_books_about), 12, Modifier.padding(horizontal = 16.dp), color = MillenniumTheme.colors.muted, lines = 3)
             }
-            if (term.length >= 3) status(found, stringNone = Res.string.spottyfly_broadcast_none) {}
-            items((found as? Answer.Got)?.items.orEmpty()) {
-                Line(it.title, listOf(it.author, it.length).filter { part -> part.isNotEmpty() }.joinToString("  •  ")) { open = it }
+            if (term.length >= 3) {
+                status(found, stringNone = Res.string.spottyfly_broadcast_none) {}
+                items((found as? Answer.Got)?.items.orEmpty()) {
+                    Line(it.title, listOf(it.author, it.length).filter { part -> part.isNotEmpty() }.joinToString("  •  ")) { open = it }
+                }
+            } else {
+                val going = resumes(saved, books = true)
+                if (going.isNotEmpty()) {
+                    item { Heading(stringResource(Res.string.spottyfly_broadcast_continue)) }
+                    items(going.take(5)) { (origin, place) ->
+                        Line(origin.title, "${place.name}  •  ${left(place)}", art = origin.art) {
+                            wanted = place.url
+                            open = Book(origin.id, origin.title, origin.by, "", origin.art)
+                        }
+                    }
+                }
+                item { Chips(bookCategories, category) { category = it } }
+                status(popular, stringNone = Res.string.spottyfly_broadcast_none) { popularAttempt++ }
+                items((popular as? Answer.Got)?.items.orEmpty()) { Line(it.title, it.author, art = it.art) { open = it } }
             }
         } else {
             item {
@@ -360,8 +483,9 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject()) {
             status(chapters, stringNone = Res.string.spottyfly_broadcast_none) { attempt++ }
             val list = (chapters as? Answer.Got)?.items.orEmpty()
             itemsIndexed(list) { index, chapter ->
-                Line(chapter.title, "${chapter.seconds / 60} min", current = playing?.url == chapter.url) {
-                    play(list.map { entry(it.title, book.author, book.title, it.url, it.seconds) }, index)
+                val place = saved.places.firstOrNull { it.url == chapter.url }
+                Line(chapter.title, place?.let(::left) ?: "${chapter.seconds / 60} min", current = playing?.url == chapter.url) {
+                    resume(originOf(book), list, index)
                 }
             }
         }
@@ -394,6 +518,8 @@ private fun Line(
     detail: String,
     current: Boolean = false,
     trailing: String? = null,
+    /** A cover's address; null for a line that has none. */
+    art: String? = null,
     onTrailing: () -> Unit = {},
     onClick: () -> Unit,
 ) {
@@ -402,6 +528,10 @@ private fun Line(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = rowSpace(8.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (art != null) {
+            Cover(art, Modifier.size(52.dp))
+            Spacer(Modifier.width(12.dp))
+        }
         Column(Modifier.weight(1f)) {
             Words(title, 15, color = if (current) colors.accent else colors.text, weight = FontWeight.Medium, lines = 2)
             if (detail.isNotEmpty()) Words(detail, 12, color = colors.muted)
@@ -409,5 +539,20 @@ private fun Line(
         if (trailing != null) Box(Modifier.clickable(onClick = onTrailing).padding(12.dp)) {
             Words(trailing, 20, color = colors.accent)
         }
+    }
+}
+
+@Composable
+private fun Heading(text: String) =
+    Words(text, 17, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), weight = FontWeight.Bold)
+
+@Composable
+private fun <T> Chips(choices: List<Pair<String, T?>>, chosen: T?, choose: (T?) -> Unit) {
+    LazyRow(
+        Modifier.padding(vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(choices) { (label, value) -> FilterChip(label, chosen == value) { choose(value) } }
     }
 }

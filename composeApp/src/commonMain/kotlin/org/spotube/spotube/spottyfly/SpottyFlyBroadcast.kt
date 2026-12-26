@@ -6,6 +6,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import io.ktor.http.encodeURLPathPart
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -32,15 +33,53 @@ internal data class Station(val name: String, val about: String, val url: String
 
 /** A podcast, by the address of its feed. */
 @Serializable
-internal data class Show(val title: String, val author: String, val feed: String)
+internal data class Show(val title: String, val author: String, val feed: String, val art: String = "")
 
 /** One thing to listen to: a podcast episode or a chapter of a book. */
 internal data class Episode(val title: String, val url: String, val seconds: Long, val date: String = "")
 
-internal data class Book(val id: String, val title: String, val author: String, val length: String)
+internal data class Book(val id: String, val title: String, val author: String, val length: String, val art: String = "")
+
+/** A podcast or book something has been played from: what "Continue listening" goes back to. */
+@Serializable
+internal data class Origin(
+    val book: Boolean,
+    /** The podcast's feed, or the book's id. */
+    val id: String,
+    val title: String,
+    val by: String,
+    val art: String = "",
+    /** The addresses of its episodes or chapters, in the order listed. */
+    val urls: List<String> = emptyList(),
+)
+
+/** How far into one episode or chapter the listening got. */
+@Serializable
+internal data class Place(
+    val url: String,
+    val name: String,
+    val positionMs: Long,
+    val durationMs: Long,
+) {
+    /** Near enough the end that it isn't worth going back to. */
+    val finished get() = durationMs > 0 && positionMs >= durationMs - FINISHED_WITHIN_MS
+}
+
+/** An [Origin] with the latest place in it. */
+internal data class Resume(val origin: Origin, val place: Place)
+
+private const val FINISHED_WITHIN_MS = 30_000L
+private const val MAX_PLACES = 300
+private const val MAX_ORIGINS = 20
 
 @Serializable
-internal data class Saved(val stations: List<Station> = emptyList(), val shows: List<Show> = emptyList())
+internal data class Saved(
+    val stations: List<Station> = emptyList(),
+    val shows: List<Show> = emptyList(),
+    /** Both newest first. */
+    val origins: List<Origin> = emptyList(),
+    val places: List<Place> = emptyList(),
+)
 
 private const val AGENT = "SpottyFly/1.0"
 private const val MAX_EPISODES = 100
@@ -71,6 +110,26 @@ internal class SpottyFlyBroadcast(
             s.copy(shows = if (s.shows.any { it.feed == show.feed }) s.shows.filter { it.feed != show.feed } else s.shows + show)
         }
     )
+
+    /** Something from [origin] is about to be played. */
+    fun playing(origin: Origin) = keep(
+        _saved.value.let { s -> s.copy(origins = (listOf(origin) + s.origins.filter { it.id != origin.id }).take(MAX_ORIGINS)) }
+    )
+
+    /** The player has reached [positionMs] of the episode or chapter at [url]. Anything else is ignored. */
+    fun reached(url: String, name: String, positionMs: Long, durationMs: Long) {
+        val held = _saved.value
+        val origin = held.origins.firstOrNull { url in it.urls } ?: return
+        keep(
+            held.copy(
+                // Most recently heard first, so that it leads "Continue listening".
+                origins = listOf(origin) + held.origins.filter { it.id != origin.id },
+                places = (listOf(Place(url, name, positionMs, durationMs)) + held.places.filter { it.url != url }).take(MAX_PLACES),
+            )
+        )
+    }
+
+    fun place(url: String): Place? = _saved.value.places.firstOrNull { it.url == url }
 
     private fun keep(next: Saved) {
         _saved.value = next
@@ -108,6 +167,31 @@ internal class SpottyFlyBroadcast(
         parameter("country", "GB")
     }?.let(::parseShows)
 
+    /** The most followed podcasts in the UK, on the topic with Apple's number [genre] or overall. */
+    suspend fun popularShows(genre: Int?): List<Show>? {
+        val topic = genre?.let { "/genre=$it" }.orEmpty()
+        val chart = ask("https://itunes.apple.com/gb/rss/toppodcasts/limit=30$topic/json") {} ?: return null
+        val ids = parseChart(chart)
+        if (ids.isEmpty()) return emptyList()
+        // The chart doesn't carry the feeds; a second request gets them all.
+        val found = ask("https://itunes.apple.com/lookup") {
+            parameter("id", ids.joinToString(","))
+            parameter("entity", "podcast")
+            parameter("country", "GB")
+        } ?: return null
+        return parseShows(found)
+    }
+
+    /** The most downloaded LibriVox books, on [subject] or overall, from the Internet Archive's copies. */
+    suspend fun popularBooks(subject: String?): List<Book>? = ask("https://archive.org/advancedsearch.php") {
+        val about = subject?.let { " AND subject:\"$it\"" }.orEmpty()
+        parameter("q", "collection:librivoxaudio AND language:(eng OR English)$about")
+        parameter("fl[]", "identifier,title,creator")
+        parameter("sort[]", "downloads desc")
+        parameter("rows", "40")
+        parameter("output", "json")
+    }?.let(::parseArchiveBooks)
+
     suspend fun episodes(show: Show): List<Episode>? =
         ask(show.feed) {}?.let { parseFeed(it, MAX_EPISODES) }
 
@@ -118,7 +202,13 @@ internal class SpottyFlyBroadcast(
         parameter("limit", "30")
     }?.let(::parseBooks)
 
-    suspend fun chapters(book: Book): List<Episode>? = ask("https://librivox.org/api/feed/audiobooks/") {
+    suspend fun chapters(book: Book): List<Episode>? =
+        if (book.id.startsWith(ARCHIVE)) {
+            val item = book.id.removePrefix(ARCHIVE)
+            ask("https://archive.org/metadata/$item") {}?.let { parseArchiveChapters(it, item) }
+        } else librivoxChapters(book)
+
+    private suspend fun librivoxChapters(book: Book): List<Episode>? = ask("https://librivox.org/api/feed/audiobooks/") {
         parameter("id", book.id)
         parameter("format", "json")
         parameter("extended", "1")
@@ -137,6 +227,51 @@ internal class SpottyFlyBroadcast(
     } catch (e: Exception) {
         null
     }
+}
+
+private const val ARCHIVE = "ia:"
+
+/** The podcast numbers in one of Apple's charts, best first. */
+internal fun parseChart(text: String): List<String> {
+    val entries = runCatching {
+        ((json.parseToJsonElement(text) as JsonObject)["feed"] as JsonObject)["entry"] as JsonArray
+    }.getOrNull() ?: return emptyList()
+    return entries.mapNotNull { entry ->
+        (((entry as? JsonObject)?.get("id") as? JsonObject)?.get("attributes") as? JsonObject)?.text("im:id")
+            ?.takeIf { it.isNotEmpty() }
+    }
+}
+
+/** A field the Archive gives as one string or a list of them. */
+private fun JsonObject.first(name: String): String =
+    ((get(name) as? JsonArray)?.firstOrNull() as? JsonPrimitive)?.content?.trim() ?: text(name)
+
+internal fun parseArchiveBooks(text: String): List<Book> {
+    val docs = runCatching {
+        ((json.parseToJsonElement(text) as JsonObject)["response"] as JsonObject)["docs"] as JsonArray
+    }.getOrNull() ?: return emptyList()
+    return docs.mapNotNull { element ->
+        val o = element as? JsonObject ?: return@mapNotNull null
+        val id = o.text("identifier")
+        if (id.isEmpty()) null
+        else Book(ARCHIVE + id, o.first("title"), o.first("creator"), "", "https://archive.org/services/img/$id")
+    }
+}
+
+/** The chapters among an Archive item's files, in reading order. */
+internal fun parseArchiveChapters(text: String, item: String): List<Episode> {
+    val files = runCatching { (json.parseToJsonElement(text) as JsonObject)["files"] as JsonArray }.getOrNull()
+        ?.mapNotNull { it as? JsonObject }?.filter { "MP3" in it.text("format") } ?: return emptyList()
+    // Each chapter is there at more than one quality; take the best.
+    val best = files.filter { it.text("format") != "64Kbps MP3" }.ifEmpty { files }
+    return best.sortedWith(compareBy({ it.text("track").substringBefore('/').toIntOrNull() ?: 0 }, { it.text("name") }))
+        .map { file ->
+            val name = file.text("name")
+            val length = file.text("length")
+            val seconds = if (':' in length) length.split(':').fold(0L) { total, part -> total * 60 + (part.toLongOrNull() ?: 0) }
+            else length.substringBefore('.').toLongOrNull() ?: 0
+            Episode(file.text("title").ifEmpty { name }, "https://archive.org/download/$item/${name.encodeURLPathPart()}", seconds)
+        }
 }
 
 private fun JsonObject.text(name: String): String = (get(name) as? JsonPrimitive)?.content?.trim().orEmpty()
@@ -163,7 +298,8 @@ internal fun parseShows(text: String): List<Show> {
     return results.mapNotNull { element ->
         val o = element as? JsonObject ?: return@mapNotNull null
         val feed = o.text("feedUrl")
-        if (!feed.startsWith("http")) null else Show(o.text("collectionName"), o.text("artistName"), feed)
+        if (!feed.startsWith("http")) null
+        else Show(o.text("collectionName"), o.text("artistName"), feed, o.text("artworkUrl600").ifEmpty { o.text("artworkUrl100") })
     }
 }
 

@@ -67,7 +67,7 @@ sealed interface QueueEntry {
     val artworkModel: Any?
         get() = when (this) {
             is StreamingTrack -> track.thumbnails.asArtworkModel() ?: track.album?.thumbnails.asArtworkModel()
-            is LocalTrack -> coverBytes?.takeIf { it.isNotEmpty() }
+            is LocalTrack -> coverBytes?.takeIf { it.isNotEmpty() } ?: art
         }
 
     @Serializable
@@ -93,8 +93,10 @@ sealed interface QueueEntry {
         // of JSON (#3193). Restore fills them back in from the local media index.
         @Transient val coverBytes: ByteArray? = null,
         override val url: String,
-        override val addedBy: String = "") : QueueEntry {
-        override val artworkUrl: String? get() = null
+        override val addedBy: String = "",
+        /** A picture's address, for what has no embedded cover: a podcast or a book. */
+        val art: String? = null) : QueueEntry {
+        override val artworkUrl: String? get() = art
 
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
@@ -109,6 +111,7 @@ sealed interface QueueEntry {
             if (!coverBytes.contentEquals(other.coverBytes)) return false
             if (url != other.url) return false
             if (addedBy != other.addedBy) return false
+            if (art != other.art) return false
 
             return true
         }
@@ -121,6 +124,7 @@ sealed interface QueueEntry {
             result = 31 * result + (coverBytes?.contentHashCode() ?: 0)
             result = 31 * result + url.hashCode()
             result = 31 * result + addedBy.hashCode()
+            result = 31 * result + (art?.hashCode() ?: 0)
             return result
         }
     }

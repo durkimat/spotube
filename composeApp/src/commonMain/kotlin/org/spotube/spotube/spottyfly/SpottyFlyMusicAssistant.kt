@@ -32,6 +32,10 @@ data class SpottyFlySong(
     /** Where this phone's own song server has the audio. */
     val source: String? = null,
     val artwork: String? = null,
+    /** A broadcast that never ends, so it can't be fetched whole or converted. */
+    val live: Boolean = false,
+    /** Where to take it up from: a part-heard episode or chapter. */
+    val startMs: Long = 0,
 )
 
 class SpottyFlyMusicAssistantError(val status: Int, message: String) : Exception(message)

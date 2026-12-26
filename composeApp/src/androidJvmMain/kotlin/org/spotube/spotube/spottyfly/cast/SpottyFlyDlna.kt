@@ -39,6 +39,8 @@ internal data class DlnaDevice(
     val model: String = "",
     /** Where it says which formats it plays. */
     val manager: String? = null,
+    /** Where the volume's scale is described. */
+    val volumeScale: String? = null,
 )
 
 internal fun xmlEscape(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -80,6 +82,8 @@ internal fun dlnaDevice(description: String, location: String): DlnaDevice? {
         transport = transport,
         rendering = control(RENDERING),
         manager = control(MANAGER),
+        volumeScale = root.all("service").firstOrNull { it.text("serviceType") == RENDERING }
+            ?.text("SCPDURL")?.let { base.resolve(it) }?.takeIf { it.host == host }?.toString(),
         model = listOfNotNull(root.text("manufacturer"), root.text("modelName"), root.text("modelNumber")).joinToString(" "),
     )
 }
@@ -220,19 +224,36 @@ internal class DlnaRenderer(
         reached = to
     }
 
+    private var loudest: Int? = null
+
+    /** The top of its volume scale: often 100, but 32 or so on many radios. */
+    private suspend fun loudest(): Int = loudest ?: (device.volumeScale?.let { url ->
+        runCatching { volumeMaximum(client.get(url).bodyAsText()) }.getOrNull()
+    } ?: 100).also {
+        loudest = it
+        Logger.withTag("SpottyFly").i { "The DLNA player's volume goes to $it" }
+    }
+
     override suspend fun volume(): Int? = device.rendering?.let {
+        val top = loudest()
         call(it, RENDERING, "GetVolume", "<Channel>Master</Channel>").text("CurrentVolume")?.toIntOrNull()
+            ?.let { level -> (level * 100 + top / 2) / top }
     }
 
     override suspend fun setVolume(volume: Int) {
         val url = device.rendering ?: return
-        call(url, RENDERING, "SetVolume", "<Channel>Master</Channel><DesiredVolume>$volume</DesiredVolume>")
+        val level = (volume * loudest() + 50) / 100
+        call(url, RENDERING, "SetVolume", "<Channel>Master</Channel><DesiredVolume>$level</DesiredVolume>")
     }
 
     override suspend fun close() = Unit
 }
 
 private const val NEAR_END = 8
+
+/** The maximum of the Volume variable in a RenderingControl description. */
+internal fun volumeMaximum(description: String): Int? = parse(description).all("stateVariable")
+    .firstOrNull { it.text("name") == "Volume" }?.text("maximum")?.toIntOrNull()?.takeIf { it > 0 }
 
 /** "0:03:25" or "00:03:25.000" as seconds; 0 for anything else. */
 internal fun seconds(time: String?): Int {
