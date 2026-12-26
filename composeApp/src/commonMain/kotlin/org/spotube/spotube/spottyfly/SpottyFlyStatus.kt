@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,18 +55,24 @@ import spotube.composeapp.generated.resources.*
 
 /** The app's own panel, sliding up from the foot of the screen. */
 @Composable
-internal fun SpottyFlySheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun SpottyFlySheet(
+    title: String,
+    onDismiss: () -> Unit,
+    /** For a sheet that is typed into: at the top, where the keyboard doesn't cover it. */
+    typing: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val colors = MillenniumTheme.colors
-    val shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+    val shape = if (typing) RoundedCornerShape(16.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
             Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
-            contentAlignment = Alignment.BottomCenter,
+            contentAlignment = if (typing) Alignment.TopCenter else Alignment.BottomCenter,
         ) {
             Column(
-                Modifier.fillMaxWidth().clip(shape).background(colors.raised, shape)
+                (if (typing) Modifier.statusBarsPadding().padding(12.dp) else Modifier).fillMaxWidth().clip(shape).background(colors.raised, shape)
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
-                    .navigationBarsPadding().heightIn(max = 560.dp).verticalScroll(rememberScrollState())
+                    .navigationBarsPadding().heightIn(max = if (typing) 420.dp else 560.dp).verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 16.dp),
             ) {
                 Words(title, 18, Modifier.padding(bottom = 8.dp), weight = FontWeight.Bold)

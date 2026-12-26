@@ -184,6 +184,19 @@ internal fun SpottyFlyCollectionHeader(
                 }
             }
             if (onAddSongs != null) FilterChip(stringResource(Res.string.spottyfly_add_songs), false, onAddSongs)
+            if (list != null && list.kind != SpottyFlyListKind.LikedSongs && tracks.isNotEmpty()) {
+                val copier = rememberCopier()
+                var copied by remember(list) { mutableStateOf(false) }
+                FilterChip(stringResource(if (copied) Res.string.spottyfly_copied else Res.string.spottyfly_save_copy), copied) {
+                    if (!copied) {
+                        copied = true
+                        scope.launch {
+                            runCatching { copier(list.kind == SpottyFlyListKind.Album, list.id, title) }
+                                .onFailure { copied = false }
+                        }
+                    }
+                }
+            }
             if (downloading && progress != null) DownloadStatusLine(progress) {
                 scope.launch { downloader.retryFailed() }
             }

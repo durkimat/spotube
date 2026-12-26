@@ -145,6 +145,10 @@ class CombinedLibrary(val sources: List<SourceLibrary>, keepIds: Set<String> = e
     fun copyFrom(trackId: String, sourceId: String): MetadataTrack? =
         groupById[trackId]?.copies?.firstOrNull { it.sourceId == sourceId }?.track
 
+    /** The source holding this very copy of a song, if any does. */
+    fun ownerOf(trackId: String): String? =
+        groupById[trackId]?.copies?.firstOrNull { it.track.id == trackId }?.sourceId
+
     /** The sources holding a song, best first. */
     fun sourcesOf(trackId: String): List<String> = groupById[trackId]?.copies?.map { it.sourceId }.orEmpty()
 

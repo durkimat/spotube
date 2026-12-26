@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.playlist
 
 
+import org.spotube.spotube.spottyfly.LocalSpottyFly
 import androidx.compose.ui.Alignment
 import org.spotube.spotube.core.ui.theming.AppIcon
 import org.spotube.millennium.composables.MillenniumButton
@@ -113,7 +114,9 @@ fun PlaylistScreen(
     val owner = playlist?.owner
     val ownerName = owner?.displayName ?: owner?.username ?: stringResource(Res.string.playlist_owner_unknown)
     val ownerImageURL = owner?.thumbnails?.firstOrNull()?.url
-    val isOwner = currentUserId != null && playlist?.owner?.id == currentUserId
+    // SpottyFly: account playlists may be shared, so they are never changed from here.
+    val spottyFly = LocalSpottyFly.current != null
+    val isOwner = !spottyFly && currentUserId != null && playlist?.owner?.id == currentUserId
     val artworkUrl = playlist?.thumbnails?.firstOrNull()?.url.orEmpty()
     val isPlaying = currentCollectionEntry?.id == playlistId &&
         playerState == PlayerState.PLAYING
@@ -161,7 +164,7 @@ fun PlaylistScreen(
         isFollowing = savedPlaylistIds.contains(playlistId),
         isFollowLoading = dataState?.isSaving == true,
         onFollowClick = viewModel::toggleSavedPlaylist,
-        showFollowButton = playlistId != "saved_tracks",
+        showFollowButton = !spottyFly && playlistId != "saved_tracks",
         onEdit = if (isOwner) viewModel::showEditPlaylist else null,
         onAddSongs = if (isOwner) ({ showAddTracksDialog = true }) else null,
         extraActions = if (dataState != null && dataState.tracks.isNotEmpty()) {

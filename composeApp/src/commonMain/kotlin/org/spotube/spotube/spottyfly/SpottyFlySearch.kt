@@ -156,7 +156,10 @@ private fun SongRow(track: MetadataTrack, actions: SpottyFlySongActions) {
         Cover((track.album?.thumbnails?.takeIf { it.isNotEmpty() } ?: track.thumbnails)?.firstOrNull()?.url, Modifier.size(48.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Words(track.title, 15, color = if (state.isCurrentlyPlaying) colors.accent else colors.text)
-            Words(kind(Res.string.spottyfly_kind_song, track.artists.joinToString { it.name }), 13, color = colors.muted)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SpottyFlySongBadge(track)
+                Words(kind(Res.string.spottyfly_kind_song, track.artists.joinToString { it.name }), 13, color = colors.muted)
+            }
         }
         SpottyFlyLikeButton(
             liked = state.isFavorite,

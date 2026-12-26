@@ -17,6 +17,12 @@
 
 package org.spotube.spotube.modules.library
 
+import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
+import org.spotube.spotube.modules.library.local.decodeLocalCoverBase64
+import org.spotube.spotube.spottyfly.OwnSong
+import org.spotube.spotube.spottyfly.SpottyFlyPlaylists
+import org.spotube.spotube.spottyfly.asPlaylist
+import org.spotube.spotube.spottyfly.isOwnPlaylist
 import org.spotube.spotube.spottyfly.library.pageOf
 import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
 import kotlinx.coroutines.flow.map
@@ -46,6 +52,9 @@ class LibraryRepository(
     val pluginManager: PluginManager,
     private val snapshots: OfflineSnapshots,
     private val collection: SpottyFlyCollection? = null,
+    /** SpottyFly: when given, new playlists are the listener's own, kept on this phone. */
+    private val own: SpottyFlyPlaylists? = null,
+    private val queued: (String) -> MetadataTrack? = { null },
 ) {
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
@@ -356,6 +365,14 @@ class LibraryRepository(
         isCollaborating: Boolean,
         imageBase64: String,
         trackIds: List<String>): MetadataPlaylist? {
+        own?.let { store ->
+            val made = store.create(
+                name, description.orEmpty(),
+                picture = imageBase64.takeIf { it.isNotBlank() }?.let { decodeLocalCoverBase64(it) },
+                songs = ownSongs(trackIds),
+            )
+            return made.asPlaylist(store, null)
+        }
         return authPlugin?.let { plugin ->
             pluginManager.withScope {
                 plugin.use {
@@ -402,7 +419,19 @@ class LibraryRepository(
         }
     }
 
+    /** The songs behind [ids], as they are saved in one of the listener's playlists. */
+    private suspend fun ownSongs(ids: List<String>): List<OwnSong> = ids.mapNotNull { id ->
+        val track = collection?.current()?.track(id) ?: queued(id) ?: plugin?.let { plugin ->
+            pluginManager.withScope { plugin.use { metadataTrackAPI.getTrack(id) } }
+        }
+        track?.let { OwnSong(it, collection?.current()?.ownerOf(it.id) ?: plugin?.pluginId.orEmpty()) }
+    }
+
     suspend fun addTracksToPlaylist(playlistId: String, trackIds: List<String>) {
+        if (own != null && isOwnPlaylist(playlistId)) {
+            own.add(playlistId, ownSongs(trackIds))
+            return
+        }
         authPlugin?.let { plugin ->
             pluginManager.withScope {
                 plugin.use {
@@ -415,6 +444,10 @@ class LibraryRepository(
     }
 
     suspend fun removeTracksFromPlaylist(playlistId: String, trackIds: List<String>) {
+        if (own != null && isOwnPlaylist(playlistId)) {
+            own.remove(playlistId, trackIds)
+            return
+        }
         authPlugin?.let { plugin ->
             pluginManager.withScope {
                 plugin.use {

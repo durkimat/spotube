@@ -26,12 +26,13 @@ private val SETTINGS_FILES = listOf(
 ) + listOf(
     "backup_sources", "broadcast.json", "calm_theme_installed", "calm_theme_version", "cast_formats",
     "download_on_mobile_data", "favourites.json", "folded_sections", "foryou.json", "library.json", "library_grid", "library_order",
-    "library_sources", "lyrics_sources", "music_assistant", "no_online_info", "quality", "sources",
+    "library_sources", "lyrics_sources", "playlists.json", "profile.json", "music_assistant", "no_online_info", "quality", "sources",
     "theme_installed", "use_standard_interface",
 ).map { "spottyfly/$it" }
 
 /** Folders taken whole, and replaced whole. */
-private val FOLDERS = listOf("plugins", "themes")
+private val FOLDERS = listOf("plugins", "themes") +
+    listOf("own_covers", "profile", "source_icons").map { "spottyfly/$it" }
 
 private val MAGIC = "SFB1".encodeToByteArray()
 private const val SALT = 16
@@ -106,7 +107,7 @@ class SpottyFlyVault(private val files: File) {
                 val from = File(staged, name)
                 if (!from.isDirectory) return@forEach
                 File(files, name).deleteRecursively()
-                from.renameTo(File(files, name))
+                from.renameTo(File(files, name).apply { parentFile?.mkdirs() })
             }
             SETTINGS_FILES.forEach { name ->
                 val from = File(staged, name)
@@ -120,7 +121,7 @@ class SpottyFlyVault(private val files: File) {
     }
 
     private fun allowed(name: String) = name in SETTINGS_FILES ||
-        (name.substringBefore('/') in FOLDERS && '\\' !in name && name.split('/').none { it.isEmpty() || it == "." || it == ".." })
+        (FOLDERS.any { name.startsWith("$it/") } && '\\' !in name && name.split('/').none { it.isEmpty() || it == "." || it == ".." })
 
     private fun cipher(mode: Int, password: String, salt: ByteArray, iv: ByteArray): Cipher {
         val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")

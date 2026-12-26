@@ -51,6 +51,18 @@ class SearchRepository(
     private suspend fun inLibrary(query: String) =
         collection?.current()?.searchTracks(query)?.map { MetadataSearchResult.Track(it) }?.ifEmpty { null }
 
+    /**
+     * SpottyFly: songs that only the other sources have, which the catalogue's own search can't find.
+     */
+    private suspend fun elsewhere(query: String, limit: Int): List<MetadataSearchResult.Track> {
+        val library = collection?.current() ?: return emptyList()
+        val catalogue = pluginManager.selectedMetadataPlugin.value?.pluginId
+        return library.searchTracks(query)
+            .filter { catalogue !in library.sourcesOf(it.id) }
+            .take(limit)
+            .map { MetadataSearchResult.Track(it) }
+    }
+
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     private val supportedTypesCache = Cache.Builder<Unit, List<MetadataSupportedSearchType>>().build()
@@ -97,13 +109,16 @@ class SearchRepository(
     }
 
     suspend fun searchAll(query: String): List<MetadataSearchResult> = orLocal(local = inLibrary(query)) {
-        allSearchCache.get(query) {
+        val others = elsewhere(query, 5)
+        val found: List<MetadataSearchResult> = allSearchCache.get(query) {
             val plugin = pluginManager.selectedMetadataPlugin.value
                 ?: throw IllegalStateException(getString(Res.string.search_error_no_metadata_plugin))
             pluginManager.withScope {
                 plugin.use { metadataSearchAPI.search(query) }
             }
         }
+        val added = others.mapTo(HashSet()) { it.data.id }
+        others + found.filterNot { it is MetadataSearchResult.Track && it.data.id in added }
     }
 
     suspend fun searchTracks(
@@ -111,13 +126,20 @@ class SearchRepository(
         pagination: PaginationStrategy? = null
     ): PaginationResult<MetadataSearchResult.Track> {
         val key = query to pagination
-        return orLocal(local = inLibrary(query)?.let { pageOf(it, pagination, 50) }) { trackSearchCache.get(key) {
+        return orLocal(local = inLibrary(query)?.let { pageOf(it, pagination, 50) }) {
+            // Put ahead of the first page only, so later pages don't repeat them.
+            val others = if (pagination == null) elsewhere(query, 20) else emptyList()
+            val page = trackSearchCache.get(key) {
             val plugin = pluginManager.selectedMetadataPlugin.value
                 ?: throw IllegalStateException(getString(Res.string.search_error_no_metadata_plugin))
             pluginManager.withScope {
                 plugin.use { metadataSearchAPI.searchTracks(query, pagination) }
             }
-        } }
+        }
+            val added = others.mapTo(HashSet()) { it.data.id }
+            if (others.isEmpty()) page
+            else page.copy(items = others + page.items.filterNot { it.data.id in added })
+        }
     }
 
     suspend fun searchAlbums(

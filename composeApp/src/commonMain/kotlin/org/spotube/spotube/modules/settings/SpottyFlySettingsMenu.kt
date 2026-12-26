@@ -33,6 +33,8 @@ import org.spotube.spotube.resources.iconsax.ArrowLeft3
 import org.spotube.spotube.resources.iconsax.IconsaxMirrorScreenRegular
 import org.spotube.spotube.spottyfly.RoundButton
 import org.spotube.spotube.spottyfly.SpottyFlyBack
+import org.spotube.spotube.spottyfly.SpottyFlyBadgeSheet
+import compose.icons.feathericons.Tag
 import org.spotube.spotube.spottyfly.Words
 import org.spotube.spotube.spottyfly.turned
 import spotube.composeapp.generated.resources.*
@@ -92,6 +94,8 @@ internal fun SettingsMenu(
     bottomInset: Dp,
 ) {
     var open by rememberSaveable { mutableStateOf<SettingsTab?>(null) }
+    var badges by rememberSaveable { mutableStateOf(false) }
+    if (badges) SpottyFlyBadgeSheet { badges = false }
     SpottyFlyBack(open != null) { open = null }
     val tab = open
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
@@ -118,7 +122,17 @@ internal fun SettingsMenu(
                                 else open = entry
                             }
                         }
-                        if (entry == SettingsTab.GroupJam) listOf(row, remote) else listOf(row)
+                        val marks: @Composable () -> Unit = {
+                            MenuRow(
+                                FeatherIcons.Tag, stringResource(Res.string.spottyfly_badges_title),
+                                stringResource(Res.string.spottyfly_badges_row), SettingsTab.entries.size + 1,
+                            ) { badges = true }
+                        }
+                        when (entry) {
+                            SettingsTab.GroupJam -> listOf(row, remote)
+                            SettingsTab.Plugins -> listOf(row, marks)
+                            else -> listOf(row)
+                        }
                     })
                 }
                 Spacer(Modifier.height(bottomInset + 16.dp))

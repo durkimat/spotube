@@ -179,6 +179,14 @@ private fun ItemActions(
             }
         }
     }
+    // A copy is the listener's own from then on, and never follows the original.
+    val own = item.kind == SpottyFlyItemKind.Playlist && isOwnPlaylist(item.id)
+    if ((item.kind == SpottyFlyItemKind.Playlist && !own) || item.kind == SpottyFlyItemKind.Album) {
+        val copier = rememberCopier()
+        Action(stringResource(Res.string.spottyfly_save_copy)) {
+            act { copier(item.kind == SpottyFlyItemKind.Album, item.id, item.title) }
+        }
+    }
     val list = item.listId
     if (list != null) {
         var sure by remember(item.key) { mutableStateOf(false) }

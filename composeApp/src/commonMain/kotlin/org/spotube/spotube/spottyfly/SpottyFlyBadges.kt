@@ -1,0 +1,203 @@
+/*
+ * SpottyFly, a fork of Spotube. Licensed under the GNU Affero General Public License v3 or later.
+ */
+
+package org.spotube.spotube.spottyfly
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import io.github.vinceglb.filekit.dialogs.FileKitType
+import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import io.github.vinceglb.filekit.readBytes
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+import org.spotube.millennium.theme.MillenniumTheme
+import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
+import org.spotube.spotube.core.ui.theming.AppIcon
+import org.spotube.spotube.modules.plugin.PluginManager
+import org.spotube.spotube.modules.plugin.PluginManagerStates
+import org.spotube.spotube.modules.plugin.builtInPluginLogo
+import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
+import spotube.composeapp.generated.resources.*
+
+private const val WING = "M0 0 C 24 -30 78 -58 122 -52 C 158 -46 162 -10 132 6 C 96 26 34 16 0 0 Z"
+
+/** SpottyFly's own note with wings: the same drawing as the launcher icon's one-colour layer. */
+private val OwnMark: ImageVector by lazy {
+    val ink = SolidColor(Color.White)
+    // Framed on the drawing itself, without the margin a launcher icon needs.
+    ImageVector.Builder("SpottyFly", 24.dp, 24.dp, 320f, 320f).apply {
+        addGroup(translationX = -96f, translationY = -144f)
+        addGroup(rotate = 8f, pivotX = 256f, pivotY = 312f)
+        for ((x, turn) in listOf(196f to 24f, 316f to -24f)) {
+            addGroup(rotate = turn, scaleX = if (x < 256f) -1.05f else 1.05f, scaleY = 1.05f, translationX = x, translationY = 290f)
+            addPath(addPathNodes(WING), fill = ink, fillAlpha = 0.6f)
+            clearGroup()
+        }
+        addPath(addPathNodes("M299 108 a12 12 0 0 1 24 0 L323 296 a12 12 0 0 1 -24 0 Z"), fill = ink)
+        addPath(addPathNodes("M311 98 C 318 136 392 144 386 208 C 385 222 380 232 372 240 C 376 196 346 180 311 178 Z"), fill = ink)
+        addPath(addPathNodes("M182 312 a74 74 0 1 0 148 0 a74 74 0 1 0 -148 0 Z M201.0 302 a19 19 0 1 0 38 0 a19 19 0 1 0 -38 0 Z M245.0 302 a19 19 0 1 0 38 0 a19 19 0 1 0 -38 0 Z"), fill = ink, pathFillType = PathFillType.EvenOdd)
+        clearGroup()
+        clearGroup()
+    }.build()
+}
+
+/** Where something lives, as a small round mark beside it. */
+@Composable
+internal fun SpottyFlySourceBadge(sourceId: String, modifier: Modifier = Modifier, size: Dp = 14.dp) {
+    if (sourceId.isBlank()) return
+    val pictures: SpottyFlySourcePictures = koinInject()
+    val paths by pictures.paths.collectAsState()
+    val name = if (sourceId == OWN_SOURCE_ID) stringResource(Res.string.spottyfly_yours) else pluginName(sourceId)
+    val chosen = pictures.pathFor(paths, sourceId)
+    val round = modifier.size(size).clip(CircleShape).semantics { contentDescription = name.orEmpty() }
+    when {
+        chosen != null -> AsyncImage(chosen, null, round, contentScale = ContentScale.Fit)
+        sourceId == OWN_SOURCE_ID -> Box(round.background(Color(0xFF121212)), contentAlignment = Alignment.Center) {
+            AppIcon(OwnMark, null, Modifier.size(size * 0.85f), tint = MillenniumTheme.colors.accent)
+        }
+        // Our own mark for Spotify: a green S in a green ring on black.
+        name?.contains("spotify", ignoreCase = true) == true ->
+            Letter("S", Color(0xFF3DDC5A), Color.Black, size, round.border(size / 12, Color(0xFF3DDC5A), CircleShape))
+        builtInLogo(sourceId) != null ->
+            Image(painterResource(builtInLogo(sourceId)!!), null, round, contentScale = ContentScale.Crop)
+        else -> {
+            val plugins: PluginManager = koinInject()
+            val logo = remember(sourceId, name) { plugins.logoPathFor(sourceId)?.toString() }
+            if (logo != null) AsyncImage(logo, null, round, contentScale = ContentScale.Crop)
+            else Letter(
+                name?.take(1)?.uppercase() ?: "?", MillenniumTheme.colors.background, MillenniumTheme.colors.muted,
+                size, round,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Letter(letter: String, colour: Color, back: Color, size: Dp, modifier: Modifier) {
+    Box(modifier.background(back), contentAlignment = Alignment.Center) {
+        val text = with(LocalDensity.current) { (size * 0.68f).toSp() }
+        BasicText(
+            letter,
+            style = TextStyle(
+                color = colour, fontSize = text, lineHeight = text, fontWeight = FontWeight.Black,
+                textAlign = TextAlign.Center,
+                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+            ),
+        )
+    }
+}
+
+/** The logo of a source that comes with the app, which has none on disk. */
+@Composable
+private fun builtInLogo(sourceId: String): DrawableResource? {
+    val plugins: PluginManager = koinInject()
+    val state by plugins.state.collectAsState()
+    return (state as? PluginManagerStates.Data)?.plugins?.firstOrNull { it.id == sourceId }?.let(::builtInPluginLogo)
+}
+
+/** A source's name, or null when it isn't installed any more. */
+@Composable
+internal fun pluginName(sourceId: String): String? {
+    val plugins: PluginManager = koinInject()
+    val state by plugins.state.collectAsState()
+    return (state as? PluginManagerStates.Data)?.plugins?.firstOrNull { it.id == sourceId }?.name
+}
+
+/** The source a song is from: the one holding this very copy, else the one being browsed. */
+@Composable
+internal fun songSource(track: MetadataTrack): String {
+    val collection: SpottyFlyCollection = koinInject()
+    val plugins: PluginManager = koinInject()
+    val library by collection.library.collectAsState()
+    val catalogue by plugins.selectedMetadataPlugin.collectAsState()
+    return remember(track.id, library, catalogue) { library?.ownerOf(track.id) ?: catalogue?.pluginId.orEmpty() }
+}
+
+@Composable
+internal fun SpottyFlySongBadge(track: MetadataTrack) {
+    if (LocalSpottyFly.current == null) return
+    SpottyFlySourceBadge(songSource(track), Modifier.padding(end = 4.dp), 13.dp)
+}
+
+/** Lets each source's mark be replaced with a PNG of the listener's choosing. */
+@Composable
+internal fun SpottyFlyBadgeSheet(onDismiss: () -> Unit) {
+    val pictures: SpottyFlySourcePictures = koinInject()
+    val plugins: PluginManager = koinInject()
+    val state by plugins.state.collectAsState()
+    val paths by pictures.paths.collectAsState()
+    val scope = rememberCoroutineScope()
+    var choosing by remember { mutableStateOf<String?>(null) }
+    var refused by remember { mutableStateOf(false) }
+    val picker = rememberFilePickerLauncher(type = FileKitType.File("png")) { file ->
+        val source = choosing ?: return@rememberFilePickerLauncher
+        if (file != null) scope.launch {
+            refused = !runCatching { pictures.set(source, file.readBytes()) }.getOrDefault(false)
+        }
+    }
+    val sources = listOf(OWN_SOURCE_ID to stringResource(Res.string.spottyfly_yours)) +
+        (state as? PluginManagerStates.Data)?.plugins.orEmpty().map { it.id to it.name }
+    SpottyFlySheet(stringResource(Res.string.spottyfly_badges_title), onDismiss) {
+        Words(
+            stringResource(if (refused) Res.string.spottyfly_badges_refused else Res.string.spottyfly_badges_about), 13,
+            color = MillenniumTheme.colors.muted, lines = 4,
+        )
+        sources.forEach { (id, name) ->
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SpottyFlySourceBadge(id, size = 28.dp)
+                Words(name, 15, Modifier.weight(1f), FontWeight.Medium)
+                if (pictures.pathFor(paths, id) != null) {
+                    FilterChip(stringResource(Res.string.spottyfly_badges_reset), false) { pictures.reset(id) }
+                }
+                FilterChip(stringResource(Res.string.spottyfly_badges_choose), false) {
+                    choosing = id
+                    picker.launch()
+                }
+            }
+        }
+    }
+}

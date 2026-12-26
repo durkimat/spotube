@@ -177,6 +177,14 @@ val spottyFlyModule = module {
         }
     }
     single { SpottyFlyFavourites("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
+    single { SpottyFlyPlaylists("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
+    single {
+        val collection = get<org.spotube.spotube.spottyfly.library.SpottyFlyCollection>()
+        val plugins = get<org.spotube.spotube.modules.plugin.PluginManager>()
+        SpottyFlySourceOf({ collection.current() }, { plugins.selectedMetadataPlugin.value?.pluginId })
+    }
+    single { SpottyFlyProfile("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
+    single { SpottyFlySourcePictures("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
 }
 
 /** The upstream address of the queued song behind [source], in a format nearly every player takes. */

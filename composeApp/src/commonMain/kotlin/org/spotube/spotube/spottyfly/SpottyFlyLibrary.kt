@@ -55,8 +55,6 @@ import org.spotube.spotube.modules.library.artist.LibraryArtistsViewModel
 import org.spotube.spotube.modules.library.playlist.LibraryPlaylistEntry
 import org.spotube.spotube.modules.library.playlist.LibraryPlaylistsState
 import org.spotube.spotube.modules.library.playlist.LibraryPlaylistsViewModel
-import org.spotube.spotube.modules.library.playlist.PlaylistFormSheet
-import org.spotube.spotube.modules.library.playlist.PlaylistFormSource
 import org.spotube.spotube.modules.shell.LocalAppShellBottomInset
 import org.spotube.spotube.resources.iconsax.Iconsax
 import org.spotube.spotube.resources.iconsax.IconsaxAddSquare
@@ -69,6 +67,8 @@ private class LibraryRow(
     /** What a long press is about; null for rows with no menu. */
     val item: SpottyFlyItem? = null,
     val folder: String? = null,
+    /** Which source's mark to show; blank for none. */
+    val source: String = "",
 )
 
 private fun item(kind: SpottyFlyItemKind, id: String, title: String, image: Any?) =
@@ -91,6 +91,8 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
     var kind by rememberSaveable { mutableStateOf<SpottyFlyListKind?>(null) }
     var allSongs by rememberSaveable { mutableStateOf(false) }
     val tab = if (downloadedOnly) LibraryTab.Downloads else toolbar.currentTab
+    // Playlists can be narrowed to the listener's own, or to the accounts'.
+    var mine by rememberSaveable { mutableStateOf<Boolean?>(null) }
     SpottyFlyBack(downloadedOnly && allSongs) { allSongs = false }
 
     Column(Modifier.fillMaxSize().background(MillenniumTheme.colors.background).statusBarsPadding()) {
@@ -126,18 +128,24 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (!bare) items(
-                    listOf(
-                        LibraryTab.Playlists to Res.string.spottyfly_filter_playlists,
-                        LibraryTab.Albums to Res.string.spottyfly_filter_albums,
-                        LibraryTab.Artists to Res.string.spottyfly_filter_artists,
-                        LibraryTab.Downloads to Res.string.spottyfly_filter_downloaded,
-                    )
-                ) { (target, label) ->
-                    FilterChip(stringResource(label), tab == target) {
-                        allSongs = false
-                        kind = null
-                        libraryState.onTabSelected(target)
+                if (!bare) listOf(
+                    LibraryTab.Playlists to Res.string.spottyfly_filter_playlists,
+                    LibraryTab.Albums to Res.string.spottyfly_filter_albums,
+                    LibraryTab.Artists to Res.string.spottyfly_filter_artists,
+                    LibraryTab.Downloads to Res.string.spottyfly_filter_downloaded,
+                ).forEach { (target, label) ->
+                    item(key = target.name) {
+                        FilterChip(stringResource(label), tab == target) {
+                            allSongs = false
+                            kind = null
+                            libraryState.onTabSelected(target)
+                        }
+                    }
+                    // Straight after their own chip, so they are seen without scrolling.
+                    if (target == LibraryTab.Playlists && tab == target) items(
+                        listOf(true to Res.string.spottyfly_yours, false to Res.string.spottyfly_accounts)
+                    ) { (owner, name) ->
+                        FilterChip(stringResource(name), mine == owner) { mine = if (mine == owner) null else owner }
                     }
                 }
                 if (downloadedOnly) items(
@@ -166,10 +174,13 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
             LibraryTab.Downloads ->
                 if (allSongs) Downloaded(onBack = { allSongs = false })
                 else DownloadedLists(navigation, kind, toolbar.searchState.text.toString()) { allSongs = true }
-            else -> Playlists(navigation)
+            else -> Playlists(navigation, mine)
         }
     }
-    CreatePlaylist(toolbar.showCreatePlaylist, offline)
+    if (toolbar.showCreatePlaylist) SpottyFlyNewPlaylist(onDismiss = libraryState::dismissCreatePlaylist) { made ->
+        libraryState.dismissCreatePlaylist()
+        navigation.navigateTo(Routes.Playlist(made.id))
+    }
 }
 
 /** The playlists and albums whose download switch is on, each opened like any other. */
@@ -269,25 +280,11 @@ internal fun SpottyFlyOfflineNotice(modifier: Modifier = Modifier, prefs: Spotty
 }
 
 @Composable
-private fun CreatePlaylist(visible: Boolean, offline: Boolean, viewModel: LibraryPlaylistsViewModel = koinViewModel()) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val form by viewModel.playlistFormState.collectAsStateWithLifecycle()
-    val noAccount = (state as? LibraryPlaylistsState.Data)?.onlineAvailable == false
-    PlaylistFormSheet(
-        visible = visible,
-        formState = form,
-        onDismiss = viewModel::dismissCreatePlaylist,
-        onSubmit = viewModel::createPlaylist,
-        onImagePicked = viewModel::onPlaylistFormImagePicked,
-        showSourceChoice = true,
-        defaultSource = if (offline || noAccount) PlaylistFormSource.Local else PlaylistFormSource.Online,
-    )
-}
-
-@Composable
 private fun Playlists(
     navigation: NavigationCommands,
+    mine: Boolean?,
     viewModel: LibraryPlaylistsViewModel = koinViewModel(),
+    own: SpottyFlyPlaylists = koinInject(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val data = state as? LibraryPlaylistsState.Data
@@ -296,19 +293,43 @@ private fun Playlists(
     val likedName = stringResource(Res.string.spottyfly_liked_songs)
     val liked = LibraryRow(
         "liked", null, likedName, playlist, false, Routes.SavedTracks,
-        item(SpottyFlyItemKind.Liked, "saved_tracks", likedName, null),
+        item(SpottyFlyItemKind.Liked, "saved_tracks", likedName, null), source = OWN_SOURCE_ID,
     )
+    val collection: org.spotube.spotube.spottyfly.library.SpottyFlyCollection = koinInject()
+    val library by collection.library.collectAsState()
+    val plugins: org.spotube.spotube.modules.plugin.PluginManager = koinInject()
+    val catalogue by plugins.selectedMetadataPlugin.collectAsState()
+    val yours = stringResource(Res.string.spottyfly_yours)
+    val made by own.playlists.collectAsState()
+    val query = data?.query.orEmpty()
+    val ownRows = made.filter { it.name.contains(query, ignoreCase = true) }.map { list ->
+        LibraryRow(
+            list.id, ownCover(own, list), list.name, "$playlist • $yours", false, Routes.Playlist(list.id),
+            item(SpottyFlyItemKind.Playlist, list.id, list.name, ownCover(own, list)), source = OWN_SOURCE_ID,
+        )
+    }
+    /** The source that holds an account's playlist, and its name. */
+    @Composable
+    fun holder(id: String): Pair<String, String?> {
+        val source = library?.sources?.firstOrNull { source -> source.playlists.any { it.playlist.id == id } }?.sourceId
+            ?: catalogue?.pluginId.orEmpty()
+        return source to pluginName(source)
+    }
     val rows = data?.items.orEmpty().map { entry ->
         when (entry) {
-            is LibraryPlaylistEntry.Online -> LibraryRow(
-                entry.id, entry.playlist.thumbnails.firstOrNull()?.url, entry.title,
-                listOfNotNull(playlist, entry.playlist.owner?.displayName ?: entry.playlist.owner?.username).joinToString(" • "),
-                false, Routes.Playlist(entry.id),
-                item(SpottyFlyItemKind.Playlist, entry.id, entry.title, entry.playlist.thumbnails.firstOrNull()?.url),
-            )
+            is LibraryPlaylistEntry.Online -> holder(entry.id).let { (source, name) ->
+                LibraryRow(
+                    entry.id, entry.playlist.thumbnails.firstOrNull()?.url, entry.title,
+                    listOfNotNull(playlist, name, entry.playlist.owner?.displayName ?: entry.playlist.owner?.username)
+                        .joinToString(" • "),
+                    false, Routes.Playlist(entry.id),
+                    item(SpottyFlyItemKind.Playlist, entry.id, entry.title, entry.playlist.thumbnails.firstOrNull()?.url),
+                    source = source,
+                )
+            }
             is LibraryPlaylistEntry.Local -> LibraryRow(
                 entry.id, null, entry.title, "$playlist • $onDevice", false, Routes.LocalPlaylist(entry.id),
-                item(SpottyFlyItemKind.LocalPlaylist, entry.id, entry.title, null),
+                item(SpottyFlyItemKind.LocalPlaylist, entry.id, entry.title, null), source = OWN_SOURCE_ID,
             )
         }
     }
@@ -316,16 +337,15 @@ private fun Playlists(
     val arrangement by shelves.state.collectAsState()
     var openFolder by rememberSaveable { mutableStateOf<String?>(null) }
     val searching = data != null && data.query.isNotBlank()
-    val collection: org.spotube.spotube.spottyfly.library.SpottyFlyCollection = koinInject()
-    val library by collection.library.collectAsState()
     val accounts = library?.sources.orEmpty().filter { it.liked.isNotEmpty() }.map { source ->
         LibraryRow(
             "likes-${source.sourceId}", null, accountName(source.sourceId),
             stringResource(Res.string.spottyfly_song_count, source.liked.size), false,
-            Routes.AccountLikes(source.sourceId), null,
+            Routes.AccountLikes(source.sourceId), null, source = source.sourceId,
         )
     }
-    val all = if (data != null && !searching) listOf(liked) + accounts + rows else rows
+    val everything = if (data != null && !searching) listOf(liked) + ownRows + accounts + rows else ownRows + rows
+    val all = everything.filter { mine == null || (it.source == OWN_SOURCE_ID) == mine }
     val inside = arrangement.folders.firstOrNull { it.name == openFolder }
     SpottyFlyBack(inside != null) { openFolder = null }
     val folderType = stringResource(Res.string.spottyfly_folder)
@@ -486,7 +506,10 @@ private fun Entries(
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Art(row, Modifier.fillMaxWidth().aspectRatio(1f))
                     Words(row.title, 13, weight = FontWeight.Medium, lines = 2)
-                    if (subtitle(row).isNotBlank()) Words(subtitle(row), 11, color = MillenniumTheme.colors.muted)
+                    if (subtitle(row).isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+                        SpottyFlySourceBadge(row.source, Modifier.padding(end = 4.dp), 12.dp)
+                        Words(subtitle(row), 11, color = MillenniumTheme.colors.muted)
+                    }
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }) { footer() }
@@ -506,7 +529,10 @@ private fun Entries(
                     Art(row, Modifier.size(64.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Words(row.title, 16, weight = FontWeight.Medium)
-                        if (subtitle(row).isNotBlank()) Words(subtitle(row), 13, color = MillenniumTheme.colors.muted)
+                        if (subtitle(row).isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+                            SpottyFlySourceBadge(row.source, Modifier.padding(end = 4.dp))
+                            Words(subtitle(row), 13, color = MillenniumTheme.colors.muted)
+                        }
                     }
                 }
             }
@@ -590,7 +616,10 @@ internal fun Downloaded(
                 Cover(track.album?.thumbnails?.firstOrNull()?.url, Modifier.size(48.dp))
                 Column(Modifier.weight(1f)) {
                     Words(track.title, 16, weight = FontWeight.Medium)
-                    Words(track.artists.joinToString { it.name }, 13, color = MillenniumTheme.colors.muted)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SpottyFlySongBadge(track)
+                        Words(track.artists.joinToString { it.name }, 13, color = MillenniumTheme.colors.muted)
+                    }
                 }
             }
             }

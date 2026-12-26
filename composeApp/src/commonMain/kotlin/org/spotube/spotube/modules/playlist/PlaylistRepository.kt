@@ -29,6 +29,7 @@ import org.spotube.plugin_interfaces.plugin_apis.metadata.playlist.MetadataPlayl
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 import org.spotube.spotube.modules.library.LibraryRepository
 import org.spotube.spotube.modules.plugin.PluginManager
+import org.spotube.spotube.spottyfly.asPlaylist
 import io.github.reactivecircus.cache4k.Cache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +46,8 @@ class PlaylistRepository(
     val pluginManager: PluginManager,
     private val libraryRepository: LibraryRepository,
     private val snapshots: OfflineSnapshots,
-    private val collection: SpottyFlyCollection? = null) {
+    private val collection: SpottyFlyCollection? = null,
+    private val own: org.spotube.spotube.spottyfly.SpottyFlyPlaylists? = null) {
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     val plugin
@@ -77,7 +79,7 @@ class PlaylistRepository(
     }
 
     suspend fun getPlaylistInfo(playlistId: String) =
-        collection?.current()?.playlist(playlistId)?.let { it.playlist to true } ?: plugin?.let { plugin ->
+        own?.find(playlistId)?.let { it.asPlaylist(own, null) to true } ?: collection?.current()?.playlist(playlistId)?.let { it.playlist to true } ?: plugin?.let { plugin ->
         snapshots.fetch(
             plugin.pluginId, "playlist/$playlistId",
             PairSerializer(MetadataPlaylist.serializer(), Boolean.serializer())
@@ -95,7 +97,8 @@ class PlaylistRepository(
     }
 
     suspend fun getPlaylistTracks(playlistId: String, paginationStrategy: PaginationStrategy? = null) =
-        collection?.current()?.playlist(playlistId)?.let { pageOf(it.tracks, paginationStrategy, 20) } ?: plugin?.let { plugin ->
+        own?.find(playlistId)?.let { playlist -> pageOf(playlist.songs.map { it.track }, paginationStrategy, 20) }
+            ?: collection?.current()?.playlist(playlistId)?.let { pageOf(it.tracks, paginationStrategy, 20) } ?: plugin?.let { plugin ->
             snapshots.fetch(
                 plugin.pluginId, "playlist-tracks/$playlistId/$paginationStrategy",
                 PaginationResult.serializer(MetadataTrack.serializer())

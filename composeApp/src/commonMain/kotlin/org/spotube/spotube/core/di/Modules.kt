@@ -168,7 +168,17 @@ val sharedModules = module {
     single {
         OfflineSnapshots("${get<Paths>().getApplicationDataDirPath()}/offline_library".toPath(), get())
     }
-    singleOf(::LibraryRepository)
+    single {
+        val scope = this
+        LibraryRepository(
+            get(), get(), getOrNull(),
+            own = getOrNull(),
+            queued = { id ->
+                scope.get<AudioPlayerQueue>().queueFlow.value
+                    .filterIsInstance<QueueEntry.StreamingTrack>().firstOrNull { it.track.id == id }?.track
+            },
+        )
+    }
     singleOf(::PlaylistTransferService)
     singleOf(::LocalMediaCacheRepository)
     singleOf(::LocalMediaFoldersConfig)
@@ -264,7 +274,7 @@ val sharedModules = module {
     viewModelOf(::DownloadsViewModel)
 
     // Playlist
-    singleOf(::PlaylistRepository)
+    single { PlaylistRepository(get(), get(), get(), getOrNull(), getOrNull()) }
     viewModel { (playlistId: String) ->
         PlaylistViewModel(
             playlistId = playlistId,

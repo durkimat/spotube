@@ -46,7 +46,9 @@ fun spottyFlyEntries(base: (NavKey) -> NavEntry<NavKey>): (NavKey) -> NavEntry<N
             }
         }
         Routes.Library -> replacing(key, entry) { LibraryRoute(entry) }
-        is Routes.Playlist -> knowingList(key, entry, SpottyFlyListId(SpottyFlyListKind.Playlist, key.playlistId))
+        is Routes.Playlist -> if (isOwnPlaylist(key.playlistId)) {
+            replacing(key, entry) { SpottyFlyOwnPlaylistPage(key.playlistId) }
+        } else knowingList(key, entry, SpottyFlyListId(SpottyFlyListKind.Playlist, key.playlistId))
         is Routes.Album -> knowingList(key, entry, SpottyFlyListId(SpottyFlyListKind.Album, key.albumId))
         Routes.SavedTracks ->
             knowingList(key, entry, SpottyFlyListId(SpottyFlyListKind.LikedSongs, SAVED_TRACKS_COLLECTION_ID))

@@ -18,6 +18,9 @@ class SpottyFlyVaultTest {
         old.put("plugins/abc/plugin.json", "plugin")
         old.put("spottyfly/sources", "mine")
         old.put("spottyfly/covers/a.jpg", "art")
+        old.put("spottyfly/playlists.json", "lists")
+        old.put("spottyfly/profile.json", "me")
+        old.put("spottyfly/own_covers/b.jpg", "picture")
         val sealed = SpottyFlyVault(old).seal("a long password")
 
         val new = folder()
@@ -35,6 +38,9 @@ class SpottyFlyVaultTest {
         assertEquals("mine", File(new, "spottyfly/sources").readText())
         assertFalse(File(new, "plugins/stale").exists())
         assertFalse(File(new, "spottyfly/covers").exists())
+        assertEquals("lists", File(new, "spottyfly/playlists.json").readText())
+        assertEquals("me", File(new, "spottyfly/profile.json").readText())
+        assertEquals("picture", File(new, "spottyfly/own_covers/b.jpg").readText())
         assertFalse(File(new, "restore_pending").exists())
     }
 }

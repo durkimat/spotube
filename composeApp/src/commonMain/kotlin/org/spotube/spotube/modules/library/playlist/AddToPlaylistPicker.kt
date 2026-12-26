@@ -18,6 +18,8 @@
 package org.spotube.spotube.modules.library.playlist
 
 
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.spottyfly.SpottyFlyAddToPlaylist
 import org.spotube.spotube.spottyfly.ClearableFieldPadding
 import org.spotube.spotube.spottyfly.ClearableField
 import org.spotube.spotube.core.ui.misc.itemsWithUniqueKeys
@@ -93,6 +95,11 @@ fun AddToPlaylistPicker(
     modifier: Modifier = Modifier,
     libraryRepository: LibraryRepository = koinInject()) {
     if (!visible) return
+    // SpottyFly: songs go into the listener's own playlists, never an account's.
+    if (LocalSpottyFly.current != null) {
+        SpottyFlyAddToPlaylist(onDismiss, onPlaylistSelected)
+        return
+    }
 
     val isLargeScreen = currentWindowWidthBreakpoint() isAtLeast WindowBreakpoints.Medium
 

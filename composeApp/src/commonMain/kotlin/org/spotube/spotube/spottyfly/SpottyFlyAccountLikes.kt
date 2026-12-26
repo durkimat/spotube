@@ -96,7 +96,10 @@ internal fun SpottyFlyAccountLikes(sourceId: String) {
                 Cover(track.album?.thumbnails?.firstOrNull()?.url, Modifier.size(48.dp), RoundedCornerShape(4.dp))
                 Column(Modifier.weight(1f)) {
                     Words(track.title, 15, weight = FontWeight.Medium)
-                    Words(track.artists.joinToString { it.name }, 12, color = colors.muted)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SpottyFlySongBadge(track)
+                        Words(track.artists.joinToString { it.name }, 12, color = colors.muted)
+                    }
                 }
                 val liked = track.id in mine
                 SpottyFlyLikeButton(liked, enabled = true, stringResource(Res.string.spottyfly_add_favourite)) {

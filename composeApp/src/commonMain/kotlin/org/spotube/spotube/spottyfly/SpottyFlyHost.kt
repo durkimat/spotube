@@ -88,16 +88,13 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import co.touchlab.kermit.Logger
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.koin.compose.koinInject
 import org.spotube.millennium.theme.MillenniumTheme
-import org.spotube.plugin_interfaces.plugin_apis.metadata.user.MetadataUser
 import org.spotube.spotube.core.navigation.NavigationCommands
 import org.spotube.spotube.core.navigation.Routes
 import org.spotube.spotube.core.ui.theming.engine.ThemePackageRepository
-import org.spotube.spotube.modules.library.LibraryRepository
 import org.spotube.spotube.modules.library.LibraryState
 import org.spotube.spotube.modules.library.LibraryTab
 import org.spotube.spotube.modules.settings.SettingsRepository
@@ -110,7 +107,6 @@ internal class SpottyFlyUi {
     var playerOpen by mutableStateOf(false)
     var menuItem by mutableStateOf<SpottyFlyItem?>(null)
     var menuFolder by mutableStateOf<String?>(null)
-    var user by mutableStateOf<MetadataUser?>(null)
 }
 
 internal val LocalSpottyFly = staticCompositionLocalOf<SpottyFlyUi?> { null }
@@ -250,18 +246,8 @@ private fun rememberCalmStyle(active: Boolean): CalmStyle? {
 @Composable
 internal fun SpottyFlyMenuAvatar() {
     val ui = LocalSpottyFly.current ?: return
-    val library: LibraryRepository = koinInject()
-    LaunchedEffect(Unit) {
-        try {
-            ui.user = library.currentUser() ?: ui.user
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Logger.withTag("SpottyFly").d(e) { "No profile picture" }
-        }
-    }
     val menu = stringResource(Res.string.spottyfly_menu)
-    Avatar(ui.user, 36, Modifier.clickable { ui.menuOpen = true }.semantics { contentDescription = menu })
+    ProfilePicture(36, Modifier.clickable { ui.menuOpen = true }.semantics { contentDescription = menu })
 }
 
 /** The row above Search and Library. */
@@ -276,22 +262,6 @@ internal fun SpottyFlyHeader(title: String? = null) {
     ) {
         SpottyFlyMenuAvatar()
         if (title != null) Label(title, 22, FontWeight.ExtraBold)
-    }
-}
-
-@Composable
-internal fun Avatar(user: MetadataUser?, size: Int, modifier: Modifier = Modifier) {
-    val name = user?.displayName?.takeIf { it.isNotBlank() } ?: user?.username
-    val image = user?.thumbnails?.firstOrNull()?.url
-    Box(
-        modifier.size(size.dp).clip(CircleShape).background(Color(0xFFC1825F)),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(
-            name?.take(1)?.uppercase() ?: "S",
-            style = TextStyle(color = Color.Black, fontSize = (size / 2).sp, fontWeight = FontWeight.Bold),
-        )
-        if (image != null) AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }
 
@@ -348,13 +318,18 @@ private fun SideMenu(ui: SpottyFlyUi, prefs: SpottyFlyPrefs) {
                 .statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
                 .padding(vertical = 12.dp),
         ) {
+            var editing by remember { mutableStateOf(false) }
+            if (editing) SpottyFlyProfileSheet { editing = false }
             Row(
-                Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().clickable { editing = true }.padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Avatar(ui.user, 48)
-                Label(ui.user?.displayName ?: ui.user?.username ?: "SpottyFly", 18, FontWeight.Bold)
+                ProfilePicture(48)
+                Column {
+                    Label(profileName(), 18, FontWeight.Bold)
+                    Label(stringResource(Res.string.spottyfly_profile_edit), 12, FontWeight.Normal, MillenniumTheme.colors.muted)
+                }
             }
             Spacer(Modifier.height(12.dp))
             val offlineMode by prefs.offline.collectAsState()

@@ -733,6 +733,7 @@ private fun TrackListRow(
         },
         subtitle = {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                org.spotube.spotube.spottyfly.SpottyFlySongBadge(track)
                 SpottyFlyDownloadBadge(track)
                 ArtistChips(
                     look = look,
