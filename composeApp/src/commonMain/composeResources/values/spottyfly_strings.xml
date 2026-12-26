@@ -222,4 +222,5 @@
     <string name="spottyfly_settings_about_jam">Listening together</string>
     <string name="spottyfly_settings_about_blacklist">Songs and artists to skip</string>
     <string name="spottyfly_settings_about_support">About the project</string>
+    <string name="spottyfly_all_categories">All categories</string>
 </resources>

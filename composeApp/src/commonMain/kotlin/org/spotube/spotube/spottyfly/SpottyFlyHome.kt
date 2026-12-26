@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -88,34 +90,32 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
     // With no connection, only what will play.
     val recents = arrangement.recents.filter { networkStatus == NetworkStatus.Online || it.key in downloaded }
 
-    Column(Modifier.fillMaxSize().background(MillenniumTheme.colors.background).statusBarsPadding()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    val behind = rememberHazeState()
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + CategoryBarHeight + 12.dp
+    val sections = data?.selectedGenreId?.let { data.browseSections[it] }.orEmpty()
+        .filter { spottyFlyPlayable(it.title) && it.items.isNotEmpty() }
+    val categories = data?.genres.orEmpty().takeIf { networkStatus == NetworkStatus.Online }.orEmpty()
+        .filter { spottyFlyPlayable(it.name) }.map { it.id to it.name }
+
+    // The page runs under the bar, so that the glass has something to show.
+    Box(Modifier.fillMaxSize()) {
+        SpottyFlyPullToRefresh(
+            { pulls++; viewModel.refresh() },
+            Modifier.fillMaxSize().hazeSource(behind).background(MillenniumTheme.colors.background),
+            top = top,
         ) {
-            SpottyFlyMenuAvatar()
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(data?.genres.orEmpty().takeIf { networkStatus == NetworkStatus.Online }.orEmpty().filter { spottyFlyPlayable(it.name) }) { genre ->
-                    FilterChip(genre.name, genre.id == data?.selectedGenreId) { viewModel.selectGenre(genre.id) }
-                }
-            }
-        }
-        ConnectStatusBanner(
-            onOpenRemote = { navigation.navigateTo(Routes.RemoteControl) },
-            onOpenJam = { navigation.navigateTo(Routes.Jam) },
-        )
-        val sections = data?.selectedGenreId?.let { data.browseSections[it] }.orEmpty()
-            .filter { spottyFlyPlayable(it.title) && it.items.isNotEmpty() }
-        SpottyFlyPullToRefresh({ pulls++; viewModel.refresh() }, Modifier.weight(1f)) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 4.dp, bottom = LocalAppShellBottomInset.current + 16.dp),
+            contentPadding = PaddingValues(top = top + 4.dp, bottom = LocalAppShellBottomInset.current + 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
+            item(key = "connect") {
+                ConnectStatusBanner(
+                    onOpenRemote = { navigation.navigateTo(Routes.RemoteControl) },
+                    onOpenJam = { navigation.navigateTo(Routes.Jam) },
+                )
+            }
             if (networkStatus != NetworkStatus.Online) item(key = "offline") {
                 if (chosenOffline) SpottyFlyOfflineNotice() else Notice(stringResource(Res.string.spottyfly_offline), stringResource(Res.string.spottyfly_go_to_downloads)) {
                     libraryState.onTabSelected(LibraryTab.Downloads)
@@ -150,6 +150,12 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
             }
         }
         }
+        // Keeps the clock and icons readable over whatever is scrolling past.
+        Box(
+            Modifier.fillMaxWidth().height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+                .background(MillenniumTheme.colors.background.copy(alpha = 0.85f))
+        )
+        SpottyFlyCategoryBar(categories, data?.selectedGenreId, viewModel::selectGenre, behind) { SpottyFlyMenuAvatar() }
     }
 }
 

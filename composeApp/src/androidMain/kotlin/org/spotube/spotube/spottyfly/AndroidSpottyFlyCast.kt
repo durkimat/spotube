@@ -37,7 +37,7 @@ class AndroidSpottyFlyCast(context: Context, client: HttpClient) : SpottyFlyCast
         .apply { setReferenceCounted(false) }
 
     override val finders: List<SpottyFlyReceiverFinder> =
-        listOf(SpottyFlyDlnaFinder(client), SpottyFlyGoogleCastFinder(), SpottyFlyAirPlayFinder()).map(::listening)
+        listOf(SpottyFlyDlnaFinder(client), SpottyFlyGoogleCastFinder(), SpottyFlyAirPlayFinder(context.getSharedPreferences("spottyfly-airplay", Context.MODE_PRIVATE))).map(::listening)
 
     private fun listening(finder: SpottyFlyReceiverFinder) = object : SpottyFlyReceiverFinder by finder {
         override suspend fun find(): List<SpottyFlyReceiver> {
