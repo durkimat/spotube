@@ -91,6 +91,7 @@
     <string name="spottyfly_bluetooth">Bluetooth</string>
     <string name="spottyfly_bluetooth_help">Pair or connect a speaker, including an Echo</string>
     <string name="spottyfly_devices_assistant">Music Assistant</string>
+    <string name="spottyfly_broadcast_continue">Continue listening</string>
     <string name="spottyfly_playing_on">Playing on %1$s</string>
     <string name="spottyfly_connected_to">Connected to %1$s</string>
     <string name="spottyfly_assistant_setup">To see your speakers, add the Music Assistant address and token in Settings.</string>

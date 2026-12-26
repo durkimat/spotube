@@ -69,6 +69,15 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!-- SpottyFly: lets the volume buttons work the speaker being cast to. -->
+        <service
+            android:name=".spottyfly.SpottyFlyRouteService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.MediaRoute2ProviderService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

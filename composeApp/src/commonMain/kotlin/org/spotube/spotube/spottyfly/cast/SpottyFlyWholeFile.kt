@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly.cast
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
 import co.touchlab.kermit.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
@@ -30,14 +32,26 @@ class SpottyFlyWholeFiles(
 ) {
     private var made = 0
     private var fetched: String? = null
-    private val outputs = ArrayDeque<Path>()
+    /** By song and form, least recently used first. A song left as it comes has no file. */
+    private val outputs = LinkedHashMap<Pair<String, SpottyFlyCastFormat>, Path?>()
+    private val lock = Mutex()
 
     /**
      * A file on this phone holding the song at [source] as [format], or null if it needs no change or
      * couldn't be made.
      */
-    suspend fun fileFor(source: String, format: SpottyFlyCastFormat): String? = try {
-        withTimeout(TIMEOUT_MILLIS) { make(source, format) }
+    suspend fun fileFor(source: String, format: SpottyFlyCastFormat, key: String = source): String? = try {
+        lock.withLock {
+            val wanted = key to format
+            if (wanted in outputs) {
+                // Back to the most recently used end.
+                val file = outputs.remove(wanted)
+                outputs[wanted] = file
+                file?.toString()
+            } else {
+                withTimeout(TIMEOUT_MILLIS) { make(source, format, wanted) }
+            }
+        }
     } catch (e: Exception) {
         // A time-out is a kind of cancellation, but only a real one should end the cast.
         if (e is CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException) throw e
@@ -45,7 +59,11 @@ class SpottyFlyWholeFiles(
         null
     }
 
-    private suspend fun make(source: String, format: SpottyFlyCastFormat): String? {
+    private suspend fun make(
+        source: String,
+        format: SpottyFlyCastFormat,
+        wanted: Pair<String, SpottyFlyCastFormat>,
+    ): String? {
         fileSystem.createDirectories(dir)
         if (made == 0) fileSystem.list(dir).forEach { fileSystem.delete(it) }
         val input = dir / "fetched"
@@ -56,16 +74,19 @@ class SpottyFlyWholeFiles(
             fileSystem.write(input) { write(bytes) }
             fetched = source
         }
-        if (format == SpottyFlyCastFormat.M4a && !isFragmentedMp4(fileSystem.read(input) { readByteArray() })) return null
+        if (format == SpottyFlyCastFormat.M4a && !isFragmentedMp4(fileSystem.read(input) { readByteArray() })) {
+            outputs[wanted] = null
+            return null
+        }
         val output = dir / "${++made}.${if (format == SpottyFlyCastFormat.M4a) "m4a" else format.name.lowercase()}"
         convert(input, output, format)
         if (format == SpottyFlyCastFormat.M4a) {
             val ready = indexFirst(fileSystem.read(output) { readByteArray() })
             fileSystem.write(output) { write(ready) }
         }
-        outputs += output
-        // The one playing and the one before are enough.
-        while (outputs.size > 2) fileSystem.delete(outputs.removeFirst(), mustExist = false)
+        outputs[wanted] = output
+        // The one before, the one playing and the one coming next.
+        while (outputs.size > 3) outputs.remove(outputs.keys.first())?.let { fileSystem.delete(it, mustExist = false) }
         Logger.withTag("SpottyFly").i { "Prepared the song as $format, ${fileSystem.metadata(output).size} bytes" }
         return output.toString()
     }

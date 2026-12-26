@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly.cast
 
+import io.ktor.utils.io.readAvailable
+import io.ktor.client.request.prepareGet
 import io.ktor.utils.io.writeFully
 import okio.FileSystem
 import okio.Path
@@ -57,16 +59,35 @@ class SpottyFlyCastRelay(private val client: HttpClient) {
     /** The content type of the song at [source], or null if a receiver couldn't play it as one file. */
     suspend fun contentType(source: String): String? {
         val response = client.head(source)
-        if (response.status.value !in 200..299) return null
-        val type = response.headers[HttpHeaders.ContentType]?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+        // Many radio servers only answer a real request; it is dropped once the headers are in.
+        val header = if (response.status.value in 200..299) response.headers[HttpHeaders.ContentType].orEmpty()
+        else client.prepareGet(source).execute {
+            if (it.status.value in 200..299) it.headers[HttpHeaders.ContentType].orEmpty() else null
+        } ?: return null
+        val type = header.substringBefore(';').trim().lowercase()
         return when {
             "mpegurl" in type || "dash" in type -> null
             type == "audio/x-m4a" || type == "audio/m4a" || type == "video/mp4" -> "audio/mp4"
             type == "audio/mp3" -> "audio/mpeg"
             type.startsWith("audio/") -> type
-            else -> "audio/mpeg"
+            else -> sniff(source) ?: "audio/mpeg"
         }
     }
+
+    /** What the first few bytes say the song is. */
+    private suspend fun sniff(source: String): String? = runCatching {
+        client.prepareGet(source) { header(HttpHeaders.Range, "bytes=0-15") }.execute { response ->
+            val head = ByteArray(16)
+            val channel = response.bodyAsChannel()
+            var read = 0
+            while (read < head.size) {
+                val more = channel.readAvailable(head, read, head.size - read)
+                if (more < 0) break
+                read += more
+            }
+            audioType(head.copyOf(read))
+        }
+    }.getOrNull()
 
     /** An address on [host] (this phone, as the receiver sees it) that serves [source], a URL or a file here. */
     suspend fun address(host: String, source: String, contentType: String): String {
@@ -181,5 +202,22 @@ class SpottyFlyCastRelay(private val client: HttpClient) {
                 }
             }
         }
+    }
+}
+
+internal fun audioType(head: ByteArray): String? {
+    fun at(from: Int, text: String) =
+        head.size >= from + text.length && text.indices.all { head[from + it] == text[it].code.toByte() }
+    return when {
+        at(4, "ftyp") -> "audio/mp4"
+        at(0, "fLaC") -> "audio/flac"
+        at(0, "RIFF") && at(8, "WAVE") -> "audio/wav"
+        at(0, "OggS") -> "audio/ogg"
+        head.size >= 4 && head[0] == 0x1A.toByte() && head[1] == 0x45.toByte() &&
+            head[2] == 0xDF.toByte() && head[3] == 0xA3.toByte() -> "audio/webm"
+        at(0, "ID3") -> "audio/mpeg"
+        head.size >= 2 && head[0] == 0xFF.toByte() && (head[1].toInt() and 0xF6) == 0xF0 -> "audio/aac"
+        head.size >= 2 && head[0] == 0xFF.toByte() && (head[1].toInt() and 0xE0) == 0xE0 -> "audio/mpeg"
+        else -> null
     }
 }

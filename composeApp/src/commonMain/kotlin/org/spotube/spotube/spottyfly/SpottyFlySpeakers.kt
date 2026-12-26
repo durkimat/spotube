@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import kotlinx.coroutines.withTimeoutOrNull
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -185,6 +186,11 @@ class SpottyFlySpeakers(
     suspend fun next() = onActive { if (isDirect(it)) phone.skip(true) else assistant.next(it) }
     suspend fun previous() = onActive { if (isDirect(it)) phone.skip(false) else assistant.previous(it) }
 
+    /** Sets the speaker in use to [level], 0 to 100. */
+    suspend fun setVolume(level: Int) = onActive { id ->
+        if (isDirect(id)) direct!!.setVolume(level) else assistant.setVolume(id, level.coerceIn(0, 100))
+    }
+
     suspend fun changeVolume(by: Int) = onActive { id ->
         val volume = state_.value.activeSpeaker?.volume ?: return@onActive
         if (isDirect(id)) direct!!.setVolume(volume + by) else assistant.setVolume(id, volume + by)
@@ -240,8 +246,20 @@ class SpottyFlySpeakers(
         if (isDirect(speaker)) {
             try {
                 // One song at a time: the phone's queue says what comes next.
-                casting {
+                val sent = casting {
                     if (!direct!!.play(speaker, songs.first())) state_.update { it.copy(castFailed = true) }
+                }
+                val next = songs.getOrNull(1)
+                if (sent && next != null) scope.launch {
+                    // Once this one is going, so that it doesn't have to wait its turn.
+                    withTimeoutOrNull(PREPARE_WAIT) { direct!!.playback.first { it?.playing == true } } ?: return@launch
+                    try {
+                        direct!!.prepare(speaker, next)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Logger.withTag("SpottyFly").w(e) { "Couldn't get the next song ready" }
+                    }
                 }
             } finally {
                 state_.update { it.copy(busy = false) }
@@ -314,6 +332,7 @@ class SpottyFlySpeakers(
 
     private companion object {
         const val MAX_SONGS = 30
+        const val PREPARE_WAIT = 30_000L
         const val SEARCH_FOR_FIRST = 5
         val NOT_SEEN = Any()
         val LATE_START = 5.seconds

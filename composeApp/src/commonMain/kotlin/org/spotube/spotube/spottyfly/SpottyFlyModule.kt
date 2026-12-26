@@ -68,6 +68,9 @@ val spottyFlyModule = module {
         index
     }
     single { SpottyFlyBackupServices(get()) }
+    single(createdAtStart = true) {
+        SpottyFlyPlaceKeeper(get(), get(), get(), get<SpottyFlySpeakers>().remote, CoroutineScope(SupervisorJob() + Dispatchers.Main)).also { it.start() }
+    }
     single(createdAtStart = true) { spottyFlyCollection() }
     single { SpottyFlyLyrics(get(), get(), get()) }
     single {
@@ -98,7 +101,9 @@ val spottyFlyModule = module {
         val settings = get<SettingsRepository>()
         SpottyFlySpeakers(
             SpottyFlyMusicAssistant(get<HttpClientFactory>().default) { prefs.musicAssistant.value },
-            AppPhonePlayer(get(), get()),
+            get<SpottyFlyBroadcast>().let { broadcast ->
+                AppPhonePlayer(get(), get(), leftAt = { url -> broadcast.place(url)?.takeIf { !it.finished }?.positionMs ?: 0 })
+            },
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
             direct = getOrNull<SpottyFlyCastPlatform>()?.let { platform ->
                 // Songs are long, so only connecting is given a limit.

@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.spottyfly.cast.audioType
 import org.spotube.spotube.spottyfly.cast.spelled
 import org.spotube.spotube.spottyfly.cast.castLadder
 import org.spotube.spotube.spottyfly.cast.SpottyFlyCastChoices
@@ -105,6 +106,8 @@ class SpottyFlyCastTest {
             routing {
                 get("/stream/a") { call.song(head = false) }
                 head("/stream/a") { call.song(head = true) }
+                // Like many radio servers: a real request only.
+                get("/radio") { call.respondBytes("ID3".encodeToByteArray(), ContentType.parse("audio/mpeg")) }
                 get("/set/{state}/{at}") {
                     state = call.parameters["state"]!!
                     at = "0:" + call.parameters["at"]!!.replace('-', ':')
@@ -359,6 +362,54 @@ class SpottyFlyCastTest {
             direct.stop()
             scope.cancel()
             FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun `a song with no type given is known by its first bytes`() {
+        assertEquals("audio/mp4", audioType(byteArrayOf(0, 0, 0, 24) + "ftypdash".encodeToByteArray()))
+        assertEquals("audio/webm", audioType(byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte())))
+        assertEquals("audio/flac", audioType("fLaC".encodeToByteArray()))
+        assertEquals("audio/mpeg", audioType("ID3".encodeToByteArray()))
+        assertEquals("audio/aac", audioType(byteArrayOf(0xFF.toByte(), 0xF1.toByte())))
+        assertNull(audioType("0123".encodeToByteArray()))
+    }
+
+    @Test
+    fun `radio is sent as it comes, and a part-heard episode is moved on to its place`() = server { base, _ ->
+        val sent = mutableListOf<String>()
+        val moved = mutableListOf<Long>()
+        val renderer = object : SpottyFlyRenderer by FakeRenderer() {
+            override val converts = true
+            override suspend fun formats(): List<String> = error("A live broadcast isn't to be converted")
+            override suspend fun load(url: String, contentType: String, title: String, artist: String, artwork: String?) {
+                sent += contentType
+            }
+            override suspend fun seek(positionMs: Long) { moved += positionMs }
+        }
+        val platform = object : SpottyFlyCastPlatform {
+            override val finders = listOf(object : SpottyFlyReceiverFinder {
+                override val prefix = "fake:"
+                override suspend fun find() = emptyList<SpottyFlyReceiver>()
+                override suspend fun open(id: String) = renderer
+            })
+            override fun keepAwake(on: Boolean) = Unit
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val files = SpottyFlyWholeFiles(client, FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "unused", convert = { _, _, _ -> error("No") })
+        val direct = SpottyFlyDirectSpeakers(platform, SpottyFlyCastRelay(client), scope, pollMillis = 10, wholeFiles = files)
+        val radio = SpottyFlySong("Station", listOf("Radio"), null, source = "$base/radio", live = true)
+        try {
+            assertTrue(direct.play("fake:revo", radio))
+            assertEquals(listOf("audio/mpeg"), sent)
+            direct.stop()
+            assertTrue(direct.play("fake:revo", radio.copy(startMs = 90_000)))
+            withTimeout(3_000) { while (moved.isEmpty()) delay(10) }
+            delay(50)
+            assertEquals(listOf(90_000L), moved)
+        } finally {
+            direct.stop()
+            scope.cancel()
         }
     }
 

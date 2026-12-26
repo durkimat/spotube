@@ -64,6 +64,8 @@ class SpottyFlyDirectSpeakers(
         val song: SpottyFlySong,
         val source: String,
         val type: String,
+        /** The song as the queue knows it, which stays the same when a copy of it is fetched. */
+        val key: String,
         val accepted: List<String>,
         val ladder: List<SpottyFlyCastFormat>,
         var rung: Int = -1,
@@ -135,18 +137,40 @@ class SpottyFlyDirectSpeakers(
         publish()
         var accepted = emptyList<String>()
         var ladder = listOf(SpottyFlyCastFormat.Original)
-        if (target.converts && wholeFiles != null) {
+        if (target.converts && wholeFiles != null && !song.live) {
             accepted = runCatching { target.formats() }.getOrDefault(emptyList())
             ladder = castLadder(type, accepted, target.takesFragmented)
             // Start with what worked on this player before.
             choices.get(id)?.takeIf { it in ladder }?.let { ladder = listOf(it) + (ladder - it) }
         }
-        val next = Sending(id, song, source, type, accepted, ladder)
+        val next = Sending(id, song, source, type, song.source, accepted, ladder)
         sending = next
         send(target, next)
         volume = runCatching { target.volume() }.getOrNull()
         watch(target)
         true
+    }
+
+    /** Gets the song after this one ready, so that it starts promptly. */
+    suspend fun prepare(id: String, song: SpottyFlySong) {
+        val files = wholeFiles ?: return
+        if (song.live) return
+        val target = renderer?.takeIf { activeId == id && it.converts } ?: return
+        val key = song.source ?: return
+        var source: String = key
+        var type = relay.contentType(source) ?: return
+        if (!target.plays(type)) {
+            val copy = plainCopy(source)
+            val copyType = copy?.let { relay.contentType(it) }?.takeIf(target::plays)
+            if (copy != null && copyType != null) {
+                source = copy
+                type = copyType
+            }
+        }
+        val accepted = runCatching { target.formats() }.getOrDefault(emptyList())
+        val ladder = castLadder(type, accepted, target.takesFragmented)
+        val format = choices.get(id)?.takeIf { it in ladder } ?: ladder.first()
+        if (format != SpottyFlyCastFormat.Original) files.fileFor(source, format, key)
     }
 
     /** Sends the song in the next form the player will take; throws if it takes none. */
@@ -157,7 +181,7 @@ class SpottyFlyDirectSpeakers(
             var source = what.source
             var type = what.type
             if (format != SpottyFlyCastFormat.Original && target.converts && wholeFiles != null) {
-                val file = wholeFiles.fileFor(what.source, format)
+                val file = wholeFiles.fileFor(what.source, format, what.key)
                 if (file != null) {
                     source = file
                     type = format.types.first()
@@ -288,6 +312,7 @@ class SpottyFlyDirectSpeakers(
             var started = false
             var loaded = false
             var waits = 0
+            var polls = 0
             val since = TimeSource.Monotonic.markNow()
             while (isActive) {
                 delay(pollMillis)
@@ -315,6 +340,11 @@ class SpottyFlyDirectSpeakers(
                 if (now == SpottyFlyReceiverState.Loading) loaded = true
                 if (now == SpottyFlyReceiverState.Playing && !started) {
                     started = true
+                    val from = what?.song?.startMs ?: 0
+                    if (from > 0) runCatching { target.seek(from) }.onFailure {
+                        if (it is CancellationException) throw it
+                        Logger.withTag("SpottyFly").w(it) { "The player wouldn't go to where this was left" }
+                    }
                     if (what != null && what.ladder.size > 1) choices.set(what.id, what.ladder[what.rung])
                 }
                 // Stopping to fill up again and again means the network can't keep up: send smaller next time.
@@ -335,6 +365,10 @@ class SpottyFlyDirectSpeakers(
                 // A receiver that has stopped often answers 0; keep the last real answer.
                 if (now == SpottyFlyReceiverState.Playing || now == SpottyFlyReceiverState.Paused) {
                     runCatching { target.position() }.getOrNull()?.let { where = it }
+                }
+                // The speaker's own knob may have been turned.
+                if (++polls % 5 == 0 && volume != null) {
+                    runCatching { target.volume() }.getOrNull()?.let { volume = it }
                 }
                 publish()
                 if (ended) {
