@@ -1,3 +1,9 @@
 <resources>
-    <color name="spottyfly_icon_background">#121212</color>
+    <color name="spottyfly_icon_bg_green">#d7f8e2</color>
+    <color name="spottyfly_icon_bg_red">#ffdedc</color>
+    <color name="spottyfly_icon_bg_orange">#ffeed3</color>
+    <color name="spottyfly_icon_bg_teal">#ddf5f9</color>
+    <color name="spottyfly_icon_bg_blue">#d3e9ff</color>
+    <color name="spottyfly_icon_bg_purple">#f3e1fd</color>
+    <color name="spottyfly_icon_bg_pink">#ffdbe2</color>
 </resources>

@@ -142,20 +142,28 @@ internal class SpottyFlyBroadcast(
     // The directory has several mirrors; a failed one is swapped for the next.
     private val mirrors = listOf("de1", "de2", "fi1", "nl1", "at1").shuffled()
 
-    /** The most listened-to stations matching; null when the directory can't be reached. Only https streams play. */
+    /**
+     * The most listened-to stations matching; null when the directory can't be reached.
+     * A name with a number in it is asked for both ways, as "Radio 2" and as "Radio Two".
+     */
     suspend fun stations(name: String = "", tag: String = "", country: String = ""): List<Station>? {
+        val found = numberSpellings(name).map { directory(it, tag, country) }
+        if (found.all { it == null }) return null
+        return mergeStations(found.filterNotNull())
+    }
+
+    // Plain http is taken too: the directory lists many large stations, BBC Radio 2 and 3 among them, only that way.
+    private suspend fun directory(name: String, tag: String, country: String): String? {
         for (mirror in mirrors.take(3)) {
-            val text = ask("https://$mirror.api.radio-browser.info/json/stations/search") {
+            return ask("https://$mirror.api.radio-browser.info/json/stations/search") {
                 if (name.isNotBlank()) parameter("name", name)
                 if (tag.isNotBlank()) { parameter("tag", tag); parameter("tagExact", "true") }
                 if (country.isNotBlank()) parameter("countrycode", country)
                 parameter("order", "clickcount")
                 parameter("reverse", "true")
-                parameter("limit", "80")
+                parameter("limit", "100")
                 parameter("hidebroken", "true")
-                parameter("is_https", "true")
             } ?: continue
-            return parseStations(text)
         }
         return null
     }
@@ -276,20 +284,45 @@ internal fun parseArchiveChapters(text: String, item: String): List<Episode> {
 
 private fun JsonObject.text(name: String): String = (get(name) as? JsonPrimitive)?.content?.trim().orEmpty()
 
-internal fun parseStations(text: String): List<Station> {
-    val list = runCatching { json.parseToJsonElement(text) as JsonArray }.getOrNull() ?: return emptyList()
-    return list.mapNotNull { element ->
+internal fun parseStations(text: String): List<Station> = mergeStations(listOf(text))
+
+private val NUMBER_WORDS = listOf(
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
+)
+private val NUMBER_WORD = Regex("\\b(${NUMBER_WORDS.joinToString("|")})\\b", RegexOption.IGNORE_CASE)
+private val NUMBER = Regex("\\b\\d{1,2}\\b")
+
+private fun inDigits(name: String) = NUMBER_WORD.replace(name) { NUMBER_WORDS.indexOf(it.value.lowercase()).toString() }
+
+private fun inWords(name: String) = NUMBER.replace(name) { NUMBER_WORDS.getOrNull(it.value.toInt()) ?: it.value }
+
+/** [name] as typed, then with its numbers as digits and as words, where either differs. */
+internal fun numberSpellings(name: String): List<String> = listOf(name, inDigits(name), inWords(name)).distinct()
+
+/**
+ * The stations of one or more directory answers, most listened-to first. Of those sharing a name,
+ * however its numbers are spelt, one is kept: a secure address if there is one.
+ */
+internal fun mergeStations(answers: List<String>): List<Station> {
+    val found = answers.flatMap { text ->
+        runCatching { json.parseToJsonElement(text) as JsonArray }.getOrNull().orEmpty()
+    }.mapNotNull { element ->
         val o = element as? JsonObject ?: return@mapNotNull null
         val url = o.text("url_resolved").ifEmpty { o.text("url") }
         val name = o.text("name")
-        if (name.isEmpty() || !url.startsWith("https://")) return@mapNotNull null
+        if (name.isEmpty() || !(url.startsWith("https://") || url.startsWith("http://"))) return@mapNotNull null
         val about = listOf(
             o.text("countrycode"),
             o.text("codec").takeIf { it != "UNKNOWN" }.orEmpty(),
             o.text("bitrate").takeIf { it != "0" && it.isNotEmpty() }?.let { "${it}k" }.orEmpty(),
         ).filter { it.isNotEmpty() }.joinToString("  ")
-        Station(name, about, url)
-    }.distinctBy { it.name.lowercase() }
+        (o.text("clickcount").toIntOrNull() ?: 0) to Station(name, about, url)
+    }
+    // Sorting is stable, so an answer already in order stays so.
+    return found.sortedByDescending { it.first }.map { it.second }
+        .groupBy { inDigits(it.name).lowercase() }.values
+        .map { same -> same.firstOrNull { it.url.startsWith("https://") } ?: same.first() }
 }
 
 internal fun parseShows(text: String): List<Show> {

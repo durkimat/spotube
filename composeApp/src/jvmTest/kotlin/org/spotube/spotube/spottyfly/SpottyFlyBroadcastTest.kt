@@ -27,10 +27,25 @@ class SpottyFlyBroadcastTest {
     @Test
     fun onlySecureStationsOnce() {
         val json = """[{"name":" A ","url":"http://a.test","url_resolved":"https://a.test/s","countrycode":"GB","codec":"MP3","bitrate":128},
-            {"name":"a","url_resolved":"https://a2.test"},{"name":"B","url_resolved":"http://b.test"}]"""
+            {"name":"a","url_resolved":"https://a2.test"},{"name":"B","url_resolved":"ftp://b.test"}]"""
         val stations = parseStations(json)
         assertEquals(listOf(Station("A", "GB  MP3  128k", "https://a.test/s")), stations)
         assertTrue(parseStations("<html>").isEmpty())
+    }
+
+    @Test
+    fun numbersMatchEitherWay() {
+        assertEquals(listOf("BBC Radio 2", "BBC Radio two"), numberSpellings("BBC Radio 2"))
+        assertEquals(listOf("radio Three", "radio 3"), numberSpellings("radio Three"))
+        assertEquals(listOf("jazz"), numberSpellings("jazz"))
+        assertEquals(listOf("Radio 1Xtra 100"), numberSpellings("Radio 1Xtra 100"))
+    }
+
+    @Test
+    fun oneStationForEachNamePreferringSecure() {
+        val digits = """[{"name":"Radio 2","url":"http://two.test","clickcount":50},{"name":"Radio 3","url":"http://three.test","clickcount":90}]"""
+        val words = """[{"name":"Radio Two","url":"https://two.test","clickcount":5}]"""
+        assertEquals(listOf("http://three.test", "https://two.test"), mergeStations(listOf(digits, words)).map { it.url })
     }
 
     @Test

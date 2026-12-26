@@ -333,6 +333,7 @@ kotlin {
                 implementation(libs.kotlinx.coroutines.android)
                 implementation(libs.media3.common)
                 implementation(libs.media3.exoplayer)
+                implementation(libs.media3.exoplayer.hls) // SpottyFly: most BBC radio is HLS
                 implementation(libs.media3.session)
             }
         }
