@@ -33,6 +33,9 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
@@ -248,7 +251,17 @@ actual class AudioPlayer actual constructor(context: Any) : AudioPlayerInterface
             .build()
     }
 
+    /**
+     * SpottyFly: a song is found while the player waits for it, which can take far longer than the
+     * usual 8 seconds allowed to a web server.
+     */
+    @OptIn(UnstableApi::class)
+    private fun patientSources() = DefaultMediaSourceFactory(appContext).setDataSourceFactory(
+        DefaultDataSource.Factory(appContext, DefaultHttpDataSource.Factory().setReadTimeoutMs(60_000))
+    )
+
     private val exoPlayer: ExoPlayer = ExoPlayer.Builder(appContext, renderersFactory)
+        .setMediaSourceFactory(patientSources())
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -339,6 +352,7 @@ actual class AudioPlayer actual constructor(context: Any) : AudioPlayerInterface
             }
 
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                movedByItselfNow = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
                 syncCurrentItem()
                 if (trackGainMissed) {
                     trackGainMissed = false
@@ -413,6 +427,10 @@ actual class AudioPlayer actual constructor(context: Any) : AudioPlayerInterface
             if (index in currentPlaylist.indices) currentPlaylist[index] else null
         )
     }
+
+    @Volatile
+    private var movedByItselfNow = false
+    override val movedByItself: Boolean get() = movedByItselfNow
 
     internal val player: ExoPlayer get() = exoPlayer
 
@@ -912,6 +930,7 @@ actual class AudioPlayer actual constructor(context: Any) : AudioPlayerInterface
                     .setAudioProcessors(arrayOf(equalizer))
                     .build()
             })
+            .setMediaSourceFactory(patientSources())
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)

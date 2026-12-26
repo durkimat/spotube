@@ -52,6 +52,7 @@ class PlaybackRecoveryTest {
     @Test
     fun offlineSkipsAheadToTheNextTrackOnTheDevice() = runTest {
         val player = FakeRecoveryAudioPlayer()
+        player.movedByItself = true
         player.setPlaylist(queueOfThree)
         player.setCurrentItem(queueOfThree[0])
         player.setPlayerState(PlayerState.PLAYING)
@@ -69,6 +70,28 @@ class PlaybackRecoveryTest {
 
         assertEquals(listOf(2 to true), player.jumpToCalls)
         assertEquals(PlaybackRecoveryState.Idle, service.state.value)
+    }
+
+    @Test
+    fun aSongTheListenerChoseIsNeverSwapped() = runTest {
+        val player = FakeRecoveryAudioPlayer()
+        player.setPlaylist(queueOfThree)
+        player.setCurrentItem(queueOfThree[0])
+        player.setPlayerState(PlayerState.PLAYING)
+        val service = PlaybackRecoveryService(
+            audioPlayer = player,
+            networkMonitor = FakeNetworkMonitor(NetworkStatus.Offline),
+            invalidateStreamUrl = {},
+            scope = backgroundScope,
+            isAvailableOffline = { it == "three" },
+        )
+        runCurrent()
+
+        player.emitError(RuntimeException("Connection refused"))
+        runCurrent()
+
+        assertTrue(player.jumpToCalls.isEmpty())
+        assertIs<PlaybackRecoveryState.WaitingForNetwork>(service.state.value)
     }
 
     @Test
@@ -96,6 +119,7 @@ class PlaybackRecoveryTest {
     @Test
     fun weakSignalSkipsATrackThatNeverStartedAfterOneRetry() = runTest {
         val player = FakeRecoveryAudioPlayer()
+        player.movedByItself = true
         player.setPlaylist(queueOfThree)
         player.setCurrentItem(queueOfThree[0])
         player.setPlayerState(PlayerState.PLAYING)
@@ -866,6 +890,8 @@ class PlaybackRecoveryTest {
 
         private val _errorFlow = MutableSharedFlow<Throwable>(extraBufferCapacity = 8)
         override val errorFlow: Flow<Throwable> = _errorFlow.asSharedFlow()
+
+        override var movedByItself = false
 
         val jumpToCalls = mutableListOf<Pair<Int, Boolean>>()
         val seekCalls = mutableListOf<Duration>()

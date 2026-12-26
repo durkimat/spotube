@@ -4,6 +4,16 @@
 
 package org.spotube.spotube.spottyfly
 
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import okio.FileSystem
 import okio.Path
@@ -11,11 +21,23 @@ import okio.SYSTEM
 import org.spotube.spotube.core.zipline.PluginService
 import kotlin.time.Clock
 
+enum class SpottyFlyOutcome { Asking, Found, Nothing, Slow, Failed }
+
+data class SpottyFlyTried(val pluginId: String, val outcome: SpottyFlyOutcome)
+
 /** A place in the user's list of music sources. */
 data class SpottyFlySource(val id: String, val on: Boolean)
 
 /** What one source offered for a song. */
 internal class SpottyFlyOffer<T>(val value: T, val rank: SpottyFlyRank, val pluginId: String)
+
+/** The copy of a song in use: from which source, and how good. No source means a download. */
+data class SpottyFlyCopy(val pluginId: String?, val kbps: Int?) {
+    val lossless get() = pluginId != null && kbps == null
+}
+
+/** How long a source may say nothing before the next is asked alongside it. */
+private const val PATIENCE_MILLIS = 5_000L
 
 /**
  * Which sources to ask for a song, and whose answer to use: the quality asked for comes first,
@@ -34,6 +56,17 @@ class SpottyFlySources(
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private val lock = kotlinx.atomicfu.locks.SynchronizedObject()
+
+    /** For the listener: who has been asked for each recent song, and what came of it. */
+    val tried = MutableStateFlow<Map<String, List<SpottyFlyTried>>>(emptyMap())
+
+    fun note(trackId: String, pluginId: String, outcome: SpottyFlyOutcome) = tried.update { all ->
+        val list = all[trackId].orEmpty()
+        val now = if (list.any { it.pluginId == pluginId }) {
+            list.map { if (it.pluginId == pluginId) SpottyFlyTried(pluginId, outcome) else it }
+        } else list + SpottyFlyTried(pluginId, outcome)
+        (all - trackId + (trackId to now)).entries.toList().takeLast(20).associate { it.key to it.value }
+    }
     /** Track id to the sources whose audio for it was refused, and when. */
     private val refused = HashMap<String, Map<String, Long>>()
     private val used = HashMap<String, String>()
@@ -50,6 +83,11 @@ class SpottyFlySources(
     /** The sources that are switched on, in order. The one picked on the plugins page leads. */
     suspend fun candidates(trackId: String, main: PluginService): List<PluginService> {
         if (kotlinx.atomicfu.locks.synchronized(lock) { trackId in pinned }) return listOf(main)
+        return everyone(main)
+    }
+
+    /** The main source and every other one switched on, in the user's order. */
+    suspend fun everyone(main: PluginService): List<PluginService> {
         val on = saved()?.filter { it.on }?.map { it.id } ?: backups()
         val others = on.filter { it != main.pluginId }
         return listOf(main) + if (others.isEmpty()) emptyList() else services(others)
@@ -65,29 +103,94 @@ class SpottyFlySources(
         trackId: String,
         level: SpottyFlyLevel,
         candidates: List<PluginService>,
+        /** How long the others may take once a copy that will do is in hand; null waits for them all. */
+        graceMillis: Long? = null,
+        willDo: (T) -> Boolean = { false },
         ask: suspend (PluginService) -> SpottyFlyOffer<T>?,
     ): SpottyFlyOffer<T>? {
         val bad = kotlinx.atomicfu.locks.synchronized(lock) {
             refused[trackId].orEmpty().filterValues { now() - it < MEMORY_MILLIS }.keys
         }
         val key = Triple(trackId, level, candidates.map { it.pluginId })
-        val asked = HashMap<String, SpottyFlyOffer<T>?>()
         // Whoever answered last time, so a replay doesn't go round them all again.
-        kotlinx.atomicfu.locks.synchronized(lock) { remembered[key] }?.let { (pluginId, tier) ->
-            val source = candidates.firstOrNull { it.pluginId == pluginId }
-            if (source != null && pluginId !in bad) {
-                val offer = ask(source).also { asked[pluginId] = it }
-                if (offer != null && offer.rank.tier <= tier) return took(trackId, level, key, offer)
-            }
-        }
+        val again = kotlinx.atomicfu.locks.synchronized(lock) { remembered[key] }?.takeIf { it.first !in bad }
+        // A source the listener chose for this song goes first, and its answer is final.
+        val pick = kotlinx.atomicfu.locks.synchronized(lock) { choices[trackId] }?.takeIf { it !in bad }
+        val order = candidates.sortedWith(
+            compareByDescending<PluginService> { it.pluginId == pick }.thenByDescending { it.pluginId == again?.first }
+        )
         var best: SpottyFlyOffer<T>? = null
         fun standing(offer: SpottyFlyOffer<T>) = (if (offer.pluginId in bad) 10 else 0) + offer.rank.tier
-        for (source in candidates) {
-            val id = source.pluginId
-            val offer = (if (id in asked) asked[id] else ask(source)) ?: continue
-            // Only strictly better beats an earlier source.
-            if (best == null || standing(offer) < standing(best)) best = offer
-            if (standing(offer) == 0) break
+        // Only strictly better beats a source higher in the list, whichever answered first.
+        fun place(offer: SpottyFlyOffer<T>) = candidates.indexOfFirst { it.pluginId == offer.pluginId }
+        /** Takes in an answer, and says whether there is no need to wait for any more. */
+        fun consider(offer: SpottyFlyOffer<T>?): Boolean {
+            if (offer == null) return false
+            if (offer.pluginId == pick) {
+                best = offer
+                return true
+            }
+            val held = best
+            if (held == null || standing(offer) < standing(held) ||
+                (standing(offer) == standing(held) && place(offer) < place(held))
+            ) best = offer
+            return standing(offer) == 0 || (offer.pluginId == again?.first && offer.rank.tier <= again.second)
+        }
+
+        if (graceMillis == null) {
+            // Nobody is waiting to hear it, so one at a time.
+            for (source in order) if (consider(ask(source))) break
+        } else {
+            // Not a child of the caller: a source that is slow to stop must not hold up the song.
+            val asking = CoroutineScope(currentCoroutineContext().minusKey(Job) + SupervisorJob())
+            try {
+                val answers = Channel<SpottyFlyOffer<T>?>(Channel.UNLIMITED)
+                var started = 0
+                var waiting = 0
+                fun startNext() {
+                    val source = order.getOrNull(started) ?: return
+                    started++
+                    waiting++
+                    asking.launch {
+                        var offer: SpottyFlyOffer<T>? = null
+                        try {
+                            offer = ask(source)
+                        } finally {
+                            answers.trySend(offer)
+                        }
+                    }
+                }
+                startNext()
+                while (waiting > 0) {
+                    // Silence from one source doesn't keep the next from being asked.
+                    val answer = if (started < order.size) {
+                        withTimeoutOrNull(PATIENCE_MILLIS) { answers.receiveCatching() }
+                    } else {
+                        answers.receiveCatching()
+                    }
+                    if (answer == null) {
+                        startNext()
+                        continue
+                    }
+                    waiting--
+                    if (consider(answer.getOrNull())) break
+                    val inHand = best
+                    if (inHand != null && inHand.pluginId !in bad && willDo(inHand.value)) {
+                        while (started < order.size) startNext()
+                        withTimeoutOrNull(graceMillis) {
+                            while (waiting > 0) {
+                                val other = answers.receive()
+                                waiting--
+                                if (consider(other)) break
+                            }
+                        }
+                        break
+                    }
+                    startNext()
+                }
+            } finally {
+                asking.cancel()
+            }
         }
         return best?.let { took(trackId, level, key, it) }
     }
@@ -110,8 +213,54 @@ class SpottyFlySources(
     /** The user chose a version of this song by hand, so use that. */
     fun pin(trackId: String) = kotlinx.atomicfu.locks.synchronized(lock) {
         pinned += trackId
+        if (choices.remove(trackId) != null) writeChoices()
         used -= trackId
         refused -= trackId
+    }
+
+    private val choicesFile = dir?.let { it / "source_choices" }
+    private val choices: LinkedHashMap<String, String> by lazy {
+        LinkedHashMap<String, String>().also { map ->
+            lines(choicesFile).forEach { if (' ' in it) map[it.substringBeforeLast(' ')] = it.substringAfterLast(' ') }
+        }
+    }
+
+    /** The listener wants this song from [pluginId] from now on. */
+    fun use(trackId: String, pluginId: String) = kotlinx.atomicfu.locks.synchronized(lock) {
+        choices[trackId] = pluginId
+        pinned -= trackId
+        refused -= trackId
+        used -= trackId
+        writeChoices()
+    }
+
+    private fun writeChoices() = write(choicesFile, choices.entries.toList().takeLast(1_000).map { "${it.key} ${it.value}" })
+
+    private val copiesFile = dir?.let { it / "copies" }
+
+    /** Track id to the copy last supplied for it, kept so a replay from the cache can still say. */
+    val copies: MutableStateFlow<Map<String, SpottyFlyCopy>> by lazy {
+        MutableStateFlow(lines(copiesFile).mapNotNull { line ->
+            val parts = line.split(' ')
+            if (parts.size != 3) null
+            else parts[0] to SpottyFlyCopy(parts[1].takeIf { it != "-" }, parts[2].toIntOrNull())
+        }.toMap())
+    }
+
+    fun supplying(trackId: String, copy: SpottyFlyCopy) = kotlinx.atomicfu.locks.synchronized(lock) {
+        if (copies.value[trackId] == copy) return@synchronized
+        copies.value = (copies.value - trackId + (trackId to copy)).entries.toList().takeLast(1_000)
+            .associate { it.key to it.value }
+        write(copiesFile, copies.value.map { "${it.key} ${it.value.pluginId ?: "-"} ${it.value.kbps ?: "-"}" })
+    }
+
+    private fun lines(file: Path?): List<String> =
+        if (file == null || !fileSystem.exists(file)) emptyList() else fileSystem.read(file) { readUtf8() }.lines()
+
+    private fun write(file: Path?, lines: List<String>) {
+        if (file == null) return
+        fileSystem.createDirectories(file.parent!!)
+        fileSystem.write(file) { writeUtf8(lines.joinToString("\n")) }
     }
 
     /** A song has just been stored in the cache. */
@@ -126,6 +275,8 @@ class SpottyFlySources(
     /** True if the cached copy of this song was fetched at a lower level than now wanted. */
     fun isCachedBelow(trackId: String): Boolean {
         if (!mayRefetch()) return false
+        // Chosen by hand: fetching again would only bring the same one.
+        if (kotlinx.atomicfu.locks.synchronized(lock) { trackId in choices }) return false
         // Anything cached before levels were noted was fetched at the old setting, about High.
         val had = kotlinx.atomicfu.locks.synchronized(lock) { cached[trackId] } ?: SpottyFlyLevel.High
         return levelFor(false) > had

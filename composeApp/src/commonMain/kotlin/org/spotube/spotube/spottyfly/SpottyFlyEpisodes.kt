@@ -1,0 +1,146 @@
+/*
+ * SpottyFly, a fork of Spotube. Licensed under the GNU Affero General Public License v3 or later.
+ */
+
+package org.spotube.spotube.spottyfly
+
+import co.touchlab.kermit.Logger
+import io.ktor.client.HttpClient
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.contentLength
+import io.ktor.http.isSuccess
+import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import okio.ByteString.Companion.encodeUtf8
+import okio.FileSystem
+import okio.Path
+import okio.buffer
+import okio.use
+
+/** An episode or chapter kept on the phone. */
+@Serializable
+internal data class Kept(
+    val url: String,
+    val title: String,
+    val seconds: Long,
+    val origin: Origin,
+    /** Where it comes in its podcast or book, so that kept ones play in order. */
+    val order: Int,
+    val file: String,
+    val bytes: Long,
+)
+
+/** How one that was asked for is getting on; [percent] is null until the size is known. */
+internal data class Fetching(val percent: Int? = null, val failed: Boolean = false)
+
+private val json = Json { ignoreUnknownKeys = true }
+private val ENDINGS = setOf("mp3", "m4a", "mp4", "aac", "ogg", "opus", "flac", "wav")
+
+internal fun episodeFileName(url: String): String {
+    val ending = url.substringBefore('?').substringBefore('#').substringAfterLast('/').substringAfterLast('.', "").lowercase()
+    return url.encodeUtf8().sha1().hex() + "." + (ending.takeIf { it in ENDINGS } ?: "mp3")
+}
+
+/** Saves podcast episodes and audiobook chapters, one at a time, and knows where each went. */
+internal class SpottyFlyEpisodes(
+    private val client: HttpClient,
+    val folder: Path,
+    private val scope: CoroutineScope,
+    /** False when the connection is one the listener doesn't want downloads on. */
+    private val allowed: () -> Boolean = { true },
+    private val fileSystem: FileSystem = FileSystem.SYSTEM,
+) {
+    private val index = folder / "kept.json"
+    private val _kept = MutableStateFlow(
+        runCatching { json.decodeFromString<List<Kept>>(fileSystem.read(index) { readUtf8() }) }.getOrDefault(emptyList())
+            .filter { fileSystem.exists(folder / it.file) }
+    )
+    val kept: StateFlow<List<Kept>> = _kept.asStateFlow()
+    private val _fetching = MutableStateFlow<Map<String, Fetching>>(emptyMap())
+    val fetching: StateFlow<Map<String, Fetching>> = _fetching.asStateFlow()
+    private val oneAtATime = Mutex()
+
+    /** What to give the player for [url]: the kept file if there is one. */
+    fun playAddress(url: String): String =
+        _kept.value.firstOrNull { it.url == url }?.let { (folder / it.file).toString() } ?: url
+
+    /** The address something is known by, whether the player was given that or the kept file. */
+    fun webAddress(address: String): String =
+        if (address.startsWith("http")) address
+        else _kept.value.firstOrNull { (folder / it.file).toString() == address }?.url ?: address
+
+    fun keep(origin: Origin, episode: Episode, order: Int) {
+        if (_kept.value.any { it.url == episode.url } || _fetching.value[episode.url]?.failed == false) return
+        _fetching.update { it + (episode.url to Fetching()) }
+        scope.launch { oneAtATime.withLock { fetch(origin.copy(urls = emptyList()), episode, order) } }
+    }
+
+    fun remove(urls: Set<String>) {
+        _fetching.update { it - urls }
+        val (gone, stay) = _kept.value.partition { it.url in urls }
+        _kept.value = stay
+        save()
+        gone.forEach { runCatching { fileSystem.delete(folder / it.file) } }
+    }
+
+    private suspend fun fetch(origin: Origin, episode: Episode, order: Int) {
+        val url = episode.url
+        // Taken off the list while it waited its turn.
+        if (url !in _fetching.value) return
+        val name = episodeFileName(url)
+        val part = folder / "$name.part"
+        try {
+            check(allowed()) { "Not on this connection" }
+            fileSystem.createDirectories(folder)
+            var bytes = 0L
+            client.prepareGet(url).execute { response ->
+                check(response.status.isSuccess()) { "The server answered ${response.status.value}" }
+                val size = response.contentLength()
+                val channel = response.bodyAsChannel()
+                val buffer = ByteArray(64 * 1024)
+                fileSystem.sink(part).buffer().use { sink ->
+                    while (url in _fetching.value) {
+                        val read = channel.readAvailable(buffer, 0, buffer.size)
+                        if (read < 0) break
+                        sink.write(buffer, 0, read)
+                        bytes += read
+                        val percent = size?.takeIf { it > 0 }?.let { (bytes * 100 / it).toInt().coerceAtMost(99) }
+                        if (_fetching.value[url]?.percent != percent) _fetching.update { it + (url to Fetching(percent)) }
+                    }
+                }
+                check(url !in _fetching.value || (bytes > 0 && (size == null || bytes >= size))) { "It arrived incomplete" }
+            }
+            if (url in _fetching.value) {
+                fileSystem.atomicMove(part, folder / name)
+                _kept.update { it + Kept(url, episode.title, episode.seconds, origin, order, name, bytes) }
+                save()
+                _fetching.update { it - url }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.withTag("SpottyFly").w(e) { "Couldn't save an episode" }
+            _fetching.update { if (url in it) it + (url to Fetching(failed = true)) else it }
+        } finally {
+            runCatching { fileSystem.delete(part) }
+        }
+    }
+
+    private fun save() {
+        runCatching {
+            fileSystem.createDirectories(folder)
+            fileSystem.write(index) { writeUtf8(json.encodeToString(_kept.value)) }
+        }
+    }
+}

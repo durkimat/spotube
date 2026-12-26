@@ -383,7 +383,8 @@ fun AppShell(
         }
 
         // Slim connectivity/recovery strip, just above the bottom player (large or compact).
-        NetworkStatusBanner(
+        // SpottyFly says this under the song in the player instead.
+        if (LocalCalm.current == null || org.spotube.spotube.spottyfly.LocalSpottyFly.current == null) NetworkStatusBanner(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = spottyFlyBannerInset(bottomOverlayInset))
@@ -529,7 +530,12 @@ internal fun CompactPlayerOverlay(
                     // Always composed: building it (view model, cover art, player state) only once
                     // progress drops below the fade-out point stalls the collapse mid-drag.
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        floatingPlayer(
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            org.spotube.spotube.spottyfly.LocalExpandPlayer provides {
+                                scope.launch { sheetState.animateTo(SheetDetent.FullyExpanded) }
+                                Unit
+                            }
+                        ) { floatingPlayer(
                             Modifier
                                 .zeroSizeUnless(floatingPlayerVisible)
                                 .graphicsLayer {
@@ -540,7 +546,7 @@ internal fun CompactPlayerOverlay(
                                     indication = null,
                                     enabled = floatingPlayerVisible,
                                     onClick = { scope.launch { sheetState.animateTo(SheetDetent.FullyExpanded) } }
-                                ))
+                                )) }
                     }
                 }
             }

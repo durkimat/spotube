@@ -133,6 +133,11 @@ class CacheManager(
             val entry = map[trackId] ?: return null
             val filePath = dir / entry.filename.toPath()
             if (!fileSystem.exists(filePath)) return null
+            // SpottyFly: a playlist once saved as if it were the song would fail every time.
+            if (isPlaylistType(entry.contentType)) {
+                fileSystem.delete(filePath)
+                return null
+            }
             // A file that doesn't match its entry (cut off, overwritten) would make players wait for
             // bytes that never come: treat it as not cached, the next download replaces it.
             val size = fileSystem.metadataOrNull(filePath)?.size
@@ -143,8 +148,14 @@ class CacheManager(
         }.getOrNull()
     }
 
+    /** Goes up each time a song's cache is thrown away, so a download begun before then isn't kept. */
+    private val generations = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    fun generation(trackId: String): Int = generations.value[trackId] ?: 0
+
     suspend fun invalidateCacheEntry(trackId: String) {
         cacheMutex.withLock {
+            generations.value += trackId to generation(trackId) + 1
             val index = readCacheIndex()
             val entry = index.entries.firstOrNull { it.trackId == trackId } ?: return
             val filePath = resolveCacheDir() / entry.filename.toPath()
@@ -193,7 +204,8 @@ class CacheManager(
         trackId: String,
         filename: String,
         sizeBytes: Long,
-        contentType: String) {
+        contentType: String,
+        generation: Int? = null): Boolean {
         val entry = CacheEntry(
             trackId = trackId,
             filename = filename,
@@ -201,12 +213,17 @@ class CacheManager(
             createdAtMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
             contentType = contentType)
         cacheMutex.withLock {
+            if (generation != null && generation != generation(trackId)) {
+                fileSystem.delete(resolveCacheDir() / filename.toPath(), mustExist = false)
+                return false
+            }
             val index = readCacheIndex()
             writeCacheIndex(CacheIndex(
                 entries = index.entries.filter { it.trackId != trackId } + entry
             ))
         }
         _committed.tryEmit(trackId)
+        return true
     }
 
     suspend fun serveCacheHead(call: ApplicationCall, entry: CacheEntry) {

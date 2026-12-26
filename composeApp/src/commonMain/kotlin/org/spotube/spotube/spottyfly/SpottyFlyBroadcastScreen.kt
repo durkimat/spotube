@@ -96,13 +96,15 @@ internal fun SpottyFlyBroadcastScreen() {
 private fun rememberResume(broadcast: SpottyFlyBroadcast): (Origin, List<Episode>, Int) -> Unit {
     val queue: AudioPlayerQueue = koinInject()
     val player: AudioPlayerInterface = koinInject()
+    val saving: SpottyFlyEpisodes = koinInject()
     val scope = rememberCoroutineScope()
     return remember(queue, player) {
         { origin, list, at ->
             val from = broadcast.place(list[at].url)?.takeIf { !it.finished }?.positionMs ?: 0
-            broadcast.playing(origin.copy(urls = list.map { it.url }))
+            val urls = list.map { it.url }
+            broadcast.playing(origin.copy(urls = if (origin.urls.containsAll(urls)) origin.urls else urls))
             scope.launch {
-                queue.load(list.map { entry(it.title, origin.by, origin.title, it.url, it.seconds, origin.art) }, autoPlay = true, startPosition = at)
+                queue.load(list.map { entry(it.title, origin.by, origin.title, saving.playAddress(it.url), it.seconds, origin.art) }, autoPlay = true, startPosition = at)
                 if (from > 0) {
                     // It can't be moved until the player knows how long it is.
                     withTimeoutOrNull(20_000) {
@@ -301,6 +303,10 @@ private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
     val resume = rememberResume(broadcast)
     val queue: AudioPlayerQueue = koinInject()
     val playing by queue.currentQueueEntryFlow.collectAsState()
+    val saving: SpottyFlyEpisodes = koinInject()
+    val kept by saving.kept.collectAsState()
+    val fetching by saving.fetching.collectAsState()
+    val playingUrl = playing?.url?.let(saving::webAddress)
     var open by remember { mutableStateOf<Show?>(null) }
     var topic by rememberSaveable { mutableStateOf<Int?>(null) }
     var popular by remember { mutableStateOf<Answer<Show>>(Answer.Asking) }
@@ -350,6 +356,15 @@ private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
                 )
             }
             if (term.length < 3) {
+                keptRows(kept.filter { it.origin.book == false }, saved, onRemove = saving::remove) { list, at ->
+                    val origin = list.first().origin
+                    // Going by the full list where it is known, so that what comes next isn't forgotten.
+                    val urls = saved.origins.firstOrNull { it.id == origin.id }?.urls.orEmpty()
+                    resume(
+                        origin.copy(urls = urls),
+                        list.map { Episode(it.title, it.url, it.seconds, "") }, at,
+                    )
+                }
                 val going = resumes(saved, books = false)
                 if (going.isNotEmpty()) {
                     item { Heading(stringResource(Res.string.spottyfly_broadcast_continue)) }
@@ -391,7 +406,12 @@ private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
                 Line(
                     episode.title,
                     listOfNotNull(episode.date.ifEmpty { null }, length).joinToString("  •  "),
-                    current = playing?.url == episode.url,
+                    current = playingUrl == episode.url,
+                    trailing = keepMark(kept.any { it.url == episode.url }, fetching[episode.url]),
+                    onTrailing = {
+                        if (kept.any { it.url == episode.url }) saving.remove(setOf(episode.url))
+                        else saving.keep(originOf(show), episode, index)
+                    },
                 ) { resume(originOf(show), list, index) }
             }
         }
@@ -413,6 +433,10 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject()) {
     fun originOf(book: Book) = Origin(true, book.id, book.title, book.author, book.art)
     val queue: AudioPlayerQueue = koinInject()
     val playing by queue.currentQueueEntryFlow.collectAsState()
+    val saving: SpottyFlyEpisodes = koinInject()
+    val kept by saving.kept.collectAsState()
+    val fetching by saving.fetching.collectAsState()
+    val playingUrl = playing?.url?.let(saving::webAddress)
     var open by remember { mutableStateOf<Book?>(null) }
     val field = rememberTextFieldState()
     var term by remember { mutableStateOf("") }
@@ -459,6 +483,15 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject()) {
                     Line(it.title, listOf(it.author, it.length).filter { part -> part.isNotEmpty() }.joinToString("  •  ")) { open = it }
                 }
             } else {
+                keptRows(kept.filter { it.origin.book == true }, saved, onRemove = saving::remove) { list, at ->
+                    val origin = list.first().origin
+                    // Going by the full list where it is known, so that what comes next isn't forgotten.
+                    val urls = saved.origins.firstOrNull { it.id == origin.id }?.urls.orEmpty()
+                    resume(
+                        origin.copy(urls = urls),
+                        list.map { Episode(it.title, it.url, it.seconds, "") }, at,
+                    )
+                }
                 val going = resumes(saved, books = true)
                 if (going.isNotEmpty()) {
                     item { Heading(stringResource(Res.string.spottyfly_broadcast_continue)) }
@@ -479,15 +512,56 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject()) {
                     FilterChip(stringResource(Res.string.spottyfly_broadcast_back), false) { open = null }
                 }
                 Words(book.title, 17, Modifier.padding(horizontal = 16.dp), weight = FontWeight.Bold, lines = 2)
+                val all = (chapters as? Answer.Got)?.items.orEmpty()
+                if (all.any { chapter -> kept.none { it.url == chapter.url } }) Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    FilterChip(stringResource(Res.string.spottyfly_broadcast_save_all), false) {
+                        all.forEachIndexed { index, chapter -> saving.keep(originOf(book), chapter, index) }
+                    }
+                }
             }
             status(chapters, stringNone = Res.string.spottyfly_broadcast_none) { attempt++ }
             val list = (chapters as? Answer.Got)?.items.orEmpty()
             itemsIndexed(list) { index, chapter ->
                 val place = saved.places.firstOrNull { it.url == chapter.url }
-                Line(chapter.title, place?.let(::left) ?: "${chapter.seconds / 60} min", current = playing?.url == chapter.url) {
-                    resume(originOf(book), list, index)
-                }
+                Line(
+                    chapter.title, place?.let(::left) ?: "${chapter.seconds / 60} min", current = playingUrl == chapter.url,
+                    trailing = keepMark(kept.any { it.url == chapter.url }, fetching[chapter.url]),
+                    onTrailing = {
+                        if (kept.any { it.url == chapter.url }) saving.remove(setOf(chapter.url))
+                        else saving.keep(originOf(book), chapter, index)
+                    },
+                ) { resume(originOf(book), list, index) }
             }
+        }
+    }
+}
+
+/** The mark at the end of a line: save it, how far the saving has got, or saved (tap to remove). */
+private fun keepMark(kept: Boolean, fetching: Fetching?): String = when {
+    kept -> "✓"
+    fetching == null -> "↓"
+    fetching.failed -> "!"
+    else -> fetching.percent?.let { "$it%" } ?: "…"
+}
+
+/** The saved podcasts or books, each played from the first one not finished. */
+private fun androidx.compose.foundation.lazy.LazyListScope.keptRows(
+    kept: List<Kept>,
+    saved: Saved,
+    onRemove: (Set<String>) -> Unit,
+    play: (List<Kept>, Int) -> Unit,
+) {
+    if (kept.isEmpty()) return
+    item { Heading(stringResource(Res.string.spottyfly_broadcast_saved)) }
+    items(kept.groupBy { it.origin.id }.values.toList()) { group ->
+        val list = group.sortedBy { it.order }
+        val origin = list.first().origin
+        Line(
+            origin.title, "${list.size} saved  •  ${sizeText(list.sumOf { it.bytes })}", art = origin.art,
+            trailing = "✕", onTrailing = { onRemove(list.map { it.url }.toSet()) },
+        ) {
+            val at = list.indexOfFirst { item -> saved.places.firstOrNull { it.url == item.url }?.finished != true }
+            play(list, at.coerceAtLeast(0))
         }
     }
 }

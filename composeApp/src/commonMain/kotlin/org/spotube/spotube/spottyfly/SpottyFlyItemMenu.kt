@@ -123,6 +123,16 @@ private fun ItemActions(
     val lists by downloader.lists.collectAsState()
     var filing by remember(item.key) { mutableStateOf(false) }
 
+    // The accounts' likes aren't Liked Songs, so its play and download actions don't apply.
+    if (item.id == ACCOUNT_LIKES_ID) {
+        Words(item.title, 18, Modifier.padding(horizontal = 20.dp, vertical = 12.dp), FontWeight.Bold)
+        Action(stringResource(Res.string.spottyfly_account_likes_stop)) {
+            downloader.launchTurnOff(SpottyFlyListId(SpottyFlyListKind.LikedSongs, ACCOUNT_LIKES_ID))
+            close()
+        }
+        return
+    }
+
     Words(item.title, 18, Modifier.padding(horizontal = 20.dp, vertical = 12.dp), FontWeight.Bold)
     if (filing) {
         FolderChoice(item, shelves, close)

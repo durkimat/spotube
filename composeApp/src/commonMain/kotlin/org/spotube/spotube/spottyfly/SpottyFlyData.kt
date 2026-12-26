@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.koin.mp.KoinPlatform
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -41,6 +42,8 @@ internal fun LazyListScope.spottyFlyDataSection(settings: UserSettings, settings
             val folder = settings.downloadFolderPath(koinInject<Paths>())
             UsageRow(stringResource(Res.string.spottyfly_data_downloaded), folder)
         }, {
+            UsageRow(stringResource(Res.string.spottyfly_data_episodes), koinInject<SpottyFlyEpisodes>().folder.toString())
+        }, {
             val prefs: SpottyFlyPrefs = koinInject()
             val mobile by prefs.mobileDownloads.collectAsState()
             SwitchSettingCard(
@@ -61,6 +64,11 @@ internal fun LazyListScope.spottyFlyDataSection(settings: UserSettings, settings
         })
     )
     cacheSection(settings, settingsViewModel, includeHeader = false)
+
+    KoinPlatform.getKoin().getOrNull<SpottyFlyBackup>()?.let { backup ->
+        settingsSectionHeader(Res.string.spottyfly_backup_title)
+        settingsSectionCard(items = listOf({ SpottyFlyBackupRows(backup) }))
+    }
 
     settingsSectionHeader(Res.string.spottyfly_data_library)
     settingsSectionCard(items = listOf({ LibraryDetails() }))

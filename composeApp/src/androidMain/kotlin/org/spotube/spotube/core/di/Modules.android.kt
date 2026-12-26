@@ -36,6 +36,7 @@ import org.koin.dsl.module
 actual val platformModules = module {
     single { Paths() }
     single<org.spotube.spotube.spottyfly.SpottyFlyDevice> { org.spotube.spotube.spottyfly.AndroidSpottyFlyDevice(get()) }
+    single<org.spotube.spotube.spottyfly.SpottyFlyBackup> { org.spotube.spotube.spottyfly.AndroidSpottyFlyBackup(get()) }
     single<org.spotube.spotube.spottyfly.cast.SpottyFlyCastPlatform> {
         org.spotube.spotube.spottyfly.AndroidSpottyFlyCast(get(), get<org.spotube.spotube.core.network.HttpClientFactory>().default)
     }

@@ -48,6 +48,9 @@ class SavedTracksRepository(
     val pluginManager: PluginManager,
     private val snapshots: OfflineSnapshots,
     private val collection: SpottyFlyCollection? = null,
+    /** SpottyFly: when given, "saved" means this phone's own list and no service is written to. */
+    private val favourites: org.spotube.spotube.spottyfly.SpottyFlyFavourites? = null,
+    private val queued: (String) -> MetadataTrack? = { null },
 ) {
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
@@ -97,8 +100,15 @@ class SavedTracksRepository(
                     invalidateCaches()
                 }
         }
+        // SpottyFly: the hearts follow the phone's own favourites.
+        if (favourites != null) scope.launch {
+            favourites.tracks.collect { tracks ->
+                savedTrackIds.value = tracks.map { it.id }.toSet()
+                _libraryChanges.value++
+            }
+        }
         // SpottyFly: reload when the liked songs held on the phone change.
-        scope.launch {
+        if (favourites == null) scope.launch {
             collection?.library
                 ?.map { library -> library?.liked?.map { it.id } }
                 ?.distinctUntilChanged()
@@ -118,12 +128,28 @@ class SavedTracksRepository(
     fun invalidateCaches() {
         savedTracksCache.invalidateAll()
         totalCountCache.invalidateAll()
-        savedTrackIds.value = collection?.library?.value?.liked?.map { it.id }?.toSet() ?: emptySet()
+        savedTrackIds.value = favourites?.tracks?.value?.map { it.id }?.toSet()
+            ?: collection?.library?.value?.liked?.map { it.id }?.toSet() ?: emptySet()
         _libraryChanges.value++
     }
 
+    /** The songs liked on the account in use, which SpottyFly shows apart from its favourites. */
+    suspend fun accountLikes(): List<MetadataTrack> = collection?.current()?.liked ?: authPlugin?.let { plugin ->
+        pluginManager.withScope {
+            plugin.use {
+                var page = metadataTrackAPI.savedTracks(PaginationStrategy.Offset(0, 50))
+                val all = page.items.toMutableList()
+                while (page.nextPagination != null && all.size < 5_000) {
+                    page = metadataTrackAPI.savedTracks(page.nextPagination)
+                    all += page.items
+                }
+                all
+            }
+        }
+    }.orEmpty()
+
     suspend fun getSavedTracks(paginationStrategy: PaginationStrategy? = null) =
-        collection?.current()?.let { pageOf(it.liked, paginationStrategy, 50) } ?: authPlugin?.let { plugin ->
+        favourites?.let { pageOf(it.tracks.value, paginationStrategy, 50) } ?: collection?.current()?.let { pageOf(it.liked, paginationStrategy, 50) } ?: authPlugin?.let { plugin ->
             val strategy = paginationStrategy ?: PaginationStrategy.Offset(0, 50)
             snapshots.fetch(
                 plugin.pluginId, "saved-tracks/$strategy",
@@ -156,7 +182,7 @@ class SavedTracksRepository(
             }.also { page -> savedTrackIds.value += page.items.map { item -> item.id }.toSet() }
         }
 
-    suspend fun getSavedTracksCount(): Int? = collection?.current()?.liked?.size ?: plugin?.let { plugin ->
+    suspend fun getSavedTracksCount(): Int? = favourites?.tracks?.value?.size ?: collection?.current()?.liked?.size ?: plugin?.let { plugin ->
         snapshots.fetch(
             plugin.pluginId, "saved-tracks-count",
             Int.serializer()
@@ -173,6 +199,10 @@ class SavedTracksRepository(
     }
 
     suspend fun saveTracks(ids: List<String>) {
+        favourites?.let { own ->
+            own.add(ids.mapNotNull { lookUp(it) })
+            return
+        }
         authPlugin?.let { plugin ->
             // SpottyFly: a song only another service has can't be liked on this one.
             val sent = (collection?.current()?.idsFor(plugin.pluginId, ids) ?: ids).ifEmpty { return }
@@ -189,7 +219,16 @@ class SavedTracksRepository(
         }
     }
 
+    private suspend fun lookUp(id: String): MetadataTrack? =
+        collection?.current()?.track(id) ?: queued(id) ?: plugin?.let { plugin ->
+            pluginManager.withScope { plugin.use { metadataTrackAPI.getTrack(id) } }
+        }
+
     suspend fun removeSavedTracks(ids: List<String>) {
+        favourites?.let { own ->
+            own.remove(ids)
+            return
+        }
         authPlugin?.let { plugin ->
             // SpottyFly: a song only another service has can't be liked on this one.
             val sent = (collection?.current()?.idsFor(plugin.pluginId, ids) ?: ids).ifEmpty { return }
@@ -207,6 +246,10 @@ class SavedTracksRepository(
     }
 
     suspend fun isSavedTracks(ids: List<String>): List<Boolean> {
+        favourites?.let { own ->
+            val held = own.tracks.value.mapTo(HashSet()) { it.id }
+            return ids.map { it in held }
+        }
         collection?.current()?.let { library ->
             if (ids.all { library.track(it) != null }) return ids.map(library::isLiked)
         }

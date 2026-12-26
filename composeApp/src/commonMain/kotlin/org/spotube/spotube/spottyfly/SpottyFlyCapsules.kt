@@ -47,6 +47,9 @@ internal fun Modifier.capsuleGlass(): Modifier {
  * The mini player as a capsule. It takes the same room in the layout whether the bars are folded or not;
  * folding only slides it down into the tab bar's row and narrows it between the two buttons there.
  */
+/** Opens the full player; provided by the shell. */
+internal val LocalExpandPlayer = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
+
 @Composable
 internal fun CalmFloatingPlayer(
     state: PlayerUiState,
@@ -61,6 +64,9 @@ internal fun CalmFloatingPlayer(
     val folded by remember(merge) { derivedStateOf { merge() > 0.5f } }
     val barHeight = LocalAppShellViewModel.current?.compactChromeUiState?.collectAsStateWithLifecycle()?.value?.measuredBottomBarHeight
     val navigationBar = WindowInsets.navigationBars
+    // Where the capsule is drawn, not where it was laid out: folded, the two are a row apart.
+    val expand = onExpand ?: LocalExpandPlayer.current
+    val status = spottyFlyStatus(state)
     // The height the shell expects; the capsule sits at the top of it, leaving a gap above the tabs.
     Box(modifier.fillMaxWidth().height(80.dp)) {
         Box(
@@ -78,8 +84,8 @@ internal fun CalmFloatingPlayer(
                 .capsuleGlass()
                 .clip(Capsule)
                 .then(
-                    if (onExpand == null) Modifier
-                    else Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClick = onExpand)
+                    if (expand == null) Modifier
+                    else Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClick = expand)
                 ),
         ) {
             Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -87,15 +93,20 @@ internal fun CalmFloatingPlayer(
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     Words(state.title, 14, weight = FontWeight.Bold)
                     val speaker = speakerLine()
-                    if (speaker != null) Words(speaker, 12, color = colors.accent, weight = FontWeight.Bold)
+                    if (status != null) SpottyFlyStatusLine(status, state, 12)
+                    else if (speaker != null) Words(speaker, 12, color = colors.accent, weight = FontWeight.Bold)
                     else if (state.queue.isNotEmpty()) Words(state.artists, 12, color = colors.muted)
                 }
                 if (!folded) heartButton()
-                SpottyFlyPlayButton(
-                    playing = state.isPlaying || state.isBuffering,
-                    enabled = state.queue.isNotEmpty(),
-                    onClick = onPlayPause,
-                )
+                val recovery: org.spotube.spotube.core.audioplayer.recovery.PlaybackRecoveryService = org.koin.compose.koinInject()
+                Box(contentAlignment = Alignment.Center) {
+                    SpottyFlyPlayButton(
+                        playing = status?.failed != true && (state.isPlaying || state.isBuffering),
+                        enabled = state.queue.isNotEmpty(),
+                        onClick = { if (status?.failed == true) recovery.retryNow() else onPlayPause() },
+                    )
+                    if (status?.busy == true) SpottyFlySpinner(Modifier.size(40.dp))
+                }
             }
             // How far through the song, along the foot of the capsule.
             Box(

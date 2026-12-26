@@ -170,9 +170,7 @@ class SpottyFlySpeakers(
         }
     }
 
-    fun launchPlayOn(speaker: String) {
-        scope.launch { playOn(speaker) }
-    }
+    fun launchPlayOn(speaker: String) = scope.launch { playOn(speaker) }
 
     /** Stops the speaker; the phone is left paused, ready for its own play button. */
     suspend fun backToPhone() {

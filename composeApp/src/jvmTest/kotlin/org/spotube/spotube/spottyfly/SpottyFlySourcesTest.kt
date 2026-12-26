@@ -1,6 +1,7 @@
 package org.spotube.spotube.spottyfly
 
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
@@ -19,6 +20,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class SpottyFlySourcesTest {
     private val track = previewTracks().first()
@@ -67,6 +69,32 @@ class SpottyFlySourcesTest {
         val first = source("first", lossy("first128", 128))
         val second = source("second", lossy("second256", 256), lossy("second96", 96))
         assertEquals("second256", url(sources(second), first))
+    }
+
+    private fun slow(millis: Long, name: String, vararg streams: AudioStream) = FakeAudioPluginService(
+        name,
+        FakeAudioAPI(onGetStreamsByTrack = {
+            delay(millis)
+            listOf(AudioSource.Streamed(name, "t", "a", null, emptyList(), null, 1f, streams.toList()))
+        }),
+    )
+
+    @Test
+    fun aSlowSourceIsNotWaitedForOnceThereIsSomethingToPlay() = runTest {
+        val first = source("first", lossy("first128", 128))
+        assertEquals("first128", url(sources(slow(18_000, "second", lossy("second256", 256))), first))
+    }
+
+    @Test
+    fun aPromptBetterCopyIsStillTaken() = runTest {
+        val first = source("first", lossy("first128", 128))
+        assertEquals("second256", url(sources(slow(1_000, "second", lossy("second256", 256))), first))
+    }
+
+    @Test
+    fun withNothingToPlayASlowSourceIsWaitedFor() = runTest {
+        val first = FakeAudioPluginService("first", FakeAudioAPI(onGetStreamsByTrack = { emptyList() }))
+        assertEquals("second256", url(sources(slow(18_000, "second", lossy("second256", 256))), first))
     }
 
     @Test
@@ -143,5 +171,51 @@ class SpottyFlySourcesTest {
         // For downloads, a file type that keeps its tags wins between copies of about the same size.
         val picked = spottyFlyPick(listOf(lossy("webm", 160), lossy("m4a", 128, "mp4")), SpottyFlyLevel.High, "mp4")
         assertEquals("m4a", picked?.first?.url)
+    }
+
+    private fun silent(name: String) = FakeAudioPluginService(
+        name,
+        FakeAudioAPI(onGetStreamsByTrack = { kotlinx.coroutines.awaitCancellation() }),
+    )
+
+    @Test
+    fun aSilentFirstSourceDoesNotHoldUpTheNext() = runTest {
+        val second = source("second", lossy("second256", 256))
+        assertEquals("second256", url(sources(second), silent("first")))
+        assertTrue(testScheduler.currentTime < 7_000, "took ${testScheduler.currentTime}")
+    }
+
+    @Test
+    fun aSilentSourceInTheMiddleDoesNotHoldUpTheLast() = runTest {
+        val silent = silent("second")
+        val third = source("third", lossy("third256", 256))
+        assertEquals("third256", url(sources(silent, third), source("first")))
+        assertTrue(testScheduler.currentTime < 7_000, "took ${testScheduler.currentTime}")
+    }
+
+    @Test
+    fun aSlowFirstSourceWithAMatchStillWinsIfNothingElseHasTheSong() = runTest {
+        val first = FakeAudioPluginService("first", FakeAudioAPI(onGetStreamsByTrack = {
+            delay(12_000)
+            listOf(AudioSource.Streamed("first", "t", "a", null, emptyList(), null, 1f, listOf(lossy("late", 256))))
+        }))
+        assertEquals("late", url(sources(source("second")), first))
+    }
+
+    @Test
+    fun theSourceTheListenerChoseWinsOverABetterOne() = runTest {
+        val second = source("second", lossy("second96", 96))
+        val sources = sources(second)
+        sources.use(track.id, "second")
+        assertEquals("second96", url(sources, source("first", lossy("first256", 256))))
+        assertEquals(SpottyFlyCopy("second", 96), sources.copies.value[track.id])
+    }
+
+    @Test
+    fun aChosenSourceWithoutTheSongFallsBack() = runTest {
+        val gone = FakeAudioPluginService("second", FakeAudioAPI(onGetStreamsByTrack = { emptyList() }))
+        val sources = sources(gone)
+        sources.use(track.id, "second")
+        assertEquals("first256", url(sources, source("first", lossy("first256", 256))))
     }
 }

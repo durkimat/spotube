@@ -19,6 +19,8 @@ internal class AppPhonePlayer(
     private val port: () -> Int? = { ActiveProxyPort.value },
     /** How far into the episode or chapter at an address listening got. */
     private val leftAt: (String) -> Long = { 0 },
+    /** A speaker can't read the phone's saved copy, so it is given where that came from. */
+    private val webAddress: (String) -> String = { it },
 ) : SpottyFlyPhonePlayer {
     override fun upcoming(): List<SpottyFlySong> {
         val entries = queue.queueFlow.value
@@ -31,7 +33,7 @@ internal class AppPhonePlayer(
                 )
                 is QueueEntry.LocalTrack -> {
                     // Radio, podcasts and books have addresses of their own; a file on the phone doesn't.
-                    val web = entry.url.takeIf { it.startsWith("http") }
+                    val web = webAddress(entry.url).takeIf { it.startsWith("http") }
                     val live = entry.album == LIVE_RADIO
                     SpottyFlySong(
                         entry.name, entry.artists, null, source = web, artwork = entry.artworkUrl,

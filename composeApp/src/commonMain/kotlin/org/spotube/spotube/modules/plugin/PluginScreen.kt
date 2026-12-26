@@ -177,6 +177,11 @@ import spotube.composeapp.generated.resources.plugin_screen_title
 import spotube.composeapp.generated.resources.plugin_section_install
 import spotube.composeapp.generated.resources.plugin_section_url_title
 import spotube.composeapp.generated.resources.plugin_url_placeholder
+import org.koin.mp.KoinPlatform
+import org.spotube.spotube.spottyfly.SpottyFlyBackup
+import org.spotube.spotube.spottyfly.SpottyFlyBackupRows
+import org.spotube.spotube.spottyfly.SpottyFlyRecommendedRows
+import spotube.composeapp.generated.resources.spottyfly_recommended
 import spotube.composeapp.generated.resources.settings_plugins_action_change
 import spotube.composeapp.generated.resources.settings_plugins_action_select
 import spotube.composeapp.generated.resources.settings_plugins_default_ability_title
@@ -186,6 +191,7 @@ import spotube.composeapp.generated.resources.settings_plugins_plugin_content_de
 
 private const val FOLD_INSTALLED = "plugins_installed"
 private const val FOLD_DISCOVER = "plugins_discover"
+private const val FOLD_RECOMMENDED = "plugins_recommended"
 
 private fun PluginEntry.isMusicAssistant() =
     name.contains("Music Assistant", ignoreCase = true) || repository.contains("plugin-music-assistant")
@@ -263,6 +269,7 @@ internal fun PluginScreenContent(
     val unfolded = onboarding || tutorialState?.step != null
     val installedOpen = unfolded || FOLD_INSTALLED !in folds
     val discoverOpen = unfolded || FOLD_DISCOVER in folds
+    val recommendedOpen = unfolded || FOLD_RECOMMENDED !in folds
     var assistantShown by remember { mutableStateOf(false) }
     if (assistantShown) SpottyFlyAssistantSheet { assistantShown = false }
 
@@ -394,6 +401,32 @@ internal fun PluginScreenContent(
                                         onClick = { viewModel.showOnboardingDiscovery(false) },
                                         shape = MillenniumSegmentedButtonDefaults.itemShape(1, 2)) {
                                         Text(stringResource(Res.string.welcome_plugins_sources))
+                                    }
+                                }
+                            }
+                        }
+                        // SpottyFly: the plugins it is usually used with, one tap away.
+                        if (!onboarding || data.onboardingDiscover) {
+                            item {
+                                PluginSectionHeader(
+                                    title = stringResource(Res.string.spottyfly_recommended),
+                                    open = recommendedOpen,
+                                    onToggle = if (onboarding) null else ({ prefs.toggleFold(FOLD_RECOMMENDED) }))
+                            }
+                            if (recommendedOpen) item {
+                                PluginListPanel {
+                                    SpottyFlyRecommendedRows(
+                                        installed = data.plugins,
+                                        taken = data.abilitySelections.filter { it.selectedPlugin != null }.map { it.ability }.toSet(),
+                                        onSetUp = { plugin, ability ->
+                                            if (ability != null) viewModel.selectPlugin(ability, plugin)
+                                            viewModel.login(plugin)
+                                        })
+                                    // Someone setting up a new phone may have all of this saved already.
+                                    val backup = if (onboarding) KoinPlatform.getKoin().getOrNull<SpottyFlyBackup>() else null
+                                    if (backup != null) {
+                                        PluginRowSeparator()
+                                        SpottyFlyBackupRows(backup, restoreOnly = true)
                                     }
                                 }
                             }

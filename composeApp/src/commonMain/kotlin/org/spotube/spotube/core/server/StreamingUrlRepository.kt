@@ -154,6 +154,14 @@ class StreamingUrlRepository(
         return resolveByLevel(sources, audioPlugin, track, forceRefresh, request)
     }
 
+    private class Found(val info: StreamInfo, val source: AudioSource.Streamed, val stream: AudioStream)
+
+    private fun AudioStream.willDo(): Boolean = when (this) {
+        is AudioStream.Lossless -> true
+        // Some sources count in kilobits.
+        is AudioStream.Lossy -> (if (bitrate < 2_000) bitrate * 1_000 else bitrate) >= PLAYABLE_BITRATE
+    }
+
     /** SpottyFly: the quality asked for picks the copy, and the user's source order breaks ties. */
     private suspend fun resolveByLevel(
         sources: SpottyFlySources,
@@ -175,10 +183,21 @@ class StreamingUrlRepository(
             ) return@withLock StreamInfo(cached.url, cached.protocol, cached.codec, cached.container)
         }
 
-        class Found(val info: StreamInfo, val source: AudioSource.Streamed, val stream: AudioStream)
-
-        val offer = sources.choose(trackId, level, candidates) { plugin ->
+        // Someone is waiting to hear it: a fair copy now beats a slightly better one later.
+        val grace = when {
+            request != null -> null
+            level == org.spotube.spotube.spottyfly.SpottyFlyLevel.Lossless -> LOSSLESS_GRACE_MILLIS
+            else -> GRACE_MILLIS
+        }
+        val offer = sources.choose(trackId, level, candidates, grace, { found: Found -> found.stream.willDo() }) { plugin ->
             var chosen: Triple<AudioSource.Streamed, AudioStream, org.spotube.spotube.spottyfly.SpottyFlyRank>? = null
+            var answered = false
+            // An error is not the same as not having the song.
+            var broke = false
+            fun noted(outcome: org.spotube.spotube.spottyfly.SpottyFlyOutcome) {
+                if (request == null) sources.note(trackId, plugin.pluginId, outcome)
+            }
+            noted(org.spotube.spotube.spottyfly.SpottyFlyOutcome.Asking)
             val info = try {
                 withTimeoutOrNull(BACKUP_SOURCE_TIMEOUT) {
                     resolveUncached(
@@ -204,11 +223,24 @@ class StreamingUrlRepository(
                             }
                             chosen = picked?.let { Triple(source, it.first, it.second) }
                             picked?.first
-                        })
+                        },
+                        onError = { broke = true },
+                    ).also { answered = true }
+                }.also {
+                    noted(
+                        when {
+                            it != null -> org.spotube.spotube.spottyfly.SpottyFlyOutcome.Found
+                            broke -> org.spotube.spotube.spottyfly.SpottyFlyOutcome.Failed
+                            answered -> org.spotube.spotube.spottyfly.SpottyFlyOutcome.Nothing
+                            else -> org.spotube.spotube.spottyfly.SpottyFlyOutcome.Slow
+                        }
+                    )
                 }
             } catch (e: CancellationException) {
+                noted(org.spotube.spotube.spottyfly.SpottyFlyOutcome.Slow)
                 throw e
             } catch (e: Exception) {
+                noted(org.spotube.spotube.spottyfly.SpottyFlyOutcome.Failed)
                 logger.w(e) { "[Resolve $trackId] source ${plugin.pluginId} failed" }
                 null
             }
@@ -218,9 +250,54 @@ class StreamingUrlRepository(
 
         val found = offer.value
         if (request == null) {
+            sources.supplying(trackId, found.stream.toCopy(offer.pluginId))
             cacheStreamInfo(trackId, found.info, format, level.nominal, found.source, found.stream, offer.pluginId)
         }
         found.info
+    }
+
+    private fun AudioStream.toCopy(pluginId: String) = org.spotube.spotube.spottyfly.SpottyFlyCopy(
+        pluginId,
+        // Some sources count in kilobits.
+        (this as? AudioStream.Lossy)?.let { if (it.bitrate < 2_000) it.bitrate else it.bitrate / 1_000 }
+    )
+
+    /** SpottyFly: the sources a listener can pick between for a song. */
+    suspend fun copySources(): List<org.spotube.spotube.core.zipline.PluginService> {
+        val main = pluginManager.selectedAudioPlugin.value ?: return emptyList()
+        return sources?.everyone(main) ?: listOf(main)
+    }
+
+    /** SpottyFly: what [plugin] holds of [track], without changing what plays. Throws if it can't be asked. */
+    suspend fun copyFrom(
+        track: MetadataTrack,
+        plugin: org.spotube.spotube.core.zipline.PluginService,
+    ): org.spotube.spotube.spottyfly.SpottyFlyCopy? {
+        val level = sources?.level(download = false) ?: return null
+        val main = pluginManager.selectedAudioPlugin.value ?: return null
+        var chosen: AudioStream? = null
+        var broke = false
+        withTimeoutOrNull(BACKUP_SOURCE_TIMEOUT) {
+            resolveUncached(
+                matches = if (plugin.pluginId == main.pluginId) matchedTracksRepository else NoTrackSources,
+                track = collection?.current()?.copyFrom(track.id, plugin.pluginId) ?: track,
+                trackId = track.id,
+                audioPlugin = plugin,
+                preferredFormat = settingsRepository.userSettings.value.streamingMusicFormat,
+                preferredQuality = level.nominal,
+                useUrlCache = false,
+                select = { source, _ -> spottyFlyPick(source.streams, level, null)?.first.also { chosen = it } },
+                onError = { broke = true },
+            )
+        } ?: run { broke = broke || chosen == null }
+        chosen?.let { return it.toCopy(plugin.pluginId) }
+        if (broke) error("${plugin.pluginId} could not be asked")
+        return null
+    }
+
+    /** SpottyFly: the song is being read from the phone's own download. */
+    fun usingDownload(trackId: String) {
+        sources?.supplying(trackId, org.spotube.spotube.spottyfly.SpottyFlyCopy(null, null))
     }
 
     /** SpottyFly: the cached copy is poorer than what is now wanted and can be fetched again. */
@@ -342,6 +419,7 @@ class StreamingUrlRepository(
         useUrlCache: Boolean,
         select: (AudioSource.Streamed, String) -> AudioStream?,
         trackId: String = track.id,
+        onError: () -> Unit = {},
     ): StreamInfo? {
         val source = matches.getTrackSource(track, audioPlugin.pluginId)
 
@@ -353,6 +431,7 @@ class StreamingUrlRepository(
                         .firstOrNull()
                 }
             }.getOrElse { throwable ->
+                if (throwable is CancellationException) throw throwable
                 logger.w(throwable) { "Failed to resolve audio stream for track $trackId using matched source" }
                 null
             }
@@ -378,7 +457,9 @@ class StreamingUrlRepository(
                 audioAPI.getStreamsByTrack(track)
             }
         }.getOrElse { throwable ->
+            if (throwable is CancellationException) throw throwable
             logger.w(throwable) { "Failed to resolve audio stream for track $trackId" }
+            onError()
             return null
         }
 
@@ -389,42 +470,41 @@ class StreamingUrlRepository(
 
         cacheAlternatives(trackId, sources, audioPlugin.pluginId)
 
-        val stream = runCatching {
-            audioPlugin.use {
-                sources.firstNotNullOfOrNull { src ->
-                    when (src) {
-                        is AudioSource.Streamed -> {
-                            matches.saveTrackSource(track, src.toBasic(), audioPlugin.pluginId)
-                            src
-                        }
-
-                        is AudioSource.Basic -> {
-                            matches.saveTrackSource(track, src, audioPlugin.pluginId)
-                            audioAPI.getStreamsOfAudioSource(src)
-                                .firstOrNull()
-                        }
+        // A result can turn out to be unavailable, so go down the list until one plays.
+        for (candidate in sources) {
+            val stream = try {
+                audioPlugin.use {
+                    when (candidate) {
+                        is AudioSource.Streamed -> candidate
+                        is AudioSource.Basic -> audioAPI.getStreamsOfAudioSource(candidate).firstOrNull()
                     }
                 }
-            }
-        }.getOrElse { throwable ->
-            logger.w(throwable) { "Failed to resolve audio stream for track $trackId" }
-            return null
-        }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.w(e) { "Result ${candidate.id} can't be played for track $trackId; trying the next" }
+                onError()
+                null
+            } ?: continue
 
-        if (stream == null) {
-            logger.w { "No stream candidates found for track $trackId" }
-            return null
-        }
-
-        logger.d { "Resolved stream for track $trackId via track lookup" }
-        val resolvedStream = select(stream, "track lookup -> ${stream.id}")
-        if (resolvedStream != null) {
+            val resolvedStream = select(stream, "track lookup -> ${stream.id}") ?: continue
+            // Remembered only once it has proved playable.
+            matches.saveTrackSource(
+                track,
+                when (candidate) {
+                    is AudioSource.Streamed -> candidate.toBasic()
+                    is AudioSource.Basic -> candidate
+                },
+                audioPlugin.pluginId,
+            )
+            logger.d { "Resolved stream for track $trackId via track lookup" }
             val info = resolvedStream.toStreamInfo()
             if (useUrlCache) {
                 cacheStreamInfo(trackId, info, preferredFormat, preferredQuality, stream, resolvedStream, audioPlugin.pluginId)
             }
             return info
         }
+        logger.w { "No stream candidates found for track $trackId" }
         return null
     }
 
@@ -577,6 +657,9 @@ class StreamingUrlRepository(
  */
 private val AUDIO_PLUGIN_LOAD_TIMEOUT = 30.seconds
 private val BACKUP_SOURCE_TIMEOUT = 45.seconds
+private const val GRACE_MILLIS = 1_500L
+private const val LOSSLESS_GRACE_MILLIS = 4_000L
+private const val PLAYABLE_BITRATE = 112_000
 
 private object NoTrackSources : TrackSourceRepository {
     override suspend fun getTrackSource(track: MetadataTrack, pluginId: String): AudioSource.Basic? = null

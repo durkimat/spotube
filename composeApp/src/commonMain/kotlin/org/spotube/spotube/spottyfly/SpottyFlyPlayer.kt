@@ -125,7 +125,9 @@ internal fun SpottyFlyPlayerBody(
                 Column(Modifier.weight(1f)) {
                     Words(state.title, 22, weight = FontWeight.ExtraBold)
                     val artist = state.artistList.firstOrNull { it.id != null }?.id
-                    Words(
+                    val status = spottyFlyStatus(state)
+                    if (status != null) SpottyFlyStatusLine(status, state, 15)
+                    else Words(
                         state.artists, 15,
                         Modifier.clickable(enabled = artist != null) { artist?.let(onArtist) },
                         color = colors.muted,
@@ -144,8 +146,9 @@ internal fun SpottyFlyPlayerBody(
                     label = stringResource(Res.string.player_seek_label),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Words(formatPlayerTime(state.position), 11, color = colors.muted)
+                    SpottyFlyCopyChip(state)
                     Words(if (state.album == LIVE_RADIO) "LIVE" else formatPlayerTime(state.displayDuration), 11, color = colors.muted)
                 }
             }

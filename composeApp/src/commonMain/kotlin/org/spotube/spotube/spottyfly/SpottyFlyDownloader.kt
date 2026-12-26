@@ -121,6 +121,16 @@ class SpottyFlyDownloader(
     private val retryAt = HashMap<String, Long>()
     private var refreshedAt = 0L
 
+    /** Called before [start], once, when favourites first become the phone's own. */
+    fun likedSongsBecomeAccountLikes() {
+        if (_lists.value.none { it.list.kind == SpottyFlyListKind.LikedSongs }) return
+        store(_lists.value.map {
+            if (it.list.kind == SpottyFlyListKind.LikedSongs) {
+                it.copy(list = SpottyFlyListId(SpottyFlyListKind.LikedSongs, ACCOUNT_LIKES_ID))
+            } else it
+        })
+    }
+
     fun start() {
         scope.launch {
             ports.downloads.collect {

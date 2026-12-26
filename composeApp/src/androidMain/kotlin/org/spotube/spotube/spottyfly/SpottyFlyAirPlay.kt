@@ -4,6 +4,9 @@
 
 package org.spotube.spotube.spottyfly
 
+import java.net.URL
+import java.net.HttpURLConnection
+import java.io.File
 import android.content.SharedPreferences
 import android.media.AudioFormat
 import android.media.MediaCodec
@@ -197,6 +200,10 @@ private class AirPlayRenderer(
 /** How long a sent sound takes to be heard: fixed by the protocol. */
 private const val HEARD_AFTER_MS = 1_500L
 
+private const val PIECE = 512 * 1024
+private const val LARGEST_COPY = 80L * 1024 * 1024
+private const val COPY_WAIT_MS = 8_000
+
 /** Turns one song into 16-bit stereo and feeds it to the sender as fast as it is used. */
 private class Decoder(private val url: String, private val session: Long) {
     @Volatile var paused = false
@@ -211,7 +218,54 @@ private class Decoder(private val url: String, private val session: Long) {
     @Volatile private var rate = 44_100
     private var worker: Thread? = null
 
+    /**
+     * The whole song, fetched alongside. Jumping about in a file is quick, where jumping about in a
+     * stream means reading everything up to that point.
+     */
+    @Volatile private var copy: File? = null
+    @Volatile private var copying = false
+    private var copier: Thread? = null
+
+    private fun fetchCopy() {
+        if (!url.startsWith("http")) return
+        copying = true
+        copier = thread(name = "spottyfly-airplay-copy") {
+            var file: File? = null
+            try {
+                file = File.createTempFile("airplay", ".song")
+                var at = 0L
+                var total = Long.MAX_VALUE
+                file.outputStream().use { out ->
+                    while (at < total && !finished) {
+                        val piece = URL(url).openConnection() as HttpURLConnection
+                        piece.setRequestProperty("Range", "bytes=$at-${at + PIECE - 1}")
+                        piece.connectTimeout = 10_000
+                        piece.readTimeout = 30_000
+                        try {
+                            // A station has no end, and can't be copied.
+                            check(piece.responseCode == HttpURLConnection.HTTP_PARTIAL) { "No pieces: ${piece.responseCode}" }
+                            total = piece.getHeaderField("Content-Range").substringAfter('/').toLong()
+                            check(total <= LARGEST_COPY) { "Too large to copy" }
+                            val got = piece.inputStream.use { it.copyTo(out) }
+                            check(got > 0) { "The song stopped arriving" }
+                            at += got
+                        } finally {
+                            piece.disconnect()
+                        }
+                    }
+                }
+                if (!finished) copy = file
+            } catch (e: Exception) {
+                Logger.withTag("AirPlay").w(e) { "Couldn't copy the song; jumping will be slower" }
+            } finally {
+                if (copy == null) file?.delete()
+                copying = false
+            }
+        }
+    }
+
     fun start() {
+        fetchCopy()
         worker = thread(name = "spottyfly-airplay") {
             try {
                 decode()
@@ -226,6 +280,8 @@ private class Decoder(private val url: String, private val session: Long) {
         finished = true
         worker?.join(1_000)
         worker = null
+        copier?.join(1_000)
+        copy?.delete()
     }
 
     fun seek(positionMs: Long) {
@@ -243,7 +299,8 @@ private class Decoder(private val url: String, private val session: Long) {
     }
 
     private fun decode() {
-        val extractor = MediaExtractor()
+        var extractor = MediaExtractor()
+        var local = false
         var codec: MediaCodec? = null
         try {
             extractor.setDataSource(url, emptyMap<String, String>())
@@ -266,6 +323,21 @@ private class Decoder(private val url: String, private val session: Long) {
                 val target = wanted
                 if (target >= 0) {
                     wanted = -1
+                    if (!local) {
+                        // The copy is usually moments away, and far quicker to jump about in.
+                        var waited = 0
+                        while (copying && !finished && waited < COPY_WAIT_MS) {
+                            Thread.sleep(50)
+                            waited += 50
+                        }
+                        copy?.let { file ->
+                            extractor.release()
+                            extractor = MediaExtractor()
+                            extractor.setDataSource(file.absolutePath)
+                            extractor.selectTrack(track)
+                            local = true
+                        }
+                    }
                     extractor.seekTo(target * 1000, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
                     made.flush()
                     fed = false

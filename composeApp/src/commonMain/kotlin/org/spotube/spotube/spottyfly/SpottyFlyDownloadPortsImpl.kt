@@ -64,7 +64,9 @@ internal class AppDownloadPorts(private val koin: Scope) : SpottyFlyDownloadPort
 
     // Looked up when first needed: it pulls in the player, which needn't start just for this.
     override suspend fun fetch(list: SpottyFlyListId): List<MetadataTrack> =
-        koin.get<CollectionPlaybackHelper>().resolveCollectionTracks(
+        if (list.id == ACCOUNT_LIKES_ID) {
+            koin.get<org.spotube.spotube.modules.saved_tracks.SavedTracksRepository>().accountLikes()
+        } else koin.get<CollectionPlaybackHelper>().resolveCollectionTracks(
             when (list.kind) {
                 SpottyFlyListKind.Playlist -> RemoteCollectionType.Playlist
                 SpottyFlyListKind.Album -> RemoteCollectionType.Album

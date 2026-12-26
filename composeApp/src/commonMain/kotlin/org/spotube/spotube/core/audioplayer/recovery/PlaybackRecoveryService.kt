@@ -71,7 +71,13 @@ class PlaybackRecoveryService(
     private val slowRetryInterval: Duration = 30.seconds,
     private val maxSlowRetries: Int = 10,
     private val isAvailableOffline: suspend (trackId: String) -> Boolean = { false },
+    /** SpottyFly: how long a song still being found may take before it counts as stalled. */
+    private val findTimeout: Duration = stallTimeout,
 ) {
+    /** SpottyFly: the last song passed over, so the listener can be told. */
+    private val _skipped = MutableStateFlow<String?>(null)
+    val skipped: StateFlow<String?> = _skipped.asStateFlow()
+    private var forgetSkipped: Job? = null
     private val logger = Logger.withTag("PlaybackRecoveryService")
 
     private val _state = MutableStateFlow<PlaybackRecoveryState>(PlaybackRecoveryState.Idle)
@@ -96,6 +102,8 @@ class PlaybackRecoveryService(
         val trackId: String?,
         val playlistIndex: Int,
         val resumePosition: Duration,
+        /** The queue reached it by itself, so it may be passed over. */
+        val automatic: Boolean,
     )
 
     private sealed interface ResumeResult {
@@ -313,7 +321,11 @@ class PlaybackRecoveryService(
 
             while (isActive) {
                 val notStarted = audioPlayer.positionFlow.value < NOT_STARTED_LIMIT
-                val patience = if (notStarted && hasAvailableTrack()) minOf(startTimeout, stallTimeout) else stallTimeout
+                val patience = when {
+                    !notStarted -> stallTimeout
+                    audioPlayer.movedByItself && hasAvailableTrack() -> minOf(startTimeout, stallTimeout)
+                    else -> findTimeout
+                }
                 val progressed = withTimeoutOrNull(patience) {
                     coroutineScope {
                         val progress = CompletableDeferred<Unit>()
@@ -424,6 +436,7 @@ class PlaybackRecoveryService(
             trackId = extractTrackId(item.url),
             playlistIndex = index,
             resumePosition = resumePos,
+            automatic = audioPlayer.movedByItself,
         )
     }
 
@@ -738,7 +751,8 @@ class PlaybackRecoveryService(
     private suspend fun skipToAvailableTrack(pending: PendingRecovery): Boolean {
         val playlist = audioPlayer.playlistFlow.value
         val current = playlist.indexOfFirst { it.url == pending.mediaItem.url }
-        if (current < 0 || isOnDevice(playlist[current])) return false
+        // SpottyFly: a song the listener chose is never swapped for another.
+        if (!pending.automatic || current < 0 || isOnDevice(playlist[current])) return false
 
         val wrapped = if (audioPlayer.loopStateFlow.value == LoopState.ALL) 0 until current else IntRange.EMPTY
         val target = ((current + 1 until playlist.size) + wrapped)
@@ -748,6 +762,12 @@ class PlaybackRecoveryService(
         logger.i { "Can't stream '${pending.mediaItem.title}', skipping to '${playlist[target].title}'" }
         pendingRecovery = null
         _state.value = PlaybackRecoveryState.Idle
+        _skipped.value = pending.mediaItem.title
+        forgetSkipped?.cancel()
+        forgetSkipped = scope.launch {
+            delay(SKIP_NOTICE)
+            _skipped.value = null
+        }
         isApplyingRecovery = true
         try {
             audioPlayer.jumpTo(target, autoPlay = true)
@@ -897,6 +917,7 @@ class PlaybackRecoveryService(
 
     companion object {
         private val NOT_STARTED_LIMIT = 5.seconds
+        private val SKIP_NOTICE = 8.seconds
         private val READY_TIMEOUT = 5.seconds
 
         internal fun isNetworkBackedUrl(url: String): Boolean =

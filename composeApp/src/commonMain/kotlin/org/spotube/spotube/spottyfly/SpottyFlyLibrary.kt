@@ -228,10 +228,16 @@ internal fun spottyFlyDownloadedLists(
         val online = saved.firstOrNull { it.id == id }
         val key = list.list.kind.name + id
         when (list.list.kind) {
-            SpottyFlyListKind.LikedSongs -> SpottyFlyShelfList(
-                key, list.list.kind, liked, "$playlist • $count", null, Routes.SavedTracks,
-                SpottyFlyItem(SpottyFlyItemKind.Liked, id, liked),
-            )
+            SpottyFlyListKind.LikedSongs -> {
+                // The accounts' likes have their own page, which holds their download switch.
+                val account = id == ACCOUNT_LIKES_ID
+                val name = if (account) accountName("") else liked
+                SpottyFlyShelfList(
+                    key, list.list.kind, name, "$playlist • $count", null,
+                    if (account) Routes.AccountLikes("") else Routes.SavedTracks,
+                    SpottyFlyItem(SpottyFlyItemKind.Liked, id, name),
+                )
+            }
             SpottyFlyListKind.Album -> SpottyFlyShelfList(
                 key, list.list.kind, list.title.ifBlank { first?.title ?: album }, "$album • $count",
                 list.image.ifBlank { first?.thumbnails?.firstOrNull()?.url }, Routes.Album(id),
@@ -310,7 +316,16 @@ private fun Playlists(
     val arrangement by shelves.state.collectAsState()
     var openFolder by rememberSaveable { mutableStateOf<String?>(null) }
     val searching = data != null && data.query.isNotBlank()
-    val all = if (data != null && !searching) listOf(liked) + rows else rows
+    val collection: org.spotube.spotube.spottyfly.library.SpottyFlyCollection = koinInject()
+    val library by collection.library.collectAsState()
+    val accounts = library?.sources.orEmpty().filter { it.liked.isNotEmpty() }.map { source ->
+        LibraryRow(
+            "likes-${source.sourceId}", null, accountName(source.sourceId),
+            stringResource(Res.string.spottyfly_song_count, source.liked.size), false,
+            Routes.AccountLikes(source.sourceId), null,
+        )
+    }
+    val all = if (data != null && !searching) listOf(liked) + accounts + rows else rows
     val inside = arrangement.folders.firstOrNull { it.name == openFolder }
     SpottyFlyBack(inside != null) { openFolder = null }
     val folderType = stringResource(Res.string.spottyfly_folder)

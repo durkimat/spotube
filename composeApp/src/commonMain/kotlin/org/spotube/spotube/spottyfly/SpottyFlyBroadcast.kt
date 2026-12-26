@@ -93,6 +93,8 @@ internal class SpottyFlyBroadcast(
     private val client: HttpClient,
     private val file: Path,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    /** A saved episode is played from its file, but remembered by its address. */
+    private val webAddress: (String) -> String = { it },
 ) {
     private val _saved = MutableStateFlow(
         runCatching { json.decodeFromString<Saved>(fileSystem.read(file) { readUtf8() }) }.getOrDefault(Saved())
@@ -117,7 +119,8 @@ internal class SpottyFlyBroadcast(
     )
 
     /** The player has reached [positionMs] of the episode or chapter at [url]. Anything else is ignored. */
-    fun reached(url: String, name: String, positionMs: Long, durationMs: Long) {
+    fun reached(address: String, name: String, positionMs: Long, durationMs: Long) {
+        val url = webAddress(address)
         val held = _saved.value
         val origin = held.origins.firstOrNull { url in it.urls } ?: return
         keep(
@@ -129,7 +132,7 @@ internal class SpottyFlyBroadcast(
         )
     }
 
-    fun place(url: String): Place? = _saved.value.places.firstOrNull { it.url == url }
+    fun place(address: String): Place? = webAddress(address).let { url -> _saved.value.places.firstOrNull { it.url == url } }
 
     private fun keep(next: Saved) {
         _saved.value = next

@@ -51,7 +51,22 @@ val spottyFlyModule = module {
     }
     single { SpottyFlyAbout(get<HttpClientFactory>().default) }
     single {
-        SpottyFlyBroadcast(get<HttpClientFactory>().default, "${get<Paths>().getApplicationDataDirPath()}/spottyfly/broadcast.json".toPath())
+        val episodes = get<SpottyFlyEpisodes>()
+        SpottyFlyBroadcast(
+            get<HttpClientFactory>().default, "${get<Paths>().getApplicationDataDirPath()}/spottyfly/broadcast.json".toPath(),
+            webAddress = episodes::webAddress,
+        )
+    }
+    single {
+        val prefs = get<SpottyFlyPrefs>()
+        val device = getOrNull<SpottyFlyDevice>()
+        SpottyFlyEpisodes(
+            // Episodes are long, so only connecting is given a limit.
+            get<HttpClientFactory>().create { install(HttpTimeout) { connectTimeoutMillis = 15_000 } },
+            "${get<Paths>().getApplicationDataDirPath()}/spottyfly/episodes".toPath(),
+            CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            allowed = { device?.isMetered() != true || prefs.mobileDownloads.value },
+        )
     }
     single { SpottyFlyPrefs("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
     single(createdAtStart = true) {
@@ -84,6 +99,7 @@ val spottyFlyModule = module {
         SpottyFlyPlaceKeeper(get(), get(), get(), get<SpottyFlySpeakers>().remote, CoroutineScope(SupervisorJob() + Dispatchers.Main)).also { it.start() }
     }
     single(createdAtStart = true) { spottyFlyCollection() }
+    single { SpottyFlySwitch(get(), get(), get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
     single { SpottyFlyLyrics(get(), get(), get()) }
     single {
         val prefs = get<SpottyFlyPrefs>()
@@ -114,7 +130,10 @@ val spottyFlyModule = module {
         SpottyFlySpeakers(
             SpottyFlyMusicAssistant(get<HttpClientFactory>().default) { prefs.musicAssistant.value },
             get<SpottyFlyBroadcast>().let { broadcast ->
-                AppPhonePlayer(get(), get(), leftAt = { url -> broadcast.place(url)?.takeIf { !it.finished }?.positionMs ?: 0 })
+                AppPhonePlayer(
+                    get(), get(), leftAt = { url -> broadcast.place(url)?.takeIf { !it.finished }?.positionMs ?: 0 },
+                    webAddress = get<SpottyFlyEpisodes>()::webAddress,
+                )
             },
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
             direct = getOrNull<SpottyFlyCastPlatform>()?.let { platform ->
@@ -145,12 +164,19 @@ val spottyFlyModule = module {
         )
     }
     single(createdAtStart = true) {
+        // Liked Songs is now this phone's own list, empty to start with: a download switch that was
+        // on for it moves to the accounts' likes, so that nothing already downloaded is deleted.
+        val first = get<SpottyFlyFavourites>().isNew
         SpottyFlyDownloader(
             "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath(),
             AppDownloadPorts(this),
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
-        ).also { it.start() }
+        ).also {
+            if (first) it.likedSongsBecomeAccountLikes()
+            it.start()
+        }
     }
+    single { SpottyFlyFavourites("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
 }
 
 /** The upstream address of the queued song behind [source], in a format nearly every player takes. */

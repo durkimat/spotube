@@ -40,7 +40,9 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class PluginTaggedAudioSource(
     val pluginId: String,
-    val source: AudioSource.Basic)
+    val source: AudioSource.Basic,
+    /** Which matching rules chose it; see [MatchedTracksRepository]. */
+    val rules: Int = 0)
 
 /** Persists (and looks up) the audio source matched to a [MetadataTrack] by a given plugin. */
 interface TrackSourceRepository {
@@ -76,17 +78,29 @@ class MatchedTracksRepository(private val database: Database) : TrackSourceRepos
                 // unverifiable and force a fresh match instead of risking a wrong plugin.
                 null
             }
-        }.first() ?: return null
+        }.first()?.takeIf { it.rules >= MATCH_RULES || trusted(it.source, track) } ?: return null
 
         cacheMutex.withLock { memoryCache.put(track.id, tagged) }
         return if (tagged.pluginId == pluginId) tagged.source else null
     }
 
     override suspend fun saveTrackSource(track: MetadataTrack, source: AudioSource.Basic, pluginId: String) {
-        val tagged = PluginTaggedAudioSource(pluginId, source)
+        val tagged = PluginTaggedAudioSource(pluginId, source, MATCH_RULES)
         cacheMutex.withLock { memoryCache.put(track.id, tagged) }
         database.matchedTracksDataStore.edit { prefs ->
             prefs[stringPreferencesKey(track.id)] = Json.encodeToString(tagged)
         }
     }
+}
+
+private const val MATCH_RULES = 1
+
+/** Older matches were accepted on the title or the artist alone; keep only those that name the artist. */
+internal fun trusted(source: AudioSource.Basic, track: MetadataTrack): Boolean {
+    // Picked by hand.
+    if (source.confidence >= 1f) return true
+    if (source.confidence < 0.6f) return false
+    fun plain(text: String) = text.lowercase().filter { it.isLetterOrDigit() }
+    val named = plain(source.title.orEmpty()) + "|" + plain(source.artist.orEmpty())
+    return track.artists.isEmpty() || track.artists.any { plain(it.name) in named }
 }

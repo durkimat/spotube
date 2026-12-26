@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.core.di
 
+import kotlin.time.Duration.Companion.seconds
 import org.spotube.spotube.core.network.connectivity.NetworkMonitor
 import org.spotube.spotube.core.offline.OfflineSnapshots
 import org.spotube.spotube.core.audioplayer.QueueEntry
@@ -281,7 +282,17 @@ val sharedModules = module {
     viewModel { (playlistId: String) -> AddTracksToPlaylistViewModel(playlistId, get(), get()) }
 
     // Saved Tracks
-    singleOf(::SavedTracksRepository)
+    single {
+        val scope = this
+        SavedTracksRepository(
+            get(), get(), getOrNull(),
+            favourites = getOrNull(),
+            queued = { id ->
+                scope.get<AudioPlayerQueue>().queueFlow.value
+                    .filterIsInstance<QueueEntry.StreamingTrack>().firstOrNull { it.track.id == id }?.track
+            },
+        )
+    }
     viewModel {
         SavedTracksViewModel(
             repository = get(),
@@ -418,6 +429,7 @@ val sharedModules = module {
             audioPlayer = get(),
             networkMonitor = get(),
             invalidateStreamUrl = { get<StreamingUrlRepository>().invalidateCachedStreamUrl(it) },
+            findTimeout = 45.seconds,
             isAvailableOffline = { trackId ->
                 val track = get<AudioPlayerQueue>().queueFlow.value
                     .filterIsInstance<QueueEntry.StreamingTrack>()

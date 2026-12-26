@@ -111,6 +111,7 @@ internal class StreamProxy(
         val download = downloadedTracks.find(trackId, getTrackMetadata(trackId))
         if (download != null) {
             logger.i { "Serving track $trackId from its download" }
+            streamingUrlRepository.usingDownload(trackId)
             serveDownload(call, trackId, download, requestMethod)
             return
         }
@@ -173,6 +174,9 @@ internal class StreamProxy(
             call.respond(HttpStatusCode.NotFound, "Unable to resolve stream for track $trackId")
             return
         }
+
+        // SpottyFly: the player asked for a song, and can't read a playlist sent in its place.
+        if (streamInfo.protocol == StreamProtocol.HLS && serveJoined(call, streamInfo.url, trackId, requestMethod)) return
 
         if (streamInfo.protocol != StreamProtocol.PROGRESSIVE) {
             val port = activePort() ?: 8080
@@ -357,6 +361,54 @@ internal class StreamProxy(
         })
     }
 
+    /** The last few joined songs, so that seeking doesn't fetch them again. */
+    private val joined = LinkedHashMap<String, HlsSong>()
+    private val joining = Mutex()
+
+    /** Sends a song that only comes in pieces as one file. False if it couldn't be joined. */
+    private suspend fun serveJoined(
+        call: ApplicationCall,
+        url: String,
+        trackId: String,
+        requestMethod: HttpMethod
+    ): Boolean {
+        val song = try {
+            joining.withLock {
+                val generation = cacheManager.generation(trackId)
+                val key = "$trackId $generation"
+                joined[key] ?: fetchHlsSong(httpClient, url, ::resolveHlsUrl)?.also { made ->
+                    joined[key] = made
+                    while (joined.size > 2) joined.remove(joined.keys.first())
+                    if (isCachingEnabled()) keep(trackId, made, generation)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.w(e) { "Couldn't join the pieces of track $trackId" }
+            null
+        } ?: return false
+        val entry = CacheEntry(
+            trackId = trackId, filename = "", sizeBytes = song.bytes.size.toLong(),
+            createdAtMs = 0, contentType = song.contentType)
+        if (requestMethod == HttpMethod.Head) cacheManager.serveCacheHead(call, entry)
+        else cacheManager.serveAudioGet(call, entry) { channel, start, length ->
+            channel.writeFully(song.bytes, start.toInt(), (start + length).toInt())
+        }
+        return true
+    }
+
+    private suspend fun keep(trackId: String, song: HlsSong, generation: Int) {
+        val track = getTrackMetadata(trackId) ?: return
+        runCatching {
+            val dir = cacheManager.resolveCacheDir()
+            fileSystem.createDirectories(dir)
+            val name = cacheManager.resolveCacheFilename(track, song.contentType)
+            fileSystem.write(dir / name.toPath()) { write(song.bytes) }
+            cacheManager.commitCacheEntry(trackId, name, song.bytes.size.toLong(), song.contentType, generation)
+        }.onFailure { logger.w(it) { "Couldn't keep track $trackId" } }
+    }
+
     private suspend fun proxyStream(
         call: ApplicationCall,
         streamUrl: String,
@@ -401,8 +453,11 @@ internal class StreamProxy(
                         if (range == null || range.startsWith("bytes=0-")) {
                             streamingUrlRepository.sourceFailed(trackId)
                         }
-                        val refreshedUrl =
-                            streamingUrlRepository.resolveStreamInfo(trackId, forceRefresh = true)?.url
+                        val refreshed = streamingUrlRepository.resolveStreamInfo(trackId, forceRefresh = true)
+                        if (refreshed?.protocol == StreamProtocol.HLS &&
+                            serveJoined(call, refreshed.url, trackId, requestMethod)
+                        ) return@execute
+                        val refreshedUrl = refreshed?.takeIf { it.protocol == StreamProtocol.PROGRESSIVE }?.url
                         if (!refreshedUrl.isNullOrBlank() && refreshedUrl != currentUrl) {
                             retryUrl = refreshedUrl
                             return@execute
@@ -494,6 +549,7 @@ internal class StreamProxy(
             null
         }
         val wantsCache = requestMethod == HttpMethod.Get && isCachingEnabled() &&
+                !isPlaylistType(downstreamHeaders[HttpHeaders.ContentType]) &&
                 (upstream.status == HttpStatusCode.OK || wholeFileRangeTotal != null)
         // Two responses writing one file corrupt it (a prefetch and the player's own request can
         // overlap): only the first writes, the other just streams.
@@ -518,6 +574,7 @@ internal class StreamProxy(
             }
         }
         val expectedLength = downstreamContentLength ?: wholeFileRangeTotal
+        val cacheGeneration = cacheManager.generation(trackId)
         val cacheContentType = downstreamHeaders[HttpHeaders.ContentType] ?: "application/octet-stream"
 
         try {
@@ -615,12 +672,12 @@ internal class StreamProxy(
                         ) {
                             try {
                                 fileSystem.atomicMove(cacheFile!!, cacheDirAndFile.first / cacheFilename.toPath())
-                                cacheManager.commitCacheEntry(
+                                cacheCommitted = cacheManager.commitCacheEntry(
                                     trackId = trackIdForCache,
                                     filename = cacheFilename,
                                     sizeBytes = totalBytes,
-                                    contentType = cacheContentType)
-                                cacheCommitted = true
+                                    contentType = cacheContentType,
+                                    generation = cacheGeneration)
                                 scope.launch {
                                     runCatching { cacheManager.evictIfNeeded() }
                                         .onFailure { error -> logger.w(error) { "Audio cache eviction failed" } }

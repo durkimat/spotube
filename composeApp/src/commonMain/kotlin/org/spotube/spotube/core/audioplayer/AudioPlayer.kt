@@ -74,6 +74,9 @@ interface AudioPlayerInterface {
     val completionFlow : Flow<Unit>
     val errorFlow : Flow<Throwable>
 
+    /** True if the current song was reached by the one before ending, not by the listener choosing it. */
+    val movedByItself: Boolean get() = false
+
     suspend fun setVolume(volume: Float)
     suspend fun setPlaybackSpeed(speed: Float)
 

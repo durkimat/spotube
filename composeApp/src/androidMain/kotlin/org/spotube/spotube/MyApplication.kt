@@ -17,6 +17,7 @@
 
 package org.spotube.spotube
 
+import org.spotube.spotube.spottyfly.SpottyFlyVault
 import android.app.Application
 import org.spotube.spotube.core.di.initKoin
 import org.spotube.spotube.core.paths.Paths
@@ -34,6 +35,8 @@ class MyApplication : Application(), KoinComponent {
     override fun onCreate() {
         super.onCreate()
         Paths.init(this)
+        // SpottyFly: a restored backup goes into place before anything opens the files.
+        SpottyFlyVault(filesDir).applyStaged()
         initKoin {
             androidContext(this@MyApplication)
         }

@@ -53,13 +53,27 @@ internal fun SpottyFlyDevicesDialog(onDismiss: () -> Unit) {
         speakers.scan()
     }
 
-    MillenniumDialog(visible = true, onDismissRequest = onDismiss) {
-        MillenniumDialogHeader {
-            MillenniumDialogTitle(text = stringResource(Res.string.spottyfly_devices_title))
-            MillenniumDialogClose()
+    // Shown as connecting until the speaker has the music, then the panel goes.
+    var connecting by remember { mutableStateOf<String?>(null) }
+    fun connect(id: String) {
+        connecting = id
+        val job = speakers.launchPlayOn(id)
+        scope.launch {
+            job.join()
+            if (speakers.state.value.active == id) onDismiss() else connecting = null
         }
-        MillenniumDialogBody(scrollable = false) {
-            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+    }
+
+    SpottyFlySheet(stringResource(Res.string.spottyfly_devices_title), onDismiss) {
+                connecting?.let { id ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SpottyFlySpinner()
+                        Words(
+                            stringResource(Res.string.spottyfly_connecting, state.speakers.firstOrNull { it.id == id }?.name.orEmpty()),
+                            14, color = colors.accent, weight = FontWeight.Bold,
+                        )
+                    }
+                }
                 state.activeSpeaker?.let { speaker ->
                     Words(stringResource(Res.string.spottyfly_playing_on, speaker.name), 14, color = colors.accent, weight = FontWeight.Bold)
                     speaker.nowPlaying?.let { Words(it, 12, color = colors.muted, lines = 2) }
@@ -117,9 +131,7 @@ internal fun SpottyFlyDevicesDialog(onDismiss: () -> Unit) {
                 }
                 if (castNote != null) Words(stringResource(castNote), 12, color = colors.muted, lines = 4)
                 direct.forEach { speaker ->
-                    DeviceRow(speaker.name, speaker.kind, selected = speaker.id == state.active) {
-                        speakers.launchPlayOn(speaker.id)
-                    }
+                    DeviceRow(speaker.name, speaker.kind, selected = speaker.id == state.active) { connect(speaker.id) }
                 }
                 if (!state.scanning) DeviceRow(stringResource(Res.string.spottyfly_cast_again), null) {
                     scope.launch { speakers.scan() }
@@ -140,11 +152,9 @@ internal fun SpottyFlyDevicesDialog(onDismiss: () -> Unit) {
                 if (configured) state.speakers.filter { it.kind == null }.forEach { speaker ->
                     DeviceRow(speaker.name, speaker.nowPlaying.takeIf { speaker.playing }, selected = speaker.id == state.active) {
                         // Carries on if the list is closed.
-                        speakers.launchPlayOn(speaker.id)
+                        connect(speaker.id)
                     }
                 }
-            }
-        }
     }
 }
 
@@ -174,7 +184,7 @@ internal fun SpottyFlyDevicesButton() {
     val state by speakers.state.collectAsState()
     var open by remember { mutableStateOf(false) }
     val active = state.activeSpeaker
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.clickable { open = true }, verticalAlignment = Alignment.CenterVertically) {
         RoundButton(
             SpottyFlyIcons.Devices,
             stringResource(Res.string.spottyfly_devices_title),

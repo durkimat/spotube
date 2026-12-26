@@ -103,6 +103,10 @@ sealed interface Routes : NavKey {
     @Serializable
     data object SavedTracks : Routes
 
+    /** SpottyFly: what is liked on one service's account, or on all of them when blank. */
+    @Serializable
+    data class AccountLikes(val sourceId: String) : Routes
+
     @Serializable
     data object Blacklist : Routes
 
@@ -228,6 +232,9 @@ val navigationModule = module {
     }
     navigation<Routes.Lyrics> {
         LyricsScreen(viewModel = koinViewModel())
+    }
+    navigation<Routes.AccountLikes> {
+        org.spotube.spotube.spottyfly.SpottyFlyAccountLikes(it.sourceId)
     }
     navigation<Routes.SavedTracks> {
         MetadataPluginGuard(backButton = true) {

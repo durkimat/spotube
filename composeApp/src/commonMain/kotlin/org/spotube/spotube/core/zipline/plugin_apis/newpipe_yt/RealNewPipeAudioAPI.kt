@@ -55,6 +55,18 @@ class RealNewPipeAudioAPI(
         private val youtubeIDRegex = Regex("^[a-zA-Z0-9_-]{11}$")
         private val isrcRegex = Regex("^[A-Z]{2}[A-Z0-9]{3}\\d{7}$")
         private const val minConfidence = 0.3f
+        /** Below [minConfidence]: only a matching cover picture can lift a result out of this. */
+        private const val UNSURE = 0.25f
+        private const val OWN_COVER = 0.85f
+        private const val ACCENTED = "àáâãäåāçćčèéêëēėęìíîïīñńòóôõöøōùúûüūýÿžźżšśłđ"
+        private const val PLAIN = "aaaaaaaccceeeeeeeiiiiinnooooooouuuuuyyzzzssld"
+
+        internal fun foldAccents(text: String): String = buildString(text.length) {
+            for (ch in text) {
+                val at = ACCENTED.indexOf(ch)
+                append(if (at >= 0) PLAIN[at] else ch)
+            }
+        }
         private const val confidentMatch = 0.6f
         private const val maxConfidenceWithoutTitleMatch = 0.5f
         private const val versionMismatchPenalty = 0.25f
@@ -99,13 +111,19 @@ class RealNewPipeAudioAPI(
     }
 
     private fun normalize(value: String): String =
-        value.lowercase()
+        foldAccents(value.lowercase())
+            .replace("&", " and ")
             .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
             .trim()
 
     /** Drops "(feat. X)", "[Remastered]" style suffixes so the core title can be matched. */
     private fun coreTitle(title: String): String =
-        normalize(title.replace(Regex("[(\\[].*?[)\\]]"), " "))
+        normalize(
+            title.replace(Regex("[(\\[].*?[)\\]]"), " ")
+                // "Song - 2011 Remaster" and the like are still "Song".
+                .replace(Regex("(?i)\\s-\\s.*\\b(remaster(ed)?|mono|stereo|single version|album version|from)\\b.*"), " ")
+                .replace(Regex("(?i)\\b(feat|ft)\\.? .*"), " ")
+        )
 
     private fun transformVideo(
         track: MetadataTrack,
@@ -125,9 +143,13 @@ class RealNewPipeAudioAPI(
         val isTitleMatch = title.isNotEmpty() &&
             (title in videoTitle || title.split(' ').all { it in videoTokens })
         val isArtistInTitle = artistNames.any { it in videoTitle }
+        // "Artist - Topic" and "ArtistVEVO" name the artist without spaces or with extras.
+        val squashedUploader = uploader.replace(" ", "")
         val isAlbumInTitle = track.album?.title?.let { normalize(it) }
             ?.takeIf { it.isNotEmpty() }?.let { it in videoTitle } ?: false
-        val isUploaderMatch = uploader.isNotEmpty() && artistNames.any { it in uploader || uploader in it }
+        val isUploaderMatch = uploader.isNotEmpty() && artistNames.any {
+            it in uploader || uploader in it || it.replace(" ", "") in squashedUploader
+        }
         // Unknown duration (0) must neither reward nor punish
         val durationDiff = if (video.durationMs > 0) kotlin.math.abs(video.durationMs - track.durationMs) else Long.MAX_VALUE
 
@@ -163,6 +185,11 @@ class RealNewPipeAudioAPI(
         if (fromIsrcSearch && !isTitleMatch && isUploaderMatch && durationDiff <= 10_000 && !hasVersionMismatch) {
             confidence = maxOf(confidence, confidentMatch)
         }
+
+        // Playing another song is worse than playing none: the name and the artist must both agree.
+        val agrees = isTitleMatch && (isUploaderMatch || isArtistInTitle || artistNames.isEmpty())
+        val confirmedByCode = fromIsrcSearch && (isTitleMatch || (isUploaderMatch && durationDiff <= 10_000))
+        if (!agrees && !confirmedByCode) confidence = confidence.coerceAtMost(UNSURE)
 
         confidence = confidence.coerceIn(0f, 1f)
 
@@ -366,17 +393,10 @@ class RealNewPipeAudioAPI(
         val matched = ranked.filter { it.confidence >= minConfidence }
         logger.d { "[Search] ${matched.size} of ${ranked.size} candidates have confidence >= $minConfidence" }
 
-        if (matched.isNotEmpty()) return matched.take(5)
-
-        val fallback = textSearchResults.values.toList()
-            .sortedByDescending { it.confidence }
-            .take(5)
-            .ifEmpty { ranked.take(5) }
-        logger.w {
-            "[Search] no confident match for '${track.title}'; falling back to best guesses: " +
-                fallback.joinToString { "${it.id} conf=${it.confidence} '${it.title}'" }
+        if (matched.isEmpty()) {
+            logger.w { "[Search] nothing matches both the title and artist of '${track.title}'" }
         }
-        return fallback
+        return matched.take(5)
     }
 
     override suspend fun search(query: String): List<AudioSource> {
@@ -440,7 +460,12 @@ class RealNewPipeAudioAPI(
                     val candHash = hashDeferred.await() ?: continue
                     val dist = ThumbnailDHash.hammingDistance(trackHash, candHash)
                     if (ThumbnailDHash.isMatch(trackHash, candHash)) {
-                        val boosted = (cand.confidence + coverMatchBoost).coerceAtMost(1f)
+                        // The artist's own upload with the song's own cover: the name is just in another language.
+                        val own = cand.artist?.let { by ->
+                            track.artists.any { normalize(it.name).replace(" ", "") in normalize(by).replace(" ", "") }
+                        } == true
+                        val boosted = (cand.confidence + coverMatchBoost)
+                            .coerceAtLeast(if (own) OWN_COVER else 0f).coerceAtMost(1f)
                         logger.d {
                             "[Match:dHash] cover match for '${cand.title}' (${cand.id}): " +
                                 "hamming=$dist/64, confidence ${cand.confidence} -> $boosted"
