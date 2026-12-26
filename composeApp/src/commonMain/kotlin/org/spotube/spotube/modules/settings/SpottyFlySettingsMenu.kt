@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -29,6 +30,7 @@ import org.spotube.spotube.core.navigation.Routes
 import org.spotube.spotube.core.ui.theming.AppIcon
 import org.spotube.spotube.resources.iconsax.Iconsax
 import org.spotube.spotube.resources.iconsax.ArrowLeft3
+import org.spotube.spotube.resources.iconsax.IconsaxMirrorScreenRegular
 import org.spotube.spotube.spottyfly.RoundButton
 import org.spotube.spotube.spottyfly.SpottyFlyBack
 import org.spotube.spotube.spottyfly.Words
@@ -100,14 +102,23 @@ internal fun SettingsMenu(
                     Modifier.padding(start = 24.dp, top = 20.dp, bottom = 12.dp), weight = FontWeight.ExtraBold,
                 )
                 blocks.forEach { block ->
-                    SettingsBlock(block.map { entry ->
-                        {
+                    val remote: @Composable () -> Unit = {
+                        MenuRow(
+                            Iconsax.IconsaxMirrorScreenRegular,
+                            stringResource(Res.string.spottyfly_remote_title),
+                            stringResource(Res.string.spottyfly_remote_about),
+                            SettingsTab.entries.size,
+                        ) { navigator.navigateTo(Routes.Devices) }
+                    }
+                    SettingsBlock(block.flatMap { entry ->
+                        val row: @Composable () -> Unit = {
                             MenuRow(entry) {
                                 // Themes already have a page of their own.
                                 if (entry == SettingsTab.Appearance) navigator.navigateTo(Routes.ThemeSettings)
                                 else open = entry
                             }
                         }
+                        if (entry == SettingsTab.GroupJam) listOf(row, remote) else listOf(row)
                     })
                 }
                 Spacer(Modifier.height(bottomInset + 16.dp))
@@ -129,20 +140,36 @@ internal fun SettingsMenu(
 
 @Composable
 private fun MenuRow(tab: SettingsTab, onClick: () -> Unit) {
+    MenuRow(tab.icon, stringResource(tab.titleRes), stringResource(about(tab)), tab.ordinal, onClick = onClick)
+}
+
+/** One row of a block: a tinted icon, what it is, and a line saying more. The side menu uses these too. */
+@Composable
+internal fun MenuRow(
+    icon: ImageVector,
+    title: String,
+    about: String,
+    hue: Int,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = {
+        AppIcon(FeatherIcons.ChevronRight, null, Modifier.size(20.dp), tint = MillenniumTheme.colors.muted)
+    },
+    onClick: () -> Unit,
+) {
     val colors = MillenniumTheme.colors
     // A hue for each, turned from the theme's accent, so they differ and still belong together.
-    val tint = turned(colors.accent, tab.ordinal * 34f)
+    val tint = turned(colors.accent, hue * 34f)
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.16f)), Alignment.Center) {
-            AppIcon(tab.icon, null, Modifier.size(22.dp), tint = tint)
+            AppIcon(icon, null, Modifier.size(22.dp), tint = tint)
         }
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-            Words(stringResource(tab.titleRes), 16, weight = FontWeight.SemiBold)
-            Words(stringResource(about(tab)), 13, color = colors.muted)
+            Words(title, 16, weight = FontWeight.SemiBold)
+            Words(about, 13, color = colors.muted, lines = 2)
         }
-        AppIcon(FeatherIcons.ChevronRight, null, Modifier.size(20.dp), tint = colors.muted)
+        trailing()
     }
 }

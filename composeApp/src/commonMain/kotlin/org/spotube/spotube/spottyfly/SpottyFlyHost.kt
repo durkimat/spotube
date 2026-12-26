@@ -4,6 +4,15 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.modules.settings.SettingsBlock
+import org.spotube.spotube.modules.settings.MenuRow
+import org.spotube.millennium.composables.MillenniumSwitch
+import compose.icons.feathericons.WifiOff
+import compose.icons.feathericons.Users
+import compose.icons.feathericons.Settings
+import compose.icons.feathericons.Repeat
+import compose.icons.feathericons.Folder
+import compose.icons.FeatherIcons
 import org.koin.compose.getKoin
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -349,36 +358,44 @@ private fun SideMenu(ui: SpottyFlyUi, prefs: SpottyFlyPrefs) {
             }
             Spacer(Modifier.height(12.dp))
             val offlineMode by prefs.offline.collectAsState()
-            MenuItem(
-                stringResource(if (offlineMode) Res.string.spottyfly_offline_turn_off else Res.string.spottyfly_offline_turn_on)
-            ) {
+            val switchOffline = {
                 close()
                 prefs.setOffline(!offlineMode)
             }
-            MenuItem(stringResource(Res.string.spottyfly_downloads)) { openLibrary(LibraryTab.Downloads) }
-            MenuItem(stringResource(Res.string.spottyfly_local_files)) { openLibrary(LibraryTab.LocalTracks) }
-            MenuItem(stringResource(Res.string.spottyfly_import_export)) {
-                ui.standardLibrary = true
-                openLibrary(LibraryTab.Playlists)
-            }
-            MenuItem(stringResource(Res.string.spottyfly_broadcast)) { open(Routes.Broadcast) }
-            MenuItem(stringResource(Res.string.spottyfly_devices)) { open(Routes.Devices) }
-            MenuItem(stringResource(Res.string.spottyfly_jam)) { open(Routes.Jam) }
-            MenuItem(stringResource(Res.string.spottyfly_plugins)) { open(Routes.Plugins) }
-            MenuItem(stringResource(Res.string.spottyfly_appearance)) { open(Routes.ThemeSettings) }
-            MenuItem(stringResource(Res.string.spottyfly_settings)) { open(Routes.Settings) }
-            MenuItem(stringResource(Res.string.spottyfly_use_standard)) {
-                close()
-                prefs.setEnabled(false)
-            }
+            SettingsBlock(listOf {
+                MenuRow(
+                    FeatherIcons.WifiOff, stringResource(Res.string.spottyfly_offline_mode),
+                    stringResource(Res.string.spottyfly_menu_about_offline), 0,
+                    trailing = { MillenniumSwitch(checked = offlineMode, onCheckedChange = { switchOffline() }) },
+                    onClick = switchOffline,
+                )
+            })
+            SettingsBlock(listOf({
+                MenuRow(
+                    FeatherIcons.Folder, stringResource(Res.string.spottyfly_local_files),
+                    stringResource(Res.string.spottyfly_menu_about_local), 2,
+                ) { openLibrary(LibraryTab.LocalTracks) }
+            }, {
+                MenuRow(
+                    FeatherIcons.Repeat, stringResource(Res.string.spottyfly_import_export),
+                    stringResource(Res.string.spottyfly_menu_about_import), 4,
+                ) {
+                    ui.standardLibrary = true
+                    openLibrary(LibraryTab.Playlists)
+                }
+            }))
+            SettingsBlock(listOf({
+                MenuRow(
+                    FeatherIcons.Users, stringResource(Res.string.spottyfly_jam),
+                    stringResource(Res.string.spottyfly_settings_about_jam), 6,
+                ) { open(Routes.Jam) }
+            }, {
+                MenuRow(
+                    FeatherIcons.Settings, stringResource(Res.string.spottyfly_settings),
+                    stringResource(Res.string.spottyfly_menu_about_settings), 8,
+                ) { open(Routes.Settings) }
+            }))
         }
-    }
-}
-
-@Composable
-private fun MenuItem(title: String, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = rowSpace(14.dp))) {
-        Label(title, 16, FontWeight.Medium)
     }
 }
 

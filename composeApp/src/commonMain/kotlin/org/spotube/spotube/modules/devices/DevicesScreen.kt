@@ -77,6 +77,8 @@ import org.spotube.spotube.resources.iconsax.IconsaxWifiSquare
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import spotube.composeapp.generated.resources.Res
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import spotube.composeapp.generated.resources.spottyfly_remote_title
 import spotube.composeapp.generated.resources.devices_disconnect
 import spotube.composeapp.generated.resources.devices_empty
 import spotube.composeapp.generated.resources.devices_empty_hint
@@ -123,7 +125,11 @@ fun DevicesScreen(
     ) {
         ApplicationMainBar(
             backButton = true,
-            title = { Text(stringResource(Res.string.devices_title)) },
+            title = {
+                Text(stringResource(
+                    if (LocalSpottyFly.current != null) Res.string.spottyfly_remote_title else Res.string.devices_title
+                ))
+            },
             actions = {
                 MillenniumIconButton(
                     onClick = viewModel::startDiscovery,
