@@ -25,7 +25,7 @@ import spotube.composeapp.generated.resources.welcome_lets_go
 import spotube.composeapp.generated.resources.welcome_next
 import spotube.composeapp.generated.resources.welcome_step_guide
 import spotube.composeapp.generated.resources.welcome_step_plugins
-import spotube.composeapp.generated.resources.welcome_step_support
+import spotube.composeapp.generated.resources.spottyfly_credits_step
 import spotube.composeapp.generated.resources.welcome_step_welcome
 
 /** Order matches the 5 onboarding pages. */
@@ -39,7 +39,7 @@ internal val welcomePrimaryLabels: List<StringResource> = listOf(
 /** Short labels for the step switcher. Order matches the 5 onboarding pages. */
 internal val welcomeStepLabels: List<StringResource> = listOf(
     Res.string.welcome_step_welcome,
-    Res.string.welcome_step_support,
+    Res.string.spottyfly_credits_step,
     Res.string.settings_section_appearance,
     Res.string.welcome_step_plugins,
     Res.string.welcome_step_guide)

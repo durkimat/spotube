@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.welcome
 
 
+import org.spotube.spotube.spottyfly.SpottyFlyCreditsPage
 import org.spotube.millennium.composables.MillenniumButton
 import org.spotube.millennium.composables.MillenniumButtonStyle
 import org.spotube.millennium.composables.MillenniumCard
@@ -52,7 +53,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.spotube.spotube.core.ui.component.ApplicationMainBar
 import org.spotube.spotube.modules.welcome.pages.AppearancePage
 import org.spotube.spotube.modules.welcome.pages.BrandingPage
-import org.spotube.spotube.modules.welcome.pages.DonationPage
 import org.spotube.spotube.modules.welcome.pages.HowItWorksPage
 import org.spotube.spotube.modules.welcome.pages.PluginsPage
 import org.spotube.spotube.resources.iconsax.Iconsax
@@ -156,10 +156,7 @@ private fun WelcomeStepSwitcher(
         when (index) {
             0 -> BrandingPage(contentPadding = pagePadding)
 
-            1 -> DonationPage(
-                donations = state.donations,
-                onDonate = viewModel::openDonation,
-                contentPadding = pagePadding)
+            1 -> SpottyFlyCreditsPage(contentPadding = pagePadding)
 
             2 -> AppearancePage()
 

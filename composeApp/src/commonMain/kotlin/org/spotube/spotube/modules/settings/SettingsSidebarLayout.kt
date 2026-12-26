@@ -18,9 +18,8 @@
 package org.spotube.spotube.modules.settings
 
 
-import org.spotube.spotube.spottyfly.spottyFlySettingsSection
-import spotube.composeapp.generated.resources.spottyfly_settings_ours
-import spotube.composeapp.generated.resources.spottyfly_settings_spotube
+import org.spotube.spotube.spottyfly.spottyFlyDataSection
+import org.spotube.spotube.spottyfly.spottyFlyAboutSection
 import org.spotube.spotube.core.ui.theming.appPanelBrush
 import org.spotube.millennium.composables.MillenniumCircularProgress
 import org.spotube.spotube.core.ui.theming.AppIcon
@@ -71,12 +70,9 @@ import org.spotube.spotube.core.navigation.NavigationCommands
 import org.spotube.spotube.modules.blacklist.BlacklistContent
 import org.spotube.spotube.modules.plugin.PluginScreenContent
 import org.spotube.spotube.modules.settings.sections.appearanceSection
-import org.spotube.spotube.modules.settings.sections.cacheSection
 import org.spotube.spotube.modules.settings.sections.desktopSection
-import org.spotube.spotube.modules.settings.sections.downloadsSection
 import org.spotube.spotube.modules.settings.sections.languageRegionSection
 import org.spotube.spotube.modules.settings.sections.playbackSection
-import org.spotube.spotube.modules.settings.sections.supportSection
 import org.spotube.spotube.modules.settings.sections.SettingsPageTitle
 import org.spotube.spotube.modules.shell.LocalAppShellBottomInset
 import org.spotube.spotube.resources.iconsax.Iconsax
@@ -96,18 +92,17 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import spotube.composeapp.generated.resources.Res
+import spotube.composeapp.generated.resources.spottyfly_data_title
+import spotube.composeapp.generated.resources.spottyfly_about_title
 import spotube.composeapp.generated.resources.common_close
 import spotube.composeapp.generated.resources.settings_blacklist_title
 import spotube.composeapp.generated.resources.settings_screen_title
 import spotube.composeapp.generated.resources.settings_section_appearance
-import spotube.composeapp.generated.resources.settings_section_caching
 import spotube.composeapp.generated.resources.settings_section_desktop
-import spotube.composeapp.generated.resources.settings_section_downloads
 import spotube.composeapp.generated.resources.settings_section_jam
 import spotube.composeapp.generated.resources.settings_section_language_region
 import spotube.composeapp.generated.resources.settings_section_playback
 import spotube.composeapp.generated.resources.settings_section_plugins
-import spotube.composeapp.generated.resources.settings_section_support
 
 private val SettingsSidebarWidth = 236.dp
 
@@ -120,17 +115,15 @@ private val SettingsSidebarWidth = 236.dp
 internal enum class SettingsTab(
     val titleRes: StringResource,
     val icon: ImageVector) {
-    SpottyFly(Res.string.spottyfly_settings_ours, Iconsax.IconsaxMusicPlay),
     Plugins(Res.string.settings_section_plugins, Iconsax.IconsaxBoxAdd),
     LanguageRegion(Res.string.settings_section_language_region, Iconsax.IconsaxLanguageSquare),
     Appearance(Res.string.settings_section_appearance, Iconsax.IconsaxColorSwatch),
     Playback(Res.string.settings_section_playback, Iconsax.IconsaxMusicPlay),
     Blacklist(Res.string.settings_blacklist_title, Iconsax.IconsaxForbidden),
     GroupJam(Res.string.settings_section_jam, Iconsax.IconsaxSoundTwotone),
-    Caching(Res.string.settings_section_caching, Iconsax.IconsaxDocumentDownload),
-    Downloads(Res.string.settings_section_downloads, Iconsax.IconsaxDirectboxReceive),
+    Data(Res.string.spottyfly_data_title, Iconsax.IconsaxDirectboxReceive),
     Desktop(Res.string.settings_section_desktop, Iconsax.IconsaxImportArrow2),
-    Support(Res.string.settings_section_support, Iconsax.IconsaxHeart2),
+    About(Res.string.spottyfly_about_title, Iconsax.IconsaxHeart2),
 }
 
 /**
@@ -257,13 +250,6 @@ private fun SettingsSidebar(
             )
         }
         items(tabs, key = { it.name }) { tab ->
-            // Everything after our own page is Spotube's.
-            if (tab == SettingsTab.Plugins) Text(
-                stringResource(Res.string.spottyfly_settings_spotube),
-                style = AppTheme.typography.labelMedium,
-                color = AppTheme.colors.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
-            )
             MillenniumSidebarItem(
                 label = stringResource(tab.titleRes),
                 onClick = { onSelect(tab) },
@@ -313,8 +299,6 @@ internal fun SettingsTabContent(
                             .verticalScrollbar(contentListState),
                         contentPadding = contentPadding) {
                         when (tab) {
-                            SettingsTab.SpottyFly -> spottyFlySettingsSection()
-
                             SettingsTab.LanguageRegion ->
                                 languageRegionSection(settings, settingsViewModel, includeHeader = false)
 
@@ -330,20 +314,12 @@ internal fun SettingsTabContent(
                                     includeBlacklist = false,
                                     includeHeader = false)
 
-                            SettingsTab.Caching ->
-                                cacheSection(settings, settingsViewModel, includeHeader = false)
-
-                            SettingsTab.Downloads ->
-                                downloadsSection(settings, settingsViewModel, includeHeader = false)
+                            SettingsTab.Data -> spottyFlyDataSection(settings, settingsViewModel)
 
                             SettingsTab.Desktop ->
                                 desktopSection(settings, settingsViewModel, includeHeader = false)
 
-                            SettingsTab.Support ->
-                                supportSection(
-                                    settings = settings,
-                                    settingsViewModel = settingsViewModel,
-                                    includeHeader = false)
+                            SettingsTab.About -> spottyFlyAboutSection()
                         }
                     }
                 }

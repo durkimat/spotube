@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.settings.sections
 
 
+import org.spotube.spotube.spottyfly.spottyFlyPlaybackSection
 import org.spotube.spotube.spottyfly.SPOTTYFLY_LEVELS
 import org.spotube.spotube.core.audioplayer.crossfade.CROSSFADE_MAX_SECONDS
 import org.spotube.spotube.modules.settings.components.StepSliderSettingCard
@@ -271,6 +272,8 @@ internal fun LazyListScope.playbackSection(
     if (includeHeader) {
         settingsSectionHeader(Res.string.settings_section_playback)
     }
+    // SpottyFly: offline mode, quality and song information.
+    spottyFlyPlaybackSection()
     settingsSectionCard(items = cards)
 }
 

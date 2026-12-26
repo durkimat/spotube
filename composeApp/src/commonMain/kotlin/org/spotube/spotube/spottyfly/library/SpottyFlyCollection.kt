@@ -179,6 +179,10 @@ class SpottyFlyCollection(
             library.albums.asSequence().flatMap { it.tracks }
         ).map { it.id }.distinct().count()
 
+    /** How much room the saved details of one library take. */
+    fun sizeOnDisk(sourceId: String): Long =
+        runCatching { fileSystem.metadataOrNull(fileFor(sourceId))?.size }.getOrNull() ?: 0L
+
     private fun fileFor(sourceId: String): Path =
         directory / "${sourceId.encodeUtf8().sha256().hex().take(16)}.json"
 
