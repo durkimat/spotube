@@ -136,6 +136,14 @@ import okio.Path
 import kotlinx.coroutines.flow.collect
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.compose.koinInject
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import org.spotube.spotube.spottyfly.SpottyFlyPrefs
+import org.spotube.spotube.spottyfly.SpottyFlyAssistantFields
+import org.spotube.spotube.modules.settings.components.SettingCardItem
+import spotube.composeapp.generated.resources.spottyfly_assistant_speakers
+import spotube.composeapp.generated.resources.spottyfly_assistant_speakers_help
 import spotube.composeapp.generated.resources.Res
 import spotube.composeapp.generated.resources.plugin_info_abilities
 import spotube.composeapp.generated.resources.plugin_info_api_version
@@ -175,6 +183,27 @@ import spotube.composeapp.generated.resources.settings_plugins_default_ability_t
 import spotube.composeapp.generated.resources.settings_plugins_no_plugins
 import spotube.composeapp.generated.resources.settings_plugins_no_selection
 import spotube.composeapp.generated.resources.settings_plugins_plugin_content_description
+
+private const val FOLD_INSTALLED = "plugins_installed"
+private const val FOLD_DISCOVER = "plugins_discover"
+
+private fun PluginEntry.isMusicAssistant() =
+    name.contains("Music Assistant", ignoreCase = true) || repository.contains("plugin-music-assistant")
+
+@Composable
+private fun SpottyFlyAssistantSheet(onDismiss: () -> Unit) {
+    AdaptiveDialogBottomSheet(
+        onDismiss = onDismiss,
+        title = { PluginDialogTitle(stringResource(Res.string.spottyfly_assistant_speakers)) },
+        dialogTitle = stringResource(Res.string.spottyfly_assistant_speakers),
+        actions = {
+            PluginDialogActions(
+                secondaryLabel = stringResource(Res.string.common_close),
+                onSecondary = onDismiss)
+        }) {
+        PluginDialogBody { PluginPanel { SpottyFlyAssistantFields() } }
+    }
+}
 
 @Composable
 fun PluginScreen(
@@ -227,6 +256,15 @@ internal fun PluginScreenContent(
     ) { file ->
         viewModel.onFileSelected(file)
     }
+
+    // SpottyFly: sections fold, except on the welcome pages and while the tutorial points at them.
+    val prefs: SpottyFlyPrefs = koinInject()
+    val folds by prefs.folds.collectAsStateWithLifecycle()
+    val unfolded = onboarding || tutorialState?.step != null
+    val installedOpen = unfolded || FOLD_INSTALLED !in folds
+    val discoverOpen = unfolded || FOLD_DISCOVER in folds
+    var assistantShown by remember { mutableStateOf(false) }
+    if (assistantShown) SpottyFlyAssistantSheet { assistantShown = false }
 
     val state = uiState
     if (state is PluginUiState.Data) {
@@ -376,12 +414,15 @@ internal fun PluginScreenContent(
                                     },
                                     onLogin = viewModel::login,
                                     onLogout = viewModel::logout,
-                                    onConfigure = viewModel::configurePlugin)
+                                    onConfigure = viewModel::configurePlugin,
+                                    unfolded = unfolded)
                             }
 
                             item {
                                 PluginSectionHeader(
                                     title = stringResource(Res.string.plugin_installed_title),
+                                    open = installedOpen,
+                                    onToggle = { prefs.toggleFold(FOLD_INSTALLED) },
                                     action = {
                                         MillenniumButton(
                                             onClick = { viewModel.showInstallSheet() },
@@ -404,7 +445,7 @@ internal fun PluginScreenContent(
                                     })
                             }
 
-                            item {
+                            if (installedOpen) item {
                                 PluginListPanel {
                                     if (data.plugins.isEmpty()) {
                                         Column(
@@ -430,6 +471,14 @@ internal fun PluginScreenContent(
                                             onInfo = { viewModel.showPluginInfo(item.plugin) },
                                             onRemove = { viewModel.removePlugin(item.plugin) })
                                     }
+                                    // Without the Music Assistant plugin, its speakers still need somewhere to be set up.
+                                    if (!onboarding && data.plugins.none { it.plugin.isMusicAssistant() }) {
+                                        PluginRowSeparator()
+                                        SettingCardItem(
+                                            title = stringResource(Res.string.spottyfly_assistant_speakers),
+                                            subtitle = stringResource(Res.string.spottyfly_assistant_speakers_help),
+                                            onClick = { assistantShown = true })
+                                    }
                                 }
                             }
                         }
@@ -437,6 +486,8 @@ internal fun PluginScreenContent(
                             item {
                                 PluginSectionHeader(
                                     title = stringResource(Res.string.welcome_plugins_discover),
+                                    open = discoverOpen,
+                                    onToggle = if (onboarding) null else ({ prefs.toggleFold(FOLD_DISCOVER) }),
                                     action = if (onboarding) {
                                         {
                                             MillenniumButton(
@@ -447,7 +498,7 @@ internal fun PluginScreenContent(
                                         }
                                     } else null)
                             }
-                            if (data.discover.isLoading) {
+                            if (discoverOpen && data.discover.isLoading) {
                                 item {
                                     Box(
                                         Modifier.fillMaxWidth().padding(16.dp),
@@ -457,7 +508,7 @@ internal fun PluginScreenContent(
                                     }
                                 }
                             }
-                            if (onboarding && data.discover.isInitialLoaded && !data.discover.isLoading && data.discover.repos.isEmpty() && data.discover.error == null) {
+                            if (discoverOpen && onboarding && data.discover.isInitialLoaded && !data.discover.isLoading && data.discover.repos.isEmpty() && data.discover.error == null) {
                                 item {
                                     Text(
                                         stringResource(Res.string.welcome_plugins_discovery_empty),
@@ -472,7 +523,7 @@ internal fun PluginScreenContent(
                                 else -> data.discover.repos.firstOrNull()?.id
                             }
                             itemsIndexed(
-                                data.discover.repos.chunked(discoverColumns),
+                                if (discoverOpen) data.discover.repos.chunked(discoverColumns) else emptyList(),
                                 key = { _, row -> row.first().id }
                             ) { _, row ->
                                 Row(
@@ -501,7 +552,7 @@ internal fun PluginScreenContent(
                                 }
                             }
 
-                            if (data.discover.isLoadingMore) {
+                            if (discoverOpen && data.discover.isLoadingMore) {
                                 item {
                                     Box(
                                         modifier = Modifier
@@ -514,7 +565,7 @@ internal fun PluginScreenContent(
                                 }
                             }
 
-                            data.discover.error?.let { error ->
+                            data.discover.error?.takeIf { discoverOpen }?.let { error ->
                                 item {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(
@@ -801,7 +852,19 @@ private fun PluginInfoDialog(
                 }
             }
 
-            PluginSupportSection(supportText = supportText, isLoading = isLoadingSupport)
+            // SpottyFly: the speakers are set up from the plugin they belong with.
+            if (plugin.isMusicAssistant()) PluginPanel {
+                Column {
+                    Text(
+                        stringResource(Res.string.spottyfly_assistant_speakers),
+                        Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp),
+                        style = AppTheme.typography.titleSmall)
+                    SpottyFlyAssistantFields()
+                }
+            }
+
+            // SpottyFly: nothing to show for a plugin that asks for nothing.
+            if (!supportText.isNullOrBlank()) PluginSupportSection(supportText = supportText, isLoading = isLoadingSupport)
 
             PluginPanel {
                 Column(

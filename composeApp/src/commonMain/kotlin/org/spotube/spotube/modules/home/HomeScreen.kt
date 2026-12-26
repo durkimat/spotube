@@ -87,14 +87,11 @@ import org.spotube.spotube.modules.shell.ConnectStatusBanner
 import org.spotube.spotube.resources.iconsax.IconsaxSoundTwotone
 import org.spotube.spotube.getPlatform
 import org.spotube.spotube.modules.shell.LocalAppShellBottomInset
-import org.spotube.spotube.modules.support.LocalSupportPrompt
 import org.spotube.spotube.resources.iconsax.Iconsax
-import org.spotube.spotube.resources.iconsax.IconsaxHeart2
 import org.spotube.spotube.resources.iconsax.IconsaxMirroringScreen
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import spotube.composeapp.generated.resources.Res
-import spotube.composeapp.generated.resources.support_button_label
 import spotube.composeapp.generated.resources.devices_title
 import spotube.composeapp.generated.resources.home_title_browse
 import spotube.composeapp.generated.resources.jam_screen_title
@@ -108,7 +105,6 @@ import spotube.composeapp.generated.resources.cookie_regular
 @Composable
 fun HomeScreen(viewModel: HomeScreenViewModel) {
     val navigationCommands = koinInject<NavigationCommands>()
-    val openSupport = LocalSupportPrompt.current
     // AppSidebar (which holds the Jam/Devices tabs) only appears at Expanded+; show the
     // top-bar actions whenever the sidebar is absent so Medium-width screens don't lose them (#3273).
     val isSmallScreen = currentWindowWidthBreakpoint() isBelow WindowBreakpoints.Expanded
@@ -189,16 +185,6 @@ fun HomeScreen(viewModel: HomeScreenViewModel) {
                         AppIcon(
                             imageVector = Iconsax.IconsaxSoundTwotone,
                             contentDescription = stringResource(Res.string.jam_screen_title)
-                        )
-                    }
-                    val supportLabel = stringResource(Res.string.support_button_label)
-                    MillenniumIconButton(
-                        onClick = openSupport,
-                        style = MillenniumIconButtonStyle.Quiet
-                    ) {
-                        AppIcon(
-                            imageVector = Iconsax.IconsaxHeart2,
-                            contentDescription = supportLabel
                         )
                     }
                 }

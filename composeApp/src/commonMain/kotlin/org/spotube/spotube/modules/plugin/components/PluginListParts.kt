@@ -17,6 +17,10 @@
 
 package org.spotube.spotube.modules.plugin.components
 
+import compose.icons.feathericons.ChevronUp
+import compose.icons.feathericons.ChevronDown
+import compose.icons.FeatherIcons
+import androidx.compose.foundation.clickable
 import org.spotube.spotube.core.ui.theming.appBevelBrush
 import org.spotube.spotube.core.ui.theming.appPanelBrush
 import androidx.compose.foundation.background
@@ -65,10 +69,14 @@ internal val PluginRowCompactWidth = 520.dp
 internal fun PluginSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
-    action: (@Composable () -> Unit)? = null) {
+    action: (@Composable () -> Unit)? = null,
+    /** SpottyFly: set when the section under this heading can be folded away. */
+    open: Boolean = true,
+    onToggle: (() -> Unit)? = null) {
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .let { if (onToggle == null) it else it.clickable(onClick = onToggle) }
             .padding(start = 4.dp, end = 4.dp, top = 20.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -81,6 +89,9 @@ internal fun PluginSectionHeader(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis)
         action?.invoke()
+        if (onToggle != null) AppIcon(
+            if (open) FeatherIcons.ChevronUp else FeatherIcons.ChevronDown, null,
+            Modifier.size(22.dp), tint = AppTheme.colors.onSurfaceVariant)
     }
 }
 

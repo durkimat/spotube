@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.settings
 
+import org.spotube.spotube.spottyfly.SpottyFlyInterfaceSwitch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,6 +69,7 @@ fun ThemeSettingsScreen(onboarding: Boolean = false) {
                 settings?.let { current ->
                     item { SettingsSectionLabel(Res.string.settings_theme_title) }
                     settingsSectionCard(items = listOf { ThemeModeCard(current, settingsViewModel) })
+                    if (!onboarding) settingsSectionCard(items = listOf { SpottyFlyInterfaceSwitch() })
                 }
                 item { ThemesPanel() }
             }

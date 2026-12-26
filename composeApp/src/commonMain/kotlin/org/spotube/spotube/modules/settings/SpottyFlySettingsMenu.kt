@@ -64,23 +64,20 @@ internal fun SettingsBlockTitle(title: StringResource) {
 }
 
 private val blocks = listOf(
-    listOf(SettingsTab.SpottyFly),
     listOf(SettingsTab.Plugins, SettingsTab.Appearance, SettingsTab.Playback),
-    listOf(SettingsTab.Downloads, SettingsTab.Caching, SettingsTab.LanguageRegion),
-    listOf(SettingsTab.GroupJam, SettingsTab.Blacklist, SettingsTab.Support),
+    listOf(SettingsTab.Data, SettingsTab.LanguageRegion),
+    listOf(SettingsTab.GroupJam, SettingsTab.Blacklist, SettingsTab.About),
 )
 
 private fun about(tab: SettingsTab) = when (tab) {
-    SettingsTab.SpottyFly -> Res.string.spottyfly_settings_about_own
     SettingsTab.Plugins -> Res.string.spottyfly_settings_about_plugins
     SettingsTab.Appearance -> Res.string.spottyfly_settings_about_appearance
     SettingsTab.Playback -> Res.string.spottyfly_settings_about_playback
-    SettingsTab.Downloads -> Res.string.spottyfly_settings_about_downloads
-    SettingsTab.Caching -> Res.string.spottyfly_settings_about_caching
+    SettingsTab.Data -> Res.string.spottyfly_settings_about_data
     SettingsTab.LanguageRegion -> Res.string.spottyfly_settings_about_language
     SettingsTab.GroupJam -> Res.string.spottyfly_settings_about_jam
     SettingsTab.Blacklist -> Res.string.spottyfly_settings_about_blacklist
-    else -> Res.string.spottyfly_settings_about_support
+    else -> Res.string.spottyfly_settings_about_about
 }
 
 /** SpottyFly's settings on a phone: a short menu of blocks, each row opening its own page. */

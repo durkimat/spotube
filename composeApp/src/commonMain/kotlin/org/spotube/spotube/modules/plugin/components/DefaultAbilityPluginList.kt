@@ -89,6 +89,9 @@ import org.spotube.spotube.modules.plugin.AbilitySelection
 import org.spotube.spotube.modules.plugin.PluginAbility
 import org.spotube.spotube.modules.plugin.PluginListItem
 import org.spotube.spotube.spottyfly.SpottyFlyOrderedSources
+import org.spotube.spotube.spottyfly.SpottyFlyPrefs
+import org.koin.compose.koinInject
+import androidx.compose.runtime.collectAsState
 import org.spotube.spotube.modules.plugin.PluginEntry
 import org.spotube.spotube.resources.iconsax.Iconsax
 import org.spotube.spotube.resources.iconsax.IconsaxArrowDown4
@@ -173,7 +176,11 @@ internal fun DefaultAbilityPluginList(
     onLogout: (PluginEntry) -> Unit,
     onConfigure: (PluginEntry) -> Unit,
     modifier: Modifier = Modifier,
-    installed: List<PluginListItem> = emptyList()) {
+    installed: List<PluginListItem> = emptyList(),
+    /** SpottyFly: show every list open, for the welcome pages and the tutorial. */
+    unfolded: Boolean = false) {
+    val prefs: SpottyFlyPrefs = koinInject()
+    val folds by prefs.folds.collectAsState()
     // SpottyFly: scrobbling reports what you play and supplies nothing, so it gets a panel of its
     // own, apart from the sources.
     val (scrobble, sources) = selections.partition { it.ability == PluginAbility.SCROBBLE }
@@ -184,7 +191,11 @@ internal fun DefaultAbilityPluginList(
                     if (index > 0) PluginRowSeparator()
                     // SpottyFly: libraries are combined and music and lyrics sources back each other up, in order.
                     if (selection.ability != PluginAbility.SCROBBLE && selection.plugins.isNotEmpty()) {
-                        SpottyFlyOrderedSources(selection.ability, installed, onLogin)
+                        val key = "sources_${selection.ability.name}"
+                        SpottyFlyOrderedSources(
+                            selection.ability, installed, onLogin,
+                            open = unfolded || key in folds,
+                            onToggle = { prefs.toggleFold(key) })
                     } else DefaultAbilityPluginRow(
                         selection = selection,
                         onSelected = { onSelected(selection.ability, it) },

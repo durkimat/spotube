@@ -27,6 +27,22 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
         _enabled.value = value
     }
 
+    private val foldFile = dir / "folded_sections"
+    private val _folds = MutableStateFlow(
+        if (fileSystem.exists(foldFile)) fileSystem.read(foldFile) { readUtf8() }.lines().filter { it.isNotBlank() }.toSet()
+        else emptySet()
+    )
+
+    /** The sections the user has folded or unfolded away from how they start. */
+    val folds: StateFlow<Set<String>> = _folds.asStateFlow()
+
+    fun toggleFold(key: String) {
+        val next = _folds.value.let { if (key in it) it - key else it + key }
+        fileSystem.createDirectories(dir)
+        fileSystem.write(foldFile) { writeUtf8(next.joinToString("\n")) }
+        _folds.value = next
+    }
+
     private val mobile = dir / "download_on_mobile_data"
     private val _mobileDownloads = MutableStateFlow(fileSystem.exists(mobile))
 

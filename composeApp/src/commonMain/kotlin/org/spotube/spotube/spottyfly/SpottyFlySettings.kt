@@ -10,6 +10,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import org.spotube.millennium.theme.MillenniumTheme
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
+import compose.icons.FeatherIcons
+import compose.icons.feathericons.ChevronDown
+import compose.icons.feathericons.ChevronUp
+import org.spotube.spotube.core.ui.theming.AppIcon
 import org.jetbrains.compose.resources.StringResource
 import org.spotube.spotube.modules.settings.components.TextInputSettingCard
 import org.spotube.spotube.core.ui.theming.AppTheme
@@ -43,28 +52,22 @@ import org.koin.compose.koinInject
 import org.spotube.spotube.modules.settings.components.SwitchSettingCard
 import org.spotube.spotube.modules.settings.sections.settingsSectionCard
 
-/** The way back once the standard interface is in use. */
-internal fun LazyListScope.spottyFlySettingsSection() {
+/** Switches between SpottyFly's interface and the standard one. Kept with the themes, both ways. */
+@Composable
+internal fun SpottyFlyInterfaceSwitch(prefs: SpottyFlyPrefs = koinInject()) {
+    val enabled by prefs.enabled.collectAsState()
+    SwitchSettingCard(
+        title = stringResource(Res.string.spottyfly_setting_title),
+        subtitle = stringResource(Res.string.spottyfly_setting_subtitle),
+        checked = enabled,
+        onCheckedChange = prefs::setEnabled,
+    )
+}
+
+/** SpottyFly's own playback choices, at the head of the playback settings. */
+internal fun LazyListScope.spottyFlyPlaybackSection() {
     settingsSectionCard(
         items = listOf({
-            val prefs: SpottyFlyPrefs = koinInject()
-            val enabled by prefs.enabled.collectAsState()
-            SwitchSettingCard(
-                title = stringResource(Res.string.spottyfly_setting_title),
-                subtitle = stringResource(Res.string.spottyfly_setting_subtitle),
-                checked = enabled,
-                onCheckedChange = prefs::setEnabled,
-            )
-        }, {
-            val prefs: SpottyFlyPrefs = koinInject()
-            val mobile by prefs.mobileDownloads.collectAsState()
-            SwitchSettingCard(
-                title = stringResource(Res.string.spottyfly_mobile_title),
-                subtitle = stringResource(Res.string.spottyfly_mobile_subtitle),
-                checked = mobile,
-                onCheckedChange = prefs::setMobileDownloads,
-            )
-        }, {
             val prefs: SpottyFlyPrefs = koinInject()
             val offline by prefs.offline.collectAsState()
             SwitchSettingCard(
@@ -73,58 +76,48 @@ internal fun LazyListScope.spottyFlySettingsSection() {
                 checked = offline,
                 onCheckedChange = prefs::setOffline,
             )
-        }, {
-            val prefs: SpottyFlyPrefs = koinInject()
-            val info by prefs.onlineInfo.collectAsState()
-            SwitchSettingCard(
-                title = stringResource(Res.string.spottyfly_info_title),
-                subtitle = stringResource(Res.string.spottyfly_info_help),
-                checked = info,
-                onCheckedChange = prefs::setOnlineInfo,
-            )
-        })
-    )
-    settingsSectionCard(items = listOf({ OrderedSources(PluginAbility.AUDIO) }))
-    settingsSectionCard(
-        items = listOf(
-            { QualityChoice(0, stringResource(Res.string.spottyfly_quality_wifi)) },
+        }, { QualityChoice(0, stringResource(Res.string.spottyfly_quality_wifi)) },
             { QualityChoice(1, stringResource(Res.string.spottyfly_quality_mobile)) },
-            { QualityChoice(2, stringResource(Res.string.spottyfly_quality_downloads)) },
+            {
+                val prefs: SpottyFlyPrefs = koinInject()
+                val info by prefs.onlineInfo.collectAsState()
+                SwitchSettingCard(
+                    title = stringResource(Res.string.spottyfly_info_title),
+                    subtitle = stringResource(Res.string.spottyfly_info_help),
+                    checked = info,
+                    onCheckedChange = prefs::setOnlineInfo,
+                )
+            })
+    )
+}
+
+/** Where to find the server whose speakers can be played on. */
+@Composable
+internal fun SpottyFlyAssistantFields(prefs: SpottyFlyPrefs = koinInject()) {
+    val server by prefs.musicAssistant.collectAsState()
+    Column {
+        TextInputSettingCard(
+            title = stringResource(Res.string.spottyfly_assistant_address),
+            subtitle = server.first.ifBlank { stringResource(Res.string.spottyfly_assistant_address_help) },
+            value = server.first,
+            onValueSaved = { prefs.setMusicAssistant(it, prefs.musicAssistant.value.second) },
+            placeholder = "192.168.1.10",
         )
-    )
-    settingsSectionCard(
-        items = listOf({ SpottyFlyUpdateStatus() }, { SpottyFlyLogRow() })
-    )
-    settingsSectionCard(
-        items = listOf({
-            val prefs: SpottyFlyPrefs = koinInject()
-            val server by prefs.musicAssistant.collectAsState()
-            TextInputSettingCard(
-                title = stringResource(Res.string.spottyfly_assistant_address),
-                subtitle = server.first.ifBlank { stringResource(Res.string.spottyfly_assistant_address_help) },
-                value = server.first,
-                onValueSaved = { prefs.setMusicAssistant(it, prefs.musicAssistant.value.second) },
-                placeholder = "192.168.1.10",
-            )
-        }, {
-            val prefs: SpottyFlyPrefs = koinInject()
-            val server by prefs.musicAssistant.collectAsState()
-            TextInputSettingCard(
-                title = stringResource(Res.string.spottyfly_assistant_token),
-                subtitle = stringResource(
-                    if (server.second.isBlank()) Res.string.spottyfly_assistant_token_help
-                    else Res.string.spottyfly_assistant_token_saved
-                ),
-                value = server.second,
-                onValueSaved = { prefs.setMusicAssistant(prefs.musicAssistant.value.first, it) },
-            )
-        })
-    )
+        TextInputSettingCard(
+            title = stringResource(Res.string.spottyfly_assistant_token),
+            subtitle = stringResource(
+                if (server.second.isBlank()) Res.string.spottyfly_assistant_token_help
+                else Res.string.spottyfly_assistant_token_saved
+            ),
+            value = server.second,
+            onValueSaved = { prefs.setMusicAssistant(prefs.musicAssistant.value.first, it) },
+        )
+    }
 }
 
 /** Saves what the app has noted down, for finding out why something went wrong. */
 @Composable
-private fun SpottyFlyLogRow() {
+internal fun SpottyFlyLogRow() {
     val log: SpottyFlyLog = koinInject()
     val scope = rememberCoroutineScope()
     var saved by remember { mutableStateOf<Boolean?>(null) }
@@ -148,16 +141,17 @@ private fun SpottyFlyLogRow() {
     ) { saver.launch(suggestedName = "spottyfly-log", defaultExtension = "txt") }
 }
 
-/** The ordered sources on the plugins page, with a sign-in button for any that still needs one. */
+/** The ordered sources on the plugins page, folded away, with a sign-in button for any that needs one. */
 @Composable
 internal fun SpottyFlyOrderedSources(
     ability: PluginAbility,
     installed: List<PluginListItem>,
     onLogin: (PluginEntry) -> Unit,
+    open: Boolean,
+    onToggle: () -> Unit,
 ) {
     Column {
-        OrderedSources(ability)
-        if (ability == PluginAbility.METADATA) LibraryState()
+        OrderedSources(ability, open, onToggle)
         val prefs: SpottyFlyPrefs = koinInject()
         val on = when (ability) {
             PluginAbility.LYRICS -> prefs.lyricsSources
@@ -206,7 +200,7 @@ private fun LibraryState(collection: SpottyFlyCollection = koinInject(), plugins
 
 /** The sources for the library, music or lyrics, dragged into order of preference. */
 @Composable
-private fun OrderedSources(ability: PluginAbility) {
+private fun OrderedSources(ability: PluginAbility, open: Boolean, onToggle: () -> Unit) {
     val lyrics = ability == PluginAbility.LYRICS
     val library = ability == PluginAbility.METADATA
     val prefs: SpottyFlyPrefs = koinInject()
@@ -255,22 +249,24 @@ private fun OrderedSources(ability: PluginAbility) {
     }
 
     Column {
-        Text(
-            stringResource(when {
+        SpottyFlyFoldHeader(
+            title = stringResource(when {
                 library -> Res.string.spottyfly_library_title
                 lyrics -> Res.string.spottyfly_lyrics_title
                 else -> Res.string.spottyfly_sources_title
             }),
-            Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
-            style = AppTheme.typography.titleSmall,
+            summary = if (open) null else rows.filter { it.on }.mapNotNull { row -> installed.firstOrNull { it.id == row.id }?.name }.joinToString(", "),
+            open = open,
+            onToggle = onToggle,
         )
+        if (!open) return@Column
         Text(
             stringResource(when {
                 library -> Res.string.spottyfly_library_help
                 lyrics -> Res.string.spottyfly_lyrics_help
                 else -> Res.string.spottyfly_sources_help
             }),
-            Modifier.padding(16.dp),
+            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             style = AppTheme.typography.bodySmall,
             color = AppTheme.colors.onSurfaceVariant,
         )
@@ -290,11 +286,36 @@ private fun OrderedSources(ability: PluginAbility) {
                 },
             )
         }
+        if (library) LibraryState()
+    }
+}
+
+/** A heading that opens and shuts what is under it. */
+@Composable
+internal fun SpottyFlyFoldHeader(title: String, summary: String?, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = AppTheme.typography.titleSmall)
+            if (!summary.isNullOrBlank()) Text(
+                summary,
+                style = AppTheme.typography.bodySmall,
+                color = AppTheme.colors.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        AppIcon(
+            if (open) FeatherIcons.ChevronUp else FeatherIcons.ChevronDown, null,
+            Modifier.size(20.dp), tint = AppTheme.colors.onSurfaceVariant,
+        )
     }
 }
 
 @Composable
-private fun QualityChoice(at: Int, title: String) {
+internal fun QualityChoice(at: Int, title: String) {
     val prefs: SpottyFlyPrefs = koinInject()
     val levels by prefs.levels.collectAsState()
     val names = mapOf(
@@ -310,14 +331,4 @@ private fun QualityChoice(at: Int, title: String) {
         optionLabel = { names.getValue(it) },
         onOptionSelected = { prefs.setLevel(at, it) },
     )
-}
-
-/** The large heading that says whose settings follow. */
-internal fun LazyListScope.settingsAreaTitle(title: StringResource, help: StringResource) {
-    item {
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
-            Words(stringResource(title), 22, weight = FontWeight.ExtraBold)
-            Words(stringResource(help), 13, color = MillenniumTheme.colors.muted, lines = 2)
-        }
-    }
 }

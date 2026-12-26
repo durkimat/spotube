@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.settings.sections
 
+import org.spotube.spotube.spottyfly.SpottyFlyInterfaceSwitch
 import org.spotube.millennium.composables.MillenniumDialogHeader
 import org.spotube.millennium.composables.MillenniumDialogTitle
 import org.spotube.millennium.composables.MillenniumDialogClose
@@ -105,12 +106,14 @@ internal fun LazyListScope.appearanceSection(
                     },
                     onClick = { themesPageNavigation.navigateTo(Routes.ThemeSettings) })
             })
+        settingsSectionCard(items = listOf { SpottyFlyInterfaceSwitch() })
         return
     }
     if (includeHeader) {
         settingsSectionHeader(Res.string.settings_section_appearance)
     }
     settingsSectionCard(items = listOf { ThemeModeCard(settings, settingsViewModel) })
+    settingsSectionCard(items = listOf { SpottyFlyInterfaceSwitch() })
     item { ThemesPanel() }
 }
 

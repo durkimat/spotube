@@ -18,8 +18,8 @@
 package org.spotube.spotube.modules.settings
 
 
-import org.spotube.spotube.spottyfly.settingsAreaTitle
-import org.spotube.spotube.spottyfly.spottyFlySettingsSection
+import org.spotube.spotube.spottyfly.spottyFlyDataSection
+import org.spotube.spotube.spottyfly.spottyFlyAboutSection
 import com.composeunstyled.currentWindowWidthBreakpoint
 import org.spotube.millennium.adaptive.WindowBreakpoints
 import androidx.compose.foundation.layout.Box
@@ -47,14 +47,11 @@ import org.spotube.spotube.core.ui.component.ApplicationMainBar
 import org.spotube.spotube.core.ui.component.verticalScrollbar
 import spotube.composeapp.generated.resources.*
 import org.spotube.spotube.modules.settings.sections.appearanceSection
-import org.spotube.spotube.modules.settings.sections.cacheSection
 import org.spotube.spotube.modules.settings.sections.desktopSection
-import org.spotube.spotube.modules.settings.sections.downloadsSection
 import org.spotube.spotube.modules.settings.sections.jamSection
 import org.spotube.spotube.modules.settings.sections.languageRegionSection
 import org.spotube.spotube.modules.settings.sections.playbackSection
 import org.spotube.spotube.modules.settings.sections.pluginsSection
-import org.spotube.spotube.modules.settings.sections.supportSection
 import org.spotube.spotube.modules.shell.LocalAppShellBottomInset
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.jetbrains.compose.resources.stringResource
@@ -139,9 +136,6 @@ private fun CompactSettingsContent(
                 .align(Alignment.TopCenter)
                 .verticalScrollbar(listState),
             contentPadding = contentPadding) {
-            settingsAreaTitle(Res.string.spottyfly_settings_ours, Res.string.spottyfly_settings_ours_help)
-            spottyFlySettingsSection()
-            settingsAreaTitle(Res.string.spottyfly_settings_spotube, Res.string.spottyfly_settings_spotube_help)
             pluginsSection(
                 navigatorCommands = navigatorCommands)
             if (settings != null) {
@@ -160,20 +154,13 @@ private fun CompactSettingsContent(
                 jamSection(
                     settings = settings,
                     navigationCommands = navigatorCommands)
-                cacheSection(
-                    settings = settings,
-                    settingsViewModel = settingsViewModel)
-                downloadsSection(
-                    settings = settings,
-                    settingsViewModel = settingsViewModel)
+                spottyFlyDataSection(settings, settingsViewModel)
                 if (isDesktopPlatform) {
                     desktopSection(
                         settings = settings,
                         settingsViewModel = settingsViewModel)
                 }
-                supportSection(
-                    settings = settings,
-                    settingsViewModel = settingsViewModel)
+                spottyFlyAboutSection()
             }
         }
     }
