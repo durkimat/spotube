@@ -57,10 +57,16 @@ internal fun castLadder(
 interface SpottyFlyCastChoices {
     fun get(player: String): SpottyFlyCastFormat?
     fun set(player: String, format: SpottyFlyCastFormat)
+    /** The volume last chosen from here for [player], out of 100. */
+    fun level(player: String): Int?
+    fun setLevel(player: String, level: Int)
 
     class InMemory : SpottyFlyCastChoices {
         private val chosen = mutableMapOf<String, SpottyFlyCastFormat>()
         override fun get(player: String) = chosen[player]
         override fun set(player: String, format: SpottyFlyCastFormat) { chosen[player] = format }
+        private val levels = mutableMapOf<String, Int>()
+        override fun level(player: String) = levels[player]
+        override fun setLevel(player: String, level: Int) { levels[player] = level }
     }
 }

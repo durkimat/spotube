@@ -47,6 +47,7 @@ class SpottyFlyDirectSpeakers(
     private var activeId: String? = null
     private var state = SpottyFlyReceiverState.Idle
     private var volume: Int? = null
+    private var volumeTop = 100
     private var title: String? = null
     private var poll: Job? = null
     private val lock = Mutex()
@@ -107,6 +108,7 @@ class SpottyFlyDirectSpeakers(
             name = receiver.name,
             playing = active && state == SpottyFlyReceiverState.Playing,
             volume = if (active) volume else null,
+            volumeTop = if (active) volumeTop else 100,
             nowPlaying = if (active) title else null,
             kind = receiver.kind,
         )
@@ -116,7 +118,10 @@ class SpottyFlyDirectSpeakers(
     suspend fun play(id: String, song: SpottyFlySong): Boolean = lock.withLock {
         var source = song.source ?: return@withLock refused("it has no address to send")
         var type = relay.contentType(source) ?: return@withLock refused("it isn't available as one audio file")
+        val joining = renderer == null || activeId != id
         val target = open(id)
+        // Before any sound: a speaker left high for something else shouldn't blast.
+        if (joining) quieten(id, target)
         if (!target.plays(type)) {
             val copy = plainCopy(source)
             val copyType = copy?.let { relay.contentType(it) }?.takeIf(target::plays)
@@ -147,8 +152,22 @@ class SpottyFlyDirectSpeakers(
         sending = next
         send(target, next)
         volume = runCatching { target.volume() }.getOrNull()
+        volumeTop = runCatching { target.volumeTop() }.getOrDefault(100)
         watch(target)
         true
+    }
+
+    /** Turns it down to the level last used from here; never up. */
+    private suspend fun quieten(id: String, target: SpottyFlyRenderer) {
+        try {
+            val now = target.volume() ?: return
+            val most = choices.level(id) ?: FIRST_VOLUME
+            if (now > most) target.setVolume(most)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.withTag("SpottyFly").w(e) { "Couldn't set the starting volume" }
+        }
     }
 
     /** Gets the song after this one ready, so that it starts promptly. */
@@ -272,6 +291,7 @@ class SpottyFlyDirectSpeakers(
         val level = to.coerceIn(0, 100)
         renderer?.setVolume(level)
         volume = level
+        activeId?.let { choices.setLevel(it, level) }
     }
 
     suspend fun stop() = lock.withLock {

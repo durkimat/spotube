@@ -22,6 +22,8 @@ data class SpottyFlySpeaker(
     val nowPlaying: String?,
     /** How the phone reaches it, or null for one of Music Assistant's. */
     val kind: String? = null,
+    /** Where its own volume scale ends. */
+    val volumeTop: Int = 100,
 )
 
 /** What a song is called, for finding it in Music Assistant. */

@@ -44,6 +44,8 @@ interface SpottyFlyRenderer {
     suspend fun seek(positionMs: Long) = Unit
     /** 0 to 100, or null if the receiver won't say. */
     suspend fun volume(): Int?
+    /** Where its own volume scale ends. */
+    suspend fun volumeTop(): Int = 100
     suspend fun setVolume(volume: Int)
     suspend fun close()
 }

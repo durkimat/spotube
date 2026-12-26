@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.spottyfly.cast.volumeStepped
 import kotlinx.coroutines.withTimeoutOrNull
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
@@ -191,9 +192,10 @@ class SpottyFlySpeakers(
         if (isDirect(id)) direct!!.setVolume(level) else assistant.setVolume(id, level.coerceIn(0, 100))
     }
 
-    suspend fun changeVolume(by: Int) = onActive { id ->
-        val volume = state_.value.activeSpeaker?.volume ?: return@onActive
-        if (isDirect(id)) direct!!.setVolume(volume + by) else assistant.setVolume(id, volume + by)
+    suspend fun changeVolume(direction: Int) = onActive { id ->
+        val speaker = state_.value.activeSpeaker ?: return@onActive
+        val to = volumeStepped(speaker.volume ?: return@onActive, direction, speaker.volumeTop)
+        if (isDirect(id)) direct!!.setVolume(to) else assistant.setVolume(id, to)
     }
 
     private suspend fun onActive(action: suspend (String) -> Unit) {

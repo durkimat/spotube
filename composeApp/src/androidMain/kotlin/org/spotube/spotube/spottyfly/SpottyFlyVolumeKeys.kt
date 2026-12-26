@@ -9,6 +9,8 @@ import android.media.VolumeProvider
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
+import kotlin.math.abs
+import org.spotube.spotube.spottyfly.cast.volumeLadder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,9 +18,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
-
-/** How far one press of a volume button moves the speaker, out of 100. */
-private const val STEP = 4
 
 /**
  * While a speaker is in use, hands the phone's volume buttons to it, on the lock screen too. Android
@@ -28,6 +27,8 @@ class SpottyFlyVolumeKeys(private val context: Context, private val speakers: Sp
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var session: MediaSession? = null
     private var provider: VolumeProvider? = null
+    /** The levels the buttons and the system's slider move between. */
+    private var ladder = volumeLadder()
     private val route = if (Build.VERSION.SDK_INT >= 30) SpottyFlyRoute(context) else null
 
     /** The newest level asked for; only that one is worth sending. */
@@ -36,9 +37,10 @@ class SpottyFlyVolumeKeys(private val context: Context, private val speakers: Sp
     fun start() {
         scope.launch {
             speakers.state.collect { state ->
-                val volume = state.activeSpeaker?.volume
+                val speaker = state.activeSpeaker
+                val volume = speaker?.volume
                 if (state.active == null) release()
-                else if (volume != null) show(volume)
+                else if (volume != null) show(volume, volumeLadder(speaker.volumeTop))
             }
         }
         scope.launch {
@@ -47,22 +49,29 @@ class SpottyFlyVolumeKeys(private val context: Context, private val speakers: Sp
         }
     }
 
-    private fun show(volume: Int) {
+    private fun show(volume: Int, levels: List<Int>) {
+        // A different speaker may have a different scale, and a slider's length is fixed once made.
+        if (levels != ladder) {
+            release()
+            ladder = levels
+        }
+        val nearest = ladder.indices.minBy { abs(ladder[it] - volume) }
         provider?.let {
-            it.currentVolume = volume
+            it.currentVolume = nearest
             return
         }
-        val remote = object : VolumeProvider(VOLUME_CONTROL_ABSOLUTE, 100, volume) {
+        val remote = object : VolumeProvider(VOLUME_CONTROL_ABSOLUTE, ladder.lastIndex, nearest) {
+            // A held button calls this over and over, so it climbs or falls rung by rung.
             override fun onAdjustVolume(direction: Int) {
-                if (direction != 0) ask(currentVolume + STEP * direction.coerceIn(-1, 1))
+                if (direction != 0) ask(currentVolume + direction.coerceIn(-1, 1))
             }
 
             override fun onSetVolumeTo(volume: Int) = ask(volume)
 
-            private fun ask(level: Int) {
-                val to = level.coerceIn(0, 100)
+            private fun ask(rung: Int) {
+                val to = rung.coerceIn(0, ladder.lastIndex)
                 currentVolume = to
-                wanted.value = to
+                wanted.value = ladder[to]
             }
         }
         provider = remote

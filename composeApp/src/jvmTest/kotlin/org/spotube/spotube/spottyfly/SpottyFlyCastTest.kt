@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.spottyfly.cast.volumeLadder
+import org.spotube.spotube.spottyfly.cast.volumeStepped
 import org.spotube.spotube.spottyfly.cast.audioType
 import org.spotube.spotube.spottyfly.cast.spelled
 import org.spotube.spotube.spottyfly.cast.castLadder
@@ -379,7 +381,10 @@ class SpottyFlyCastTest {
     fun `radio is sent as it comes, and a part-heard episode is moved on to its place`() = server { base, _ ->
         val sent = mutableListOf<String>()
         val moved = mutableListOf<Long>()
+        val levels = mutableListOf<Int>()
         val renderer = object : SpottyFlyRenderer by FakeRenderer() {
+            // Left at 40.
+            override suspend fun setVolume(volume: Int) { levels += volume }
             override val converts = true
             override suspend fun formats(): List<String> = error("A live broadcast isn't to be converted")
             override suspend fun load(url: String, contentType: String, title: String, artist: String, artwork: String?) {
@@ -402,6 +407,7 @@ class SpottyFlyCastTest {
         try {
             assertTrue(direct.play("fake:revo", radio))
             assertEquals(listOf("audio/mpeg"), sent)
+            assertEquals(listOf(15), levels)
             direct.stop()
             assertTrue(direct.play("fake:revo", radio.copy(startMs = 90_000)))
             withTimeout(3_000) { while (moved.isEmpty()) delay(10) }
@@ -411,6 +417,20 @@ class SpottyFlyCastTest {
             direct.stop()
             scope.cancel()
         }
+    }
+
+    @Test
+    fun `the volume has single steps when quiet, and every step counts on a short scale`() {
+        assertEquals((0..20).toList(), volumeLadder().take(21))
+        assertEquals(11, volumeStepped(10, 1))
+        assertEquals(9, volumeStepped(10, -1))
+        assertEquals(46, volumeStepped(43, 1))
+        assertEquals(100, volumeStepped(100, 1))
+        assertEquals(0, volumeStepped(0, -1))
+        // A radio with 32 steps: each rung is a different one of them.
+        val own = volumeLadder(32).map { (it * 32 + 50) / 100 }
+        assertEquals(own.distinct(), own)
+        assertEquals((0..6).toList(), own.take(7))
     }
 
     @Test

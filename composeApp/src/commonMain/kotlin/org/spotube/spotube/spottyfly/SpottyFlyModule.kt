@@ -117,6 +117,9 @@ val spottyFlyModule = module {
                             SpottyFlyCastFormat.entries.firstOrNull { it.name == prefs.castFormat(player) }
                         override fun set(player: String, format: SpottyFlyCastFormat) =
                             prefs.setCastFormat(player, format.name)
+                        override fun level(player: String) = prefs.castFormat("volume:$player")?.toIntOrNull()
+                        override fun setLevel(player: String, level: Int) =
+                            prefs.setCastFormat("volume:$player", level.toString())
                     },
                 )
             },
