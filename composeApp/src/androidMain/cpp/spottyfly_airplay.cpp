@@ -191,6 +191,11 @@ JNIEXPORT void JNICALL AIRPLAY(nowPlaying)(JNIEnv* env, jobject, jlong handle, j
     s->ask([s, t, a] { s->sender->setNowPlaying(t, a, ""); });
 }
 
+JNIEXPORT void JNICALL AIRPLAY(volume)(JNIEnv*, jobject, jlong handle, jint percent) {
+    Session* s = at(handle);
+    s->ask([s, percent] { s->sender->setVolume(percent); });
+}
+
 JNIEXPORT jobjectArray JNICALL AIRPLAY(log)(JNIEnv* env, jobject, jlong handle) {
     Session* s = at(handle);
     std::vector<std::string> lines;

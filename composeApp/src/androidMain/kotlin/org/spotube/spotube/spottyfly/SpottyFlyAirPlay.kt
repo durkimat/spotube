@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import android.content.SharedPreferences
 import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -35,6 +36,7 @@ internal object SpottyFlyAirPlayNative {
     external fun buffered(handle: Long): Int
     external fun format(handle: Long, rate: Int)
     external fun nowPlaying(handle: Long, title: ByteArray, artist: ByteArray)
+    external fun volume(handle: Long, percent: Int)
     external fun log(handle: Long): Array<ByteArray>
     external fun close(handle: Long)
 }
@@ -46,6 +48,9 @@ private const val ENDED = 2
 private const val LEGACY_PIN = 3
 private const val SCREEN_PIN = 5
 
+/** A speaker's level the first time it is used: audible without being a shock. */
+private const val FIRST_VOLUME = 40
+
 private data class AirPlayDevice(
     val name: String,
     val host: String,
@@ -55,7 +60,7 @@ private data class AirPlayDevice(
     val deviceId: String,
 )
 
-class SpottyFlyAirPlayFinder : SpottyFlyReceiverFinder {
+class SpottyFlyAirPlayFinder(private val levels: SharedPreferences) : SpottyFlyReceiverFinder {
     override val prefix = "airplay:"
     private var devices: Map<String, AirPlayDevice> = emptyMap()
 
@@ -80,11 +85,18 @@ class SpottyFlyAirPlayFinder : SpottyFlyReceiverFinder {
     }
 
     override suspend fun open(id: String): SpottyFlyRenderer =
-        AirPlayRenderer(devices[id] ?: error("That speaker is no longer there"))
+        AirPlayRenderer(devices[id] ?: error("That speaker is no longer there"), id, levels)
 }
 
 /** One AirPlay speaker. The phone decodes each song itself and sends the sound on. */
-private class AirPlayRenderer(private val device: AirPlayDevice) : SpottyFlyRenderer {
+private class AirPlayRenderer(
+    private val device: AirPlayDevice,
+    private val id: String,
+    private val levels: SharedPreferences,
+) : SpottyFlyRenderer {
+    // AirPlay sets a level but doesn't say what it is, so the one last set from here is remembered.
+    private var level = levels.getInt(id, FIRST_VOLUME)
+
     // The song is decoded on the phone, so its address only has to work here.
     override val localAddress = "127.0.0.1"
     private var session = 0L
@@ -100,6 +112,8 @@ private class AirPlayRenderer(private val device: AirPlayDevice) : SpottyFlyRend
                     device.host.encodeToByteArray(), device.port, device.name.encodeToByteArray(),
                     device.auth, device.airplay2, device.deviceId.encodeToByteArray(),
                 )
+                // Set before the sound starts; left alone, an AirPlay 2 speaker is told to play at full.
+                SpottyFlyAirPlayNative.volume(session, level)
                 var waited = 0
                 while (SpottyFlyAirPlayNative.state(session) == CONNECTING && waited < 15_000) {
                     delay(100)
@@ -152,9 +166,13 @@ private class AirPlayRenderer(private val device: AirPlayDevice) : SpottyFlyRend
 
     override suspend fun seek(positionMs: Long) { song?.seek(positionMs) }
 
-    // AirPlay sets a level without saying what it was, so it is left to the speaker's own remote.
-    override suspend fun volume(): Int? = null
-    override suspend fun setVolume(volume: Int) = Unit
+    override suspend fun volume(): Int = level
+
+    override suspend fun setVolume(volume: Int) {
+        level = volume.coerceIn(0, 100)
+        levels.edit().putInt(id, level).apply()
+        if (session != 0L) SpottyFlyAirPlayNative.volume(session, level)
+    }
 
     override suspend fun close() {
         stop()

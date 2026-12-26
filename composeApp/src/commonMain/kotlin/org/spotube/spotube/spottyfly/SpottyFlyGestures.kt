@@ -22,6 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.spotube.millennium.theme.MillenniumTheme
@@ -87,7 +88,13 @@ internal fun Modifier.spottyFlySwipeTracks(enabled: Boolean, onNext: () -> Unit,
 
 /** Pull down from the top of a list to load it again. */
 @Composable
-internal fun SpottyFlyPullToRefresh(onRefresh: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun SpottyFlyPullToRefresh(
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** How far down the page is covered, so the hint shows below that. */
+    top: Dp = 0.dp,
+    content: @Composable () -> Unit,
+) {
     var pulled by remember { mutableStateOf(0f) }
     val refresh by rememberUpdatedState(onRefresh)
     val threshold = with(LocalDensity.current) { 90.dp.toPx() }
@@ -116,7 +123,7 @@ internal fun SpottyFlyPullToRefresh(onRefresh: () -> Unit, modifier: Modifier = 
     Box(modifier.nestedScroll(connection)) {
         content()
         if (pulled > 0f) Box(
-            Modifier.align(Alignment.TopCenter).graphicsLayer { translationY = pulled / 2 }
+            Modifier.align(Alignment.TopCenter).padding(top = top).graphicsLayer { translationY = pulled / 2 }
                 .clip(CircleShape).background(MillenniumTheme.colors.raised).padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
             Words(
