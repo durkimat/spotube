@@ -4,9 +4,9 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -44,6 +44,21 @@ internal fun SpottyFlyBrowse(modifier: Modifier = Modifier) {
     var asking by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    val prefs: SpottyFlyPrefs = koinInject()
+    val pins by prefs.homeCategories.collectAsState()
+    var held by remember { mutableStateOf<MetadataBrowseGenre?>(null) }
+    fun onHome(genre: MetadataBrowseGenre) = pins.any { it.first == genre.id }
+    held?.let { genre ->
+        SpottyFlySheet(genre.name, { held = null }) {
+            DeviceRow(
+                stringResource(if (onHome(genre)) Res.string.spottyfly_home_remove else Res.string.spottyfly_home_add),
+                null,
+            ) {
+                prefs.toggleHomeCategory(genre.id, genre.name)
+                held = null
+            }
+        }
+    }
     var sections by remember { mutableStateOf<List<MetadataBrowseSection>>(emptyList()) }
 
     suspend fun <T> attempt(block: suspend () -> T): T? = try {
@@ -82,13 +97,21 @@ internal fun SpottyFlyBrowse(modifier: Modifier = Modifier) {
             item {
                 Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     RoundButton(Iconsax.ArrowLeft3, stringResource(Res.string.spottyfly_back)) { openId = null }
-                    Words(open.name, 22, weight = FontWeight.ExtraBold)
+                    Words(open.name, 22, Modifier.weight(1f), FontWeight.ExtraBold)
+                    SpottyFlySubChip(
+                        stringResource(if (onHome(open)) Res.string.spottyfly_home_remove else Res.string.spottyfly_home_add),
+                        onHome(open),
+                    ) { prefs.toggleHomeCategory(open.id, open.name) }
                 }
             }
             items(sections) { Shelf(it.title, it.items) }
         } else if (genres.isNotEmpty()) {
             item {
                 Words(stringResource(Res.string.spottyfly_browse_all), 16, Modifier.padding(horizontal = 16.dp), FontWeight.Bold)
+                Words(
+                    stringResource(Res.string.spottyfly_home_hint), 12, Modifier.padding(horizontal = 16.dp),
+                    color = MillenniumTheme.colors.muted, lines = 2,
+                )
             }
             items(genres.withIndex().chunked(2)) { pair ->
                 Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -96,9 +119,13 @@ internal fun SpottyFlyBrowse(modifier: Modifier = Modifier) {
                         Box(
                             Modifier.weight(1f).height(96.dp).clip(RoundedCornerShape(6.dp))
                                 .background(TileColours[index % TileColours.size])
-                                .clickable { openId = genre.id }.padding(12.dp),
+                                .combinedClickable(onClick = { openId = genre.id }, onLongClick = { held = genre })
+                                .padding(12.dp),
                         ) {
-                            Words(genre.name, 17, weight = FontWeight.Bold, color = Color.White, lines = 2)
+                            Words(
+                                if (onHome(genre)) "\uD83D\uDCCC ${genre.name}" else genre.name,
+                                17, weight = FontWeight.Bold, color = Color.White, lines = 2,
+                            )
                         }
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))

@@ -209,7 +209,6 @@
     <string name="spottyfly_settings_about_language">Language and country</string>
     <string name="spottyfly_settings_about_jam">Listening together</string>
     <string name="spottyfly_settings_about_blacklist">Songs and artists to skip</string>
-    <string name="spottyfly_all_categories">All categories</string>
     <string name="spottyfly_settings_about_data">Downloads, cache, backup and space used</string>
     <string name="spottyfly_settings_about_about">Updates, troubleshooting and credits</string>
     <string name="spottyfly_data_title">Data</string>
@@ -415,4 +414,7 @@
     <string name="spottyfly_missing_from">Get it from</string>
     <string name="spottyfly_missing_other">A different recording</string>
     <string name="spottyfly_missing_no_other">No other recordings were found.</string>
+    <string name="spottyfly_home_add">Show on Home</string>
+    <string name="spottyfly_home_remove">Remove from Home</string>
+    <string name="spottyfly_home_hint">Press and hold one to show it on Home.</string>
 </resources>

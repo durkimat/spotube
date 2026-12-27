@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.modules.home.HomeScreenRepository
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,8 +24,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -49,6 +48,9 @@ import org.spotube.spotube.modules.library.LibraryTab
 import org.spotube.spotube.modules.shell.ConnectStatusBanner
 import org.spotube.spotube.modules.shell.LocalAppShellBottomInset
 import spotube.composeapp.generated.resources.*
+
+/** How many of a category's things its row on Home holds. */
+private const val PINNED_ROW = 20
 
 @Composable
 internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
@@ -97,18 +99,34 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
     }
     val sharedShown = !(forYouState.saved.hideShared && forYouState.saved.listener != null)
 
-    val behind = rememberHazeState()
-    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + CategoryBarHeight + 12.dp
+    // The categories chosen on Search, each as a row of its own.
+    val pins by prefs.homeCategories.collectAsState()
+    val repository: HomeScreenRepository = koinInject()
+    var pinned by remember { mutableStateOf<Map<String, List<MetadataBrowseItem>>>(emptyMap()) }
+    LaunchedEffect(pins, networkStatus, pulls) {
+        if (networkStatus != NetworkStatus.Online) return@LaunchedEffect
+        pins.forEach { (id, _) ->
+            val items = try {
+                repository.list(id)?.items.orEmpty().filter { spottyFlyPlayable(it.title) }
+                    .flatMap { it.items }.distinct().take(PINNED_ROW)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.withTag("SpottyFly").d(e) { "Couldn't load a category for Home" }
+                return@forEach
+            }
+            pinned = pinned + (id to items)
+        }
+    }
+
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val sections = data?.selectedGenreId?.let { data.browseSections[it] }.orEmpty()
         .filter { spottyFlyPlayable(it.title) && it.items.isNotEmpty() }
-    val categories = data?.genres.orEmpty().takeIf { networkStatus == NetworkStatus.Online }.orEmpty()
-        .filter { spottyFlyPlayable(it.name) }.map { it.id to it.name }
 
-    // The page runs under the bar, so that the glass has something to show.
     Box(Modifier.fillMaxSize()) {
         SpottyFlyPullToRefresh(
             { pulls++; viewModel.refresh() },
-            Modifier.fillMaxSize().hazeSource(behind).background(MillenniumTheme.colors.background),
+            Modifier.fillMaxSize().background(MillenniumTheme.colors.background),
             top = top,
         ) {
         LazyColumn(
@@ -117,6 +135,9 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
             contentPadding = PaddingValues(top = top + 4.dp, bottom = LocalAppShellBottomInset.current + 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
+            item(key = "profile") {
+                Box(Modifier.padding(start = 16.dp, top = 8.dp)) { SpottyFlyMenuAvatar() }
+            }
             item(key = "connect") {
                 ConnectStatusBanner(
                     onOpenRemote = { navigation.navigateTo(Routes.RemoteControl) },
@@ -135,6 +156,10 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
             }
             if (recents.isNotEmpty()) item(key = "recents") { Recents(recents, navigation) }
             if (networkStatus == NetworkStatus.Online) item(key = "for-you") { SpottyFlyForYouShelf(forYou) }
+            if (networkStatus == NetworkStatus.Online) pins.forEach { (id, name) ->
+                val items = pinned[id].orEmpty()
+                if (items.isNotEmpty()) item(key = "pinned-$id") { Shelf(name, items) }
+            }
             // Without a connection the shelves lead nowhere, so only what still works is shown.
             if (networkStatus == NetworkStatus.Online && sharedShown) when (val current = state) {
                 is HomeScreenState.Loading -> item(key = "loading") { PlaceholderRow() }
@@ -163,7 +188,6 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
             Modifier.fillMaxWidth().height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
                 .background(MillenniumTheme.colors.background.copy(alpha = 0.85f))
         )
-        SpottyFlyCategoryBar(categories, data?.selectedGenreId, viewModel::selectGenre, behind) { SpottyFlyMenuAvatar() }
     }
 }
 
