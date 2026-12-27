@@ -50,6 +50,14 @@ val spottyFlyModule = module {
         SpottyFlyRadio(get(), get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default))
     }
     single { SpottyFlyAbout(get<HttpClientFactory>().default) }
+    single(createdAtStart = true) {
+        SpottyFlyAudiobookshelf(
+            // A chapter can be long, so only connecting is given a limit.
+            get<HttpClientFactory>().create { install(HttpTimeout) { connectTimeoutMillis = 15_000 } },
+            "${get<Paths>().getApplicationDataDirPath()}/spottyfly/audiobookshelf.json".toPath(),
+            CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        )
+    }
     single {
         val episodes = get<SpottyFlyEpisodes>()
         SpottyFlyBroadcast(
@@ -66,6 +74,8 @@ val spottyFlyModule = module {
             "${get<Paths>().getApplicationDataDirPath()}/spottyfly/episodes".toPath(),
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
             allowed = { device?.isMetered() != true || prefs.mobileDownloads.value },
+            relayed = get<SpottyFlyAudiobookshelf>()::playAddress,
+            unrelayed = get<SpottyFlyAudiobookshelf>()::chapterAddress,
         )
     }
     single { SpottyFlyPrefs("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
@@ -130,9 +140,12 @@ val spottyFlyModule = module {
         SpottyFlySpeakers(
             SpottyFlyMusicAssistant(get<HttpClientFactory>().default) { prefs.musicAssistant.value },
             get<SpottyFlyBroadcast>().let { broadcast ->
+                val episodes = get<SpottyFlyEpisodes>()
+                val shelf = get<SpottyFlyAudiobookshelf>()
                 AppPhonePlayer(
                     get(), get(), leftAt = { url -> broadcast.place(url)?.takeIf { !it.finished }?.positionMs ?: 0 },
-                    webAddress = get<SpottyFlyEpisodes>()::webAddress,
+                    // A chapter from the listener's own server is cast by way of this phone, which signs in for it.
+                    webAddress = { address -> episodes.webAddress(address).let { shelf.playAddress(it) ?: it } },
                 )
             },
             CoroutineScope(SupervisorJob() + Dispatchers.Default),

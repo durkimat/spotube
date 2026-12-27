@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -110,7 +111,7 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
                     SpottyFlySourceBadge(OWN_SOURCE_ID, size = 18.dp)
                     Words(
                         stringResource(Res.string.spottyfly_yours) + " • " +
-                            stringResource(Res.string.spottyfly_song_count, songs.size),
+                            pluralStringResource(Res.plurals.spottyfly_song_count, songs.size, songs.size),
                         13, color = colors.muted,
                     )
                 }
@@ -273,7 +274,7 @@ internal fun SpottyFlyAddToPlaylist(onDismiss: () -> Unit, onChosen: (String) ->
     SpottyFlySheet(stringResource(Res.string.library_add_to_playlist_title), onDismiss) {
         DeviceRow(stringResource(Res.string.spottyfly_own_new), null) { naming = true }
         all.forEach { playlist ->
-            DeviceRow(playlist.name, stringResource(Res.string.spottyfly_song_count, playlist.songs.size)) {
+            DeviceRow(playlist.name, pluralStringResource(Res.plurals.spottyfly_song_count, playlist.songs.size, playlist.songs.size)) {
                 choose(playlist.id)
             }
         }

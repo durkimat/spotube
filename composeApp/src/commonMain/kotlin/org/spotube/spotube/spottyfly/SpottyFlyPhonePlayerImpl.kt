@@ -35,8 +35,10 @@ internal class AppPhonePlayer(
                     // Radio, podcasts and books have addresses of their own; a file on the phone doesn't.
                     val web = webAddress(entry.url).takeIf { it.startsWith("http") }
                     val live = entry.album == LIVE_RADIO
+                    // A file of the listener's own is sent as it is, from where it lies.
+                    val file = entry.url.takeIf { it.startsWith("content:") || it.startsWith("/") }
                     SpottyFlySong(
-                        entry.name, entry.artists, null, source = web, artwork = entry.artworkUrl,
+                        entry.name, entry.artists, null, source = web ?: file, artwork = entry.artworkUrl,
                         live = live, startMs = if (web == null || live) 0 else leftAt(web),
                     )
                 }

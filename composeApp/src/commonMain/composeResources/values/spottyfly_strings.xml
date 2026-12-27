@@ -129,7 +129,10 @@
     <string name="spottyfly_offline_on">Offline mode is on. You are seeing what is downloaded.</string>
     <string name="spottyfly_go_online">Go online</string>
     <string name="spottyfly_all_downloads">All downloaded songs</string>
-    <string name="spottyfly_song_count">%1$d songs</string>
+    <plurals name="spottyfly_song_count">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
     <string name="spottyfly_view_grid">Show as a grid</string>
     <string name="spottyfly_view_list">Show as a list</string>
     <string name="spottyfly_search_downloads">Search your downloads</string>
@@ -253,7 +256,10 @@
     <string name="spottyfly_for_you_nothing">Nothing yet. ListenBrainz makes mixes once it has some of your listening to go on, which can take a week or two.</string>
     <string name="spottyfly_for_you_finding">Finding songs…</string>
     <string name="spottyfly_for_you_none_found">None of these could be found</string>
-    <string name="spottyfly_for_you_songs">%1$d songs</string>
+    <plurals name="spottyfly_for_you_songs">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
     <string name="spottyfly_recommended">Recommended</string>
     <string name="spottyfly_rec_spotify">Your playlists, liked songs and search. Unofficial.</string>
     <string name="spottyfly_rec_listenbrainz">Records what you play, for your own mixes</string>
@@ -383,4 +389,17 @@
     <string name="spottyfly_menu_eq_off">Off</string>
     <string name="spottyfly_menu_sleep_left">%1$s left</string>
     <string name="spottyfly_menu_sleep_song">Stops after this song</string>
+    <string name="spottyfly_books_free">Free books</string>
+    <string name="spottyfly_books_shelf">Audiobookshelf</string>
+    <string name="spottyfly_books_library">Your library</string>
+    <string name="spottyfly_books_shelf_about">Listen to the books on your own Audiobookshelf server. Your password isn’t kept, and your place is remembered on this phone only.</string>
+    <string name="spottyfly_books_server">Server address, such as http://192.0.2.10:13378</string>
+    <string name="spottyfly_books_user">Username</string>
+    <string name="spottyfly_books_password">Password</string>
+    <string name="spottyfly_books_sign_in">Sign in</string>
+    <string name="spottyfly_books_signing_in">Signing in…</string>
+    <string name="spottyfly_books_sign_out">Sign out %1$s</string>
+    <string name="spottyfly_books_refused">The server didn’t accept that username and password.</string>
+    <string name="spottyfly_books_unreachable">Couldn’t reach an Audiobookshelf server at that address.</string>
+    <string name="spottyfly_books_find">Find a title or author</string>
 </resources>

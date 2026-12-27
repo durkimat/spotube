@@ -18,6 +18,12 @@
 package org.spotube.spotube.core.ui.component
 
 
+import org.koin.compose.koinInject
+import org.spotube.spotube.core.navigation.Routes
+import org.spotube.spotube.core.navigation.NavigationCommands
+import org.spotube.spotube.spottyfly.DeviceRow
+import org.spotube.spotube.spottyfly.SpottyFlySheet
+import org.spotube.spotube.spottyfly.LocalSpottyFly
 import androidx.compose.ui.graphics.SolidColor
 import org.spotube.spotube.spottyfly.spottyFlySheetGlass
 import androidx.compose.ui.graphics.Color
@@ -48,6 +54,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import org.spotube.spotube.modules.downloads.DownloadedTracks
+import spotube.composeapp.generated.resources.spottyfly_menu_downloaded
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -120,6 +129,17 @@ fun TrackOptions(
     modifier: Modifier = Modifier,
     isInJam: Boolean = false,
     isJamGuest: Boolean = false) {
+    if (LocalSpottyFly.current != null) {
+        var open by remember { mutableStateOf(false) }
+        MillenniumIconButton(onClick = { open = true }, style = MillenniumIconButtonStyle.Quiet) {
+            AppIcon(
+                imageVector = Iconsax.Iconsax3DotsMore,
+                contentDescription = stringResource(Res.string.track_options_title),
+                modifier = Modifier.shimmerApply())
+        }
+        if (open) SpottyFlyTrackSheet(track, state, onAction, onAlbumClick, { open = false }, isInJam, isJamGuest)
+        return
+    }
     AdaptiveDropdownBottomSheet(
         items = buildTrackMenuItems(
             track = track,
@@ -153,6 +173,10 @@ fun TrackOptionsBottomSheet(
     onAlbumClick: () -> Unit,
     isInJam: Boolean = false,
     isJamGuest: Boolean = false) {
+    if (LocalSpottyFly.current != null) {
+        SpottyFlyTrackSheet(track, state, onAction, onAlbumClick, onDismiss, isInJam, isJamGuest)
+        return
+    }
     val sheetState = rememberModalBottomSheetState(
         initialDetent = SheetDetent.Hidden,
         detents = listOf(SheetDetent.Hidden, SheetDetent.FullyExpanded)
@@ -229,6 +253,42 @@ fun TrackOptionsBottomSheet(
                             })
                     }
                 }
+            }
+        }
+    }
+}
+
+/** SpottyFly's song menu, the same list as in the listener's own playlists. */
+@Composable
+private fun SpottyFlyTrackSheet(
+    track: MetadataTrack,
+    state: TrackOptionsState,
+    onAction: (TrackOptionsAction) -> Unit,
+    onAlbumClick: () -> Unit,
+    onDismiss: () -> Unit,
+    isInJam: Boolean,
+    isJamGuest: Boolean) {
+    val navigation: NavigationCommands = koinInject()
+    val items = buildTrackMenuItems(
+        track = track,
+        state = state,
+        onAction = { onAction(it); onDismiss() },
+        onAlbumClick = { onDismiss(); onAlbumClick() },
+        isInJam = isInJam,
+        isJamGuest = isJamGuest)
+    val files: DownloadedTracks = koinInject()
+    val downloaded by produceState(false, track.id) { value = files.find(track.id, track) != null }
+    val download = stringResource(Res.string.track_options_download)
+    val done = stringResource(Res.string.spottyfly_menu_downloaded)
+    SpottyFlySheet(track.title, onDismiss) {
+        items.forEach { item ->
+            val have = downloaded && item.label == download
+            DeviceRow(if (have) done else item.label, null) { if (item.enabled && !have) item.onClick() }
+        }
+        track.artists.firstOrNull { it.id.isNotBlank() }?.let { artist ->
+            DeviceRow(stringResource(Res.string.spottyfly_menu_go_artist), artist.name) {
+                onDismiss()
+                navigation.navigateTo(Routes.Artist(artist.id))
             }
         }
     }

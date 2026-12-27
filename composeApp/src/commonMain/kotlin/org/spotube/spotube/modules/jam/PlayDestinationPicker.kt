@@ -17,7 +17,7 @@
 
 package org.spotube.spotube.modules.jam
 
-import org.spotube.millennium.composables.MillenniumAlertDialog
+import org.spotube.spotube.spottyfly.SpottyFlyAlertDialog
 import org.spotube.spotube.core.ui.theming.AppTheme
 import com.composeunstyled.Text
 import org.spotube.millennium.composables.MillenniumButton
@@ -48,7 +48,7 @@ fun PlayDestinationPicker(
     onSuggestToJam: () -> Unit) {
     if (!visible) return
 
-    MillenniumAlertDialog(
+    SpottyFlyAlertDialog(
         visible = true,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.jam_destination_title)) },

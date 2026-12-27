@@ -120,7 +120,7 @@ class SpottyFlyDirectSpeakers(
      */
     suspend fun play(id: String, song: SpottyFlySong, keepPlaying: Boolean = false): Boolean = lock.withLock {
         if (!keepPlaying && activeId == id) silence(song)
-        var source = song.source ?: return@withLock refused("it has no address to send")
+        var source = song.source?.let { sendable(it) } ?: return@withLock refused("it has no address to send")
         var type = relay.contentType(source) ?: return@withLock refused("it isn't available as one audio file")
         val joining = renderer == null || activeId != id
         val target = open(id)
@@ -169,6 +169,10 @@ class SpottyFlyDirectSpeakers(
         true
     }
 
+    /** An address or readable file for [location]; the phone's own music may need copying out first. */
+    private suspend fun sendable(location: String): String? =
+        if (location.startsWith("http")) location else platform.localFile(location)
+
     /** Stops the song before [next] is looked for, so it isn't taken for it. */
     private suspend fun silence(next: SpottyFlySong) {
         val target = renderer ?: return
@@ -211,7 +215,7 @@ class SpottyFlyDirectSpeakers(
         if (song.live) return
         val target = renderer?.takeIf { activeId == id && it.converts } ?: return
         val key = song.source ?: return
-        var source: String = key
+        var source: String = sendable(key) ?: return
         var type = relay.contentType(source) ?: return
         if (!target.plays(type)) {
             val copy = plainCopy(source)

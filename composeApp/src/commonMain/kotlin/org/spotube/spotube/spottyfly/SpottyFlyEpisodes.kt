@@ -60,6 +60,9 @@ internal class SpottyFlyEpisodes(
     /** False when the connection is one the listener doesn't want downloads on. */
     private val allowed: () -> Boolean = { true },
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    /** Another address to ask for [String] by, for what needs signing in to; null for everything else. */
+    private val relayed: (String) -> String? = { null },
+    private val unrelayed: (String) -> String? = { null },
 ) {
     private val index = folder / "kept.json"
     private val _kept = MutableStateFlow(
@@ -73,11 +76,11 @@ internal class SpottyFlyEpisodes(
 
     /** What to give the player for [url]: the kept file if there is one. */
     fun playAddress(url: String): String =
-        _kept.value.firstOrNull { it.url == url }?.let { (folder / it.file).toString() } ?: url
+        _kept.value.firstOrNull { it.url == url }?.let { (folder / it.file).toString() } ?: relayed(url) ?: url
 
     /** The address something is known by, whether the player was given that or the kept file. */
     fun webAddress(address: String): String =
-        if (address.startsWith("http")) address
+        if (address.startsWith("http")) unrelayed(address) ?: address
         else _kept.value.firstOrNull { (folder / it.file).toString() == address }?.url ?: address
 
     fun keep(origin: Origin, episode: Episode, order: Int) {
@@ -104,7 +107,7 @@ internal class SpottyFlyEpisodes(
             check(allowed()) { "Not on this connection" }
             fileSystem.createDirectories(folder)
             var bytes = 0L
-            client.prepareGet(url).execute { response ->
+            client.prepareGet(relayed(url) ?: url).execute { response ->
                 check(response.status.isSuccess()) { "The server answered ${response.status.value}" }
                 val size = response.contentLength()
                 val channel = response.bodyAsChannel()

@@ -17,7 +17,7 @@
 
 package org.spotube.spotube.modules.update
 
-import org.spotube.millennium.composables.MillenniumAlertDialog
+import org.spotube.spotube.spottyfly.SpottyFlyAlertDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -53,7 +53,7 @@ fun PluginUpdateDialog(
     onDismiss: () -> Unit,
     onIgnore: () -> Unit,
     onUpdate: () -> Unit) {
-    MillenniumAlertDialog(
+    SpottyFlyAlertDialog(
         visible = true,
         onDismissRequest = onDismiss,
         modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),

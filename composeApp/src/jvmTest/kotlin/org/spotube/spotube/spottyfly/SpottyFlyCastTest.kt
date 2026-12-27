@@ -368,6 +368,22 @@ class SpottyFlyCastTest {
     }
 
     @Test
+    fun `a file on the phone is told apart by its first bytes and served in parts`() = runBlocking {
+        val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "spottyfly-cast-own-${System.nanoTime()}"
+        FileSystem.SYSTEM.createDirectories(dir)
+        val file = dir / "song"
+        FileSystem.SYSTEM.write(file) { writeUtf8("ID3 the listener's own song") }
+        val relay = SpottyFlyCastRelay(client)
+        assertEquals("audio/mpeg", relay.contentType(file.toString()))
+        assertEquals(null, relay.contentType((dir / "gone").toString()))
+        val address = relay.address("127.0.0.1", file.toString(), "audio/mpeg")
+        assertEquals("ID3 the listener's own song", client.get(address).bodyAsText())
+        assertEquals("the", client.get(address) { header("Range", "bytes=4-6") }.bodyAsText())
+        relay.stop()
+        FileSystem.SYSTEM.deleteRecursively(dir)
+    }
+
+    @Test
     fun `a song with no type given is known by its first bytes`() {
         assertEquals("audio/mp4", audioType(byteArrayOf(0, 0, 0, 24) + "ftypdash".encodeToByteArray()))
         assertEquals("audio/webm", audioType(byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte())))

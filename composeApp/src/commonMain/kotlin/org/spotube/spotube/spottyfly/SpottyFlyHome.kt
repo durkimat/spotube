@@ -236,7 +236,11 @@ private fun Recents(items: List<SpottyFlyItem>, navigation: NavigationCommands) 
                 ) {
                     if (item.kind == SpottyFlyItemKind.Liked) LikedCover(Modifier.size(112.dp))
                     else Cover(item.image, Modifier.size(112.dp))
-                    Words(item.title, 12, weight = FontWeight.Bold, lines = 2)
+                    // Older history may still carry the standard app's name for it.
+                    Words(
+                        if (item.kind == SpottyFlyItemKind.Liked) stringResource(Res.string.spottyfly_liked_songs) else item.title,
+                        12, weight = FontWeight.Bold, lines = 2,
+                    )
                 }
             }
         }

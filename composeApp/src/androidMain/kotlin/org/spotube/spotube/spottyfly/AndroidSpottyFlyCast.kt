@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import android.net.Uri
+import java.io.File
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.wifi.WifiManager
@@ -22,6 +24,8 @@ import okio.Path.Companion.toPath
 
 @SuppressLint("WakelockTimeout")
 class AndroidSpottyFlyCast(context: Context, client: HttpClient) : SpottyFlyCastPlatform {
+    private val resolver = context.applicationContext.contentResolver
+    private val own = context.cacheDir.resolve("spottyfly-cast-own")
     private val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
     private val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
 
@@ -55,6 +59,25 @@ class AndroidSpottyFlyCast(context: Context, client: HttpClient) : SpottyFlyCast
     override fun wholeFiles(client: HttpClient) = SpottyFlyWholeFiles(client, preparing.toPath(), convert = { input, output, format ->
         withContext(Dispatchers.IO) { convertSong(input.toString(), output.toString(), format) }
     })
+
+    /** The media library only lends its files, so one being cast is copied out; the last few are kept. */
+    override suspend fun localFile(location: String): String? = withContext(Dispatchers.IO) {
+        if (!location.startsWith("content:")) return@withContext location.takeIf { File(it).canRead() }
+        runCatching {
+            own.mkdirs()
+            val copy = File(own, location.hashCode().toUInt().toString(16))
+            if (!copy.exists()) {
+                val part = File(own, "part")
+                checkNotNull(resolver.openInputStream(Uri.parse(location))).use { from ->
+                    part.outputStream().use { from.copyTo(it) }
+                }
+                check(part.renameTo(copy))
+            }
+            copy.setLastModified(System.currentTimeMillis())
+            own.listFiles().orEmpty().sortedByDescending { it.lastModified() }.drop(3).forEach { it.delete() }
+            copy.absolutePath
+        }.getOrNull()
+    }
 
     override fun keepAwake(on: Boolean) {
         if (on) {

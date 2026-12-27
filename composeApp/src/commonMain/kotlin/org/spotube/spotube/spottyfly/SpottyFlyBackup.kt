@@ -168,7 +168,7 @@ private fun Ask(title: String, onDismiss: () -> Unit, content: @Composable Colum
 }
 
 @Composable
-private fun Password(label: String, state: TextFieldState) {
+internal fun Password(label: String, state: TextFieldState) {
     val colors = MillenniumTheme.colors
     Words(label, 12, weight = FontWeight.Bold)
     BasicSecureTextField(

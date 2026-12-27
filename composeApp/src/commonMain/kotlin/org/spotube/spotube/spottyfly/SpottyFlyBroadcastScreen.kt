@@ -419,7 +419,16 @@ private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
 }
 
 @Composable
-private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject()) {
+private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject(), shelf: SpottyFlyAudiobookshelf = koinInject()) {
+    val account by shelf.account.collectAsState()
+    var own by rememberSaveable { mutableStateOf(account.signedIn) }
+    var library by remember { mutableStateOf<Answer<Book>>(Answer.Asking) }
+    var libraryAttempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(own, account.signedIn, libraryAttempt) {
+        if (!own || !account.signedIn) return@LaunchedEffect
+        library = Answer.Asking
+        library = answer(shelf.books())
+    }
     val resume = rememberResume(broadcast)
     val saved by broadcast.saved.collectAsState()
     var category by rememberSaveable { mutableStateOf<String?>(null) }
@@ -457,7 +466,7 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject()) {
     LaunchedEffect(book, attempt) {
         if (book == null) return@LaunchedEffect
         chapters = Answer.Asking
-        chapters = answer(broadcast.chapters(book))
+        chapters = answer(if (shelf.owns(book.id)) shelf.chapters(book) else broadcast.chapters(book))
         val list = (chapters as? Answer.Got)?.items.orEmpty()
         var index = list.indexOfFirst { it.url == wanted }
         // Carry on with the next chapter if that one was heard to the end.
@@ -468,43 +477,72 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject()) {
     SpottyFlyBack(book != null) { open = null }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 24.dp)) {
-        if (book == null) {
-            item {
-                MillenniumTextField(
-                    state = field,
-                    placeholder = stringResource(Res.string.spottyfly_broadcast_search_books),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        // What is saved on the phone, and what was part way through, wherever it came from.
+        fun goingOn() {
+            keptRows(kept.filter { it.origin.book == true }, saved, onRemove = saving::remove) { list, at ->
+                val origin = list.first().origin
+                // Going by the full list where it is known, so that what comes next isn't forgotten.
+                val urls = saved.origins.firstOrNull { it.id == origin.id }?.urls.orEmpty()
+                resume(
+                    origin.copy(urls = urls),
+                    list.map { Episode(it.title, it.url, it.seconds, "") }, at,
                 )
-                Words(stringResource(Res.string.spottyfly_broadcast_books_about), 12, Modifier.padding(horizontal = 16.dp), color = MillenniumTheme.colors.muted, lines = 3)
             }
-            if (term.length >= 3) {
-                status(found, stringNone = Res.string.spottyfly_broadcast_none) {}
-                items((found as? Answer.Got)?.items.orEmpty()) {
-                    Line(it.title, listOf(it.author, it.length).filter { part -> part.isNotEmpty() }.joinToString("  •  ")) { open = it }
-                }
-            } else {
-                keptRows(kept.filter { it.origin.book == true }, saved, onRemove = saving::remove) { list, at ->
-                    val origin = list.first().origin
-                    // Going by the full list where it is known, so that what comes next isn't forgotten.
-                    val urls = saved.origins.firstOrNull { it.id == origin.id }?.urls.orEmpty()
-                    resume(
-                        origin.copy(urls = urls),
-                        list.map { Episode(it.title, it.url, it.seconds, "") }, at,
-                    )
-                }
-                val going = resumes(saved, books = true)
-                if (going.isNotEmpty()) {
-                    item { Heading(stringResource(Res.string.spottyfly_broadcast_continue)) }
-                    items(going.take(5)) { (origin, place) ->
-                        Line(origin.title, "${place.name}  •  ${left(place)}", art = origin.art) {
-                            wanted = place.url
-                            open = Book(origin.id, origin.title, origin.by, "", origin.art)
-                        }
+            val going = resumes(saved, books = true)
+            if (going.isNotEmpty()) {
+                item { Heading(stringResource(Res.string.spottyfly_broadcast_continue)) }
+                items(going.take(5)) { (origin, place) ->
+                    Line(origin.title, "${place.name}  •  ${left(place)}", art = origin.art) {
+                        wanted = place.url
+                        open = Book(origin.id, origin.title, origin.by, "", origin.art)
                     }
                 }
-                item { Chips(bookCategories, category) { category = it } }
-                status(popular, stringNone = Res.string.spottyfly_broadcast_none) { popularAttempt++ }
-                items((popular as? Answer.Got)?.items.orEmpty()) { Line(it.title, it.author, art = it.art) { open = it } }
+            }
+        }
+        if (book == null) {
+            item {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(stringResource(Res.string.spottyfly_books_free), !own) { own = false }
+                    FilterChip(stringResource(Res.string.spottyfly_books_shelf), own) { own = true }
+                }
+            }
+            if (own && !account.signedIn) {
+                item { ShelfSignInForm(shelf) }
+                goingOn()
+            } else {
+                item {
+                    MillenniumTextField(
+                        state = field,
+                        placeholder = stringResource(if (own) Res.string.spottyfly_books_find else Res.string.spottyfly_broadcast_search_books),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                    if (!own) Words(stringResource(Res.string.spottyfly_broadcast_books_about), 12, Modifier.padding(horizontal = 16.dp), color = MillenniumTheme.colors.muted, lines = 3)
+                }
+                if (own) {
+                    if (term.isEmpty()) goingOn()
+                    item { Heading(stringResource(Res.string.spottyfly_books_library)) }
+                    status(library, stringNone = Res.string.spottyfly_broadcast_none) { libraryAttempt++ }
+                    val books = (library as? Answer.Got)?.items.orEmpty()
+                        .filter { it.title.contains(term, ignoreCase = true) || it.author.contains(term, ignoreCase = true) }
+                    items(books) {
+                        Line(it.title, listOf(it.author, it.length).filter { part -> part.isNotEmpty() }.joinToString("  •  "), art = it.art) { open = it }
+                    }
+                    item {
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                            FilterChip(stringResource(Res.string.spottyfly_books_sign_out, account.user), false, shelf::signOut)
+                        }
+                    }
+                } else if (term.length >= 3) {
+                    status(found, stringNone = Res.string.spottyfly_broadcast_none) {}
+                    items((found as? Answer.Got)?.items.orEmpty()) {
+                        Line(it.title, listOf(it.author, it.length).filter { part -> part.isNotEmpty() }.joinToString("  •  ")) { open = it }
+                    }
+                } else {
+                    goingOn()
+                    item { Chips(bookCategories, category) { category = it } }
+                    status(popular, stringNone = Res.string.spottyfly_broadcast_none) { popularAttempt++ }
+                    items((popular as? Answer.Got)?.items.orEmpty()) { Line(it.title, it.author, art = it.art) { open = it } }
+                }
             }
         } else {
             item {
@@ -531,6 +569,39 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject()) {
                         else saving.keep(originOf(book), chapter, index)
                     },
                 ) { resume(originOf(book), list, index) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShelfSignInForm(shelf: SpottyFlyAudiobookshelf) {
+    val server = rememberTextFieldState(shelf.account.value.server)
+    val user = rememberTextFieldState(shelf.account.value.user)
+    val password = rememberTextFieldState()
+    var trying by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf<ShelfSignIn?>(null) }
+    val scope = rememberCoroutineScope()
+    val muted = MillenniumTheme.colors.muted
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Words(stringResource(Res.string.spottyfly_books_shelf_about), 12, color = muted, lines = 4)
+        MillenniumTextField(state = server, placeholder = stringResource(Res.string.spottyfly_books_server), modifier = Modifier.fillMaxWidth())
+        MillenniumTextField(state = user, placeholder = stringResource(Res.string.spottyfly_books_user), modifier = Modifier.fillMaxWidth())
+        Password(stringResource(Res.string.spottyfly_books_password), password)
+        failed?.let {
+            Words(
+                stringResource(if (it == ShelfSignIn.Refused) Res.string.spottyfly_books_refused else Res.string.spottyfly_books_unreachable),
+                13, color = muted, lines = 3,
+            )
+        }
+        FilterChip(stringResource(if (trying) Res.string.spottyfly_books_signing_in else Res.string.spottyfly_books_sign_in), true) {
+            val address = server.text.toString()
+            if (trying || address.isBlank() || user.text.isBlank()) return@FilterChip
+            trying = true
+            failed = null
+            scope.launch {
+                failed = shelf.signIn(address, user.text.toString(), password.text.toString()).takeIf { it != ShelfSignIn.Ok }
+                trying = false
             }
         }
     }

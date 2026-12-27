@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.background
@@ -104,7 +105,7 @@ internal fun SpottyFlyForYouShelf(forYou: SpottyFlyForYou) {
                         when (mix.name) {
                             state.starting -> stringResource(Res.string.spottyfly_for_you_finding)
                             state.empty -> stringResource(Res.string.spottyfly_for_you_none_found)
-                            else -> stringResource(Res.string.spottyfly_for_you_songs, mix.songs.size)
+                            else -> pluralStringResource(Res.plurals.spottyfly_for_you_songs, mix.songs.size, mix.songs.size)
                         },
                         12, color = colors.muted, lines = 2,
                     )

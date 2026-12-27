@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly.cast
 
+import okio.Path.Companion.toPath
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
 import co.touchlab.kermit.Logger
@@ -78,7 +79,7 @@ class SpottyFlyWholeFiles(
         // Kept, so that trying another form doesn't fetch the song again.
         if (fetched != source) {
             fetched = null
-            val bytes = fetch(source)
+            val bytes = if (source.startsWith("http")) fetch(source) else read(source.toPath())
             fileSystem.write(input) { write(bytes) }
             fetched = source
         }
@@ -97,6 +98,11 @@ class SpottyFlyWholeFiles(
         while (outputs.size > 3) outputs.remove(outputs.keys.first())?.let { fileSystem.delete(it, mustExist = false) }
         Logger.withTag("SpottyFly").i { "Prepared the song as $format, ${fileSystem.metadata(output).size} bytes" }
         return output.toString()
+    }
+
+    private fun read(file: Path): ByteArray {
+        check((fileSystem.metadata(file).size ?: 0) <= LARGEST) { "The song is too large to prepare" }
+        return fileSystem.read(file) { readByteArray() }
     }
 
     /** In pieces, because a music server may crawl when asked for everything at once. */

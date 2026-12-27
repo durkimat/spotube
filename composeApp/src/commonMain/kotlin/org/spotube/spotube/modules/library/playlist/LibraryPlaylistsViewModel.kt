@@ -17,6 +17,9 @@
 
 package org.spotube.spotube.modules.library.playlist
 
+import org.spotube.spotube.spottyfly.asPlaylist
+import org.spotube.spotube.spottyfly.SpottyFlyPlaylists
+import org.koin.mp.KoinPlatform
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import org.spotube.plugin_interfaces.plugin_apis.metadata.common.PaginationStrategy
@@ -428,7 +431,12 @@ class LibraryPlaylistsViewModel(
     }
 
     fun openBulkExport() {
-        val entries = (uiState.value as? LibraryPlaylistsState.Data)?.items.orEmpty()
+        val listed = (uiState.value as? LibraryPlaylistsState.Data)?.items.orEmpty()
+        // SpottyFly: the listener's own playlists can be saved out too. Their songs are read like any other's.
+        val mine = KoinPlatform.getKoin().getOrNull<SpottyFlyPlaylists>()?.let { store ->
+            store.playlists.value.map { LibraryPlaylistEntry.Online(it.asPlaylist(store, null)) }
+        }.orEmpty()
+        val entries = (mine + listed).distinctBy { it.id }
         if (entries.isEmpty()) return
         val hasOnlyLocal = entries.all { it is LibraryPlaylistEntry.Local }
         _bulkExportDialogState.value = PlaylistBulkExportDialogState(

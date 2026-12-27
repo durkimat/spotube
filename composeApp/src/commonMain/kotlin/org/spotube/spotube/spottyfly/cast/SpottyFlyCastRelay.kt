@@ -58,6 +58,7 @@ class SpottyFlyCastRelay(private val client: HttpClient) {
 
     /** The content type of the song at [source], or null if a receiver couldn't play it as one file. */
     suspend fun contentType(source: String): String? {
+        if (!source.startsWith("http")) return fileType(source.toPath())
         val response = client.head(source)
         // Many radio servers only answer a real request; it is dropped once the headers are in.
         val header = if (response.status.value in 200..299) response.headers[HttpHeaders.ContentType].orEmpty()
@@ -73,6 +74,14 @@ class SpottyFlyCastRelay(private val client: HttpClient) {
             else -> sniff(source) ?: "audio/mpeg"
         }
     }
+
+    private fun fileType(file: Path): String? = runCatching {
+        FileSystem.SYSTEM.openReadOnly(file).use { handle ->
+            val head = ByteArray(16)
+            val read = handle.read(0, head, 0, head.size)
+            audioType(head.copyOf(read.coerceAtLeast(0)))
+        }
+    }.getOrNull()
 
     /** What the first few bytes say the song is. */
     private suspend fun sniff(source: String): String? = runCatching {

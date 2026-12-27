@@ -65,4 +65,6 @@ interface SpottyFlyCastPlatform {
     fun keepAwake(on: Boolean)
     /** Makes ordinary M4A files from fragmented ones, or null if this platform can't. */
     fun wholeFiles(client: HttpClient): SpottyFlyWholeFiles? = null
+    /** A plain file path holding the music on the phone at [location], or null if it can't be read. */
+    suspend fun localFile(location: String): String? = location.takeIf { it.startsWith("/") }
 }

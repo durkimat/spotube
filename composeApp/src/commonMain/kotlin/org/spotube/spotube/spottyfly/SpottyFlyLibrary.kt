@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.jetbrains.compose.resources.pluralStringResource
 import org.spotube.spotube.modules.saved_tracks.SavedTracksRepository
 import org.spotube.spotube.modules.downloads.DownloadStatus
 import org.spotube.spotube.modules.downloads.DownloadManager
@@ -298,7 +299,7 @@ internal fun spottyFlyDownloadedLists(
     val liked = stringResource(Res.string.spottyfly_liked_songs)
     return marked.map { list ->
         val id = list.list.id
-        val count = stringResource(Res.string.spottyfly_song_count, list.tracks.size)
+        val count = pluralStringResource(Res.plurals.spottyfly_song_count, list.tracks.size, list.tracks.size)
         val first = list.tracks.firstOrNull()?.album
         val online = saved.firstOrNull { it.id == id }
         val key = list.list.kind.name + id
@@ -410,7 +411,7 @@ private fun ColumnScope.Playlists(
     val accounts = library?.sources.orEmpty().filter { it.liked.isNotEmpty() }.map { source ->
         LibraryRow(
             "likes-${source.sourceId}", null, accountName(source.sourceId),
-            "$cloud • " + stringResource(Res.string.spottyfly_song_count, source.liked.size), false,
+            "$cloud • " + pluralStringResource(Res.plurals.spottyfly_song_count, source.liked.size, source.liked.size), false,
             Routes.AccountLikes(source.sourceId), null, source = source.sourceId,
             state = states[SpottyFlyListId(SpottyFlyListKind.LikedSongs, ACCOUNT_LIKES_ID)],
         )
@@ -592,7 +593,7 @@ private fun ColumnScope.Artists(
                 val name = songs.first().name
                 val image = songs.first().thumbnails?.firstOrNull()?.url
                 LibraryRow(
-                    id, image, name, stringResource(Res.string.spottyfly_song_count, songs.size), true,
+                    id, image, name, pluralStringResource(Res.plurals.spottyfly_song_count, songs.size, songs.size), true,
                     Routes.Artist(id), item(SpottyFlyItemKind.Artist, id, name, image),
                 )
             }
