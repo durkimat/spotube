@@ -60,7 +60,7 @@ fun PlayerHeartButton(
         isInSavedIds
     }
 
-    // SpottyFly: a plus in a circle, which turns into a tick once the song is saved.
+    // SpottyFly: its own small heart, filled once the song is saved.
     if (org.spotube.spotube.spottyfly.LocalSpottyFly.current != null) {
         org.spotube.spotube.spottyfly.SpottyFlyLikeButton(
             liked = isLiked,

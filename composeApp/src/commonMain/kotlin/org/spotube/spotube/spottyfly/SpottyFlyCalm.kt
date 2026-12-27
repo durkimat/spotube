@@ -172,7 +172,10 @@ internal object BounceFactory : OverscrollFactory {
 private const val PULL = 0.5f
 private const val REACH = 600f
 
-private class Bounce : OverscrollEffect {
+/** Less than this is a rounding remainder from a list, not a finger pulling past its end. */
+private const val SLACK = 0.5f
+
+internal class Bounce : OverscrollEffect {
     private var offset by mutableStateOf(Offset.Zero)
 
     override val isInProgress: Boolean get() = offset != Offset.Zero
@@ -196,13 +199,20 @@ private class Bounce : OverscrollEffect {
         val rest = delta - back
         val scrolled = performScroll(rest)
         if (source != NestedScrollSource.UserInput) return back + scrolled
-        val left = rest - scrolled
+        val left = (rest - scrolled).let { Offset(if (abs(it.x) < SLACK) 0f else it.x, if (abs(it.y) < SLACK) 0f else it.y) }
         offset += Offset(resisted(offset.x, left.x), resisted(offset.y, left.y))
         return delta
     }
 
     override suspend fun applyToFling(velocity: Velocity, performFling: suspend (Velocity) -> Velocity) {
-        val left = if (offset == Offset.Zero) velocity - performFling(velocity) else velocity
+        // A flick back into the list scrolls it, whatever stretch is left over; only one that pulls
+        // further past the end goes to the spring.
+        val intoList = offset.x * velocity.x + offset.y * velocity.y < 0f
+        val left = if (intoList || offset.getDistance() < 1f) {
+            offset = Offset.Zero
+            velocity - performFling(velocity)
+        } else velocity
+        if (offset == Offset.Zero && abs(left.x) < 1f && abs(left.y) < 1f) return
         AnimationState(
             typeConverter = Offset.VectorConverter,
             initialValue = offset,

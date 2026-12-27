@@ -104,19 +104,20 @@ internal fun SpottyFlyPlayerBody(
             Box(Modifier.fillMaxWidth().aspectRatio(1f).artFlightEnd().spottyFlySwipeTracks(!isJamGuest, onNext, onPrevious)) {
                 Cover(state.coverModel, Modifier.fillMaxSize(), RoundedCornerShape(8.dp))
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Words(state.title, 22, weight = FontWeight.ExtraBold)
-                    val artist = state.artistList.firstOrNull { it.id != null }?.id
-                    val status = spottyFlyStatus(state)
-                    if (status != null) SpottyFlyStatusLine(status, state, 15)
-                    else Words(
-                        state.artists, 15,
-                        Modifier.clickable(enabled = artist != null) { artist?.let(onArtist) },
-                        color = colors.muted,
-                    )
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Words(state.title, 22, Modifier.weight(1f), weight = FontWeight.ExtraBold)
+                    // Level with the title; its larger touch area doesn't push the artist down.
+                    Box(Modifier.height(30.dp).wrapContentHeight(unbounded = true)) { PlayerHeartButton() }
                 }
-                PlayerHeartButton()
+                val artist = state.artistList.firstOrNull { it.id != null }?.id
+                val status = spottyFlyStatus(state)
+                if (status != null) SpottyFlyStatusLine(status, state, 15)
+                else Words(
+                    state.artists, 15,
+                    Modifier.clickable(enabled = artist != null) { artist?.let(onArtist) },
+                    color = colors.muted,
+                )
             }
             Column {
                 SpottyFlySeekBar(

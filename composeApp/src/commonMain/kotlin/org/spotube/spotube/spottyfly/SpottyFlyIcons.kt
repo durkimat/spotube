@@ -44,7 +44,9 @@ internal object SpottyFlyIcons {
     val More = icon("more", "M5 12 h0.01 M12 12 h0.01 M19 12 h0.01", width = 3.6f)
     val Add = icon("add", "M12 3 a9 9 0 1 0 0.01 0 Z M12 8 V16 M8 12 H16", width = 1.8f)
     val Added = icon("added", "M12 3 a9 9 0 1 0 0.01 0 Z M8 12.3 L11 15.2 L16.3 9.5", width = 2f)
-    val Disc = icon("disc", "M12 2 a10 10 0 1 0 0.01 0 Z", filled = true, width = 0.5f)
+    private const val HEART = "M12 20 C6 16 3 12.7 3 9 A4.6 4.6 0 0 1 12 7.2 A4.6 4.6 0 0 1 21 9 C21 12.7 18 16 12 20 Z"
+    val Like = icon("like", HEART)
+    val Liked = icon("liked", HEART, filled = true)
     val Check = icon("check", "M7 12.3 L10.5 15.7 L17 9", width = 2.6f)
     val Download = icon("download", "M12 3 a9 9 0 1 0 0.01 0 Z M12 7.5 V16 M8.5 12.8 L12 16.3 L15.5 12.8", width = 1.8f)
     val Close = icon("close", "M6 6 L18 18 M18 6 L6 18")

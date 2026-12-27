@@ -50,7 +50,7 @@ import org.spotube.spotube.core.navigation.Routes
 import org.spotube.spotube.modules.library.LibraryState
 import org.spotube.spotube.modules.library.LibraryTab
 
-/** Home, Radio, Library, Create and Search. Settings live in the side menu instead. */
+/** Home, Radio, Library and Search. Settings live in the side menu instead. */
 @Composable
 internal fun SpottyFlyBottomBar(
     navigator: Navigator,
@@ -67,11 +67,6 @@ internal fun SpottyFlyBottomBar(
         libraryState.onTabSelected(LibraryTab.Playlists)
     }
     val calm = LocalCalm.current
-    fun create() {
-        showOwnLibrary()
-        navigator.navigate(Routes.Library)
-        libraryState.showCreatePlaylist()
-    }
     if (calm != null) {
         CalmTabBar(
             current = current,
@@ -83,7 +78,6 @@ internal fun SpottyFlyBottomBar(
                 showOwnLibrary()
                 navigator.navigate(Routes.Library)
             },
-            onCreate = ::create,
         )
         return
     }
@@ -103,8 +97,6 @@ internal fun SpottyFlyBottomBar(
                 showOwnLibrary()
                 navigator.navigate(Routes.Library)
             }
-            // The library screen owns the new-playlist sheet; open it there.
-            BarItem(stringResource(Res.string.spottyfly_tab_create), SpottyFlyIcons.Create, SpottyFlyIcons.Create, false, onClick = ::create)
             BarItem(stringResource(Res.string.spottyfly_tab_search), SpottyFlyIcons.Search, SpottyFlyIcons.SearchSelected, current == Routes.Search) {
                 navigator.navigate(Routes.Search)
             }
@@ -124,7 +116,6 @@ private fun CalmTabBar(
     onRadio: () -> Unit,
     onSearch: () -> Unit,
     onLibrary: () -> Unit,
-    onCreate: () -> Unit,
 ) {
     val merge = LocalBarMerge.current
     val folded by remember(merge) { derivedStateOf { merge() > 0.5f } }
@@ -144,7 +135,6 @@ private fun CalmTabBar(
                 CalmTab(stringResource(Res.string.spottyfly_tab_home), SpottyFlyIcons.Home, SpottyFlyIcons.HomeSelected, current == Routes.Home, !folded, onHome, travels = true)
                 CalmTab(stringResource(Res.string.spottyfly_tab_radio), SpottyFlyIcons.Radio, SpottyFlyIcons.RadioSelected, current == Routes.Broadcast, !folded, onRadio)
                 CalmTab(stringResource(Res.string.spottyfly_tab_library_short), SpottyFlyIcons.Library, SpottyFlyIcons.LibrarySelected, current == Routes.Library, !folded, onLibrary)
-                CalmTab(stringResource(Res.string.spottyfly_tab_create), SpottyFlyIcons.Create, SpottyFlyIcons.Create, false, !folded, onCreate)
                 CalmTab(stringResource(Res.string.spottyfly_tab_search), SpottyFlyIcons.Search, SpottyFlyIcons.SearchSelected, current == Routes.Search, !folded, onSearch, travels = true)
             }
             // Each button sets out from where its tab was.
@@ -153,12 +143,12 @@ private fun CalmTabBar(
             FoldedButton(
                 stringResource(Res.string.spottyfly_tab_home),
                 if (current == Routes.Home) SpottyFlyIcons.HomeSelected else SpottyFlyIcons.Home,
-                current == Routes.Home, folded, from = CapsuleMargin + 4.dp + inner / 10, to = end, onClick = onHome,
+                current == Routes.Home, folded, from = CapsuleMargin + 4.dp + inner / 8, to = end, onClick = onHome,
             )
             FoldedButton(
                 stringResource(Res.string.spottyfly_tab_search),
                 if (current == Routes.Search) SpottyFlyIcons.SearchSelected else SpottyFlyIcons.Search,
-                current == Routes.Search, folded, from = CapsuleMargin + 4.dp + inner * 9 / 10, to = width - end, onClick = onSearch,
+                current == Routes.Search, folded, from = CapsuleMargin + 4.dp + inner * 7 / 8, to = width - end, onClick = onSearch,
             )
         }
     }

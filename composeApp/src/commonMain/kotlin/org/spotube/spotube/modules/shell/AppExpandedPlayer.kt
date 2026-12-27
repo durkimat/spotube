@@ -20,6 +20,9 @@ package org.spotube.spotube.modules.shell
 
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.spottyfly.SpottyFlyPlayerBody
+import org.spotube.spotube.spottyfly.playerGlass
+import org.spotube.spotube.core.ui.theming.engine.ExpandedPlayerLyricsProps
+import androidx.compose.foundation.layout.ColumnScope
 import org.spotube.spotube.spottyfly.rememberSpottyFlyRemote
 import org.spotube.spotube.core.ui.theming.appBackground
 import org.spotube.spotube.core.ui.theming.AppIcon
@@ -710,12 +713,8 @@ private fun LyricsPreviewCard(
     if (uiState.lines.isEmpty() || uiState.isLoading) return
 
     val lyrics = AppComponents.slot(PlayersSlots.ExpandedPlayerLyrics)[AppState.Default]
-    MillenniumCard(
-        modifier = modifier.clickable(onClick = onExpand),
-        contentPadding = lyrics.contentPadding,
-        contentSpacing = lyrics.contentSpacing,
-        shadowElevation = lyrics.shadowElevation
-    ) {
+    // In SpottyFly it is a pane of the player's glass, like the panels under it.
+    LyricsPane(modifier.clickable(onClick = onExpand), lyrics) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -757,6 +756,22 @@ private fun LyricsPreviewCard(
         if (spottyFly) Box(Modifier.matchParentSize().clickable(onClick = onExpand))
         }
     }
+}
+
+@Composable
+private fun LyricsPane(modifier: Modifier, lyrics: ExpandedPlayerLyricsProps, content: @Composable ColumnScope.() -> Unit) {
+    if (LocalSpottyFly.current == null) MillenniumCard(
+        modifier = modifier,
+        contentPadding = lyrics.contentPadding,
+        contentSpacing = lyrics.contentSpacing,
+        shadowElevation = lyrics.shadowElevation,
+        content = content,
+    ) else Column(
+        modifier.playerGlass(RoundedCornerShape(18.dp), MillenniumTheme.colors.raised)
+            .clip(RoundedCornerShape(18.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        content = content,
+    )
 }
 
 @Composable

@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.spotube.millennium.theme.MillenniumTheme
-import org.spotube.spotube.core.ui.theming.AppIcon
 import spotube.composeapp.generated.resources.*
 
 /** A thin white line with a small round handle. Tap or drag anywhere along it. */
@@ -91,18 +90,14 @@ internal fun SpottyFlySeekBar(
     }
 }
 
-/** Save the song to Liked Songs: a plus, or a filled tick once saved. */
+/** Save the song to Liked Songs: a small heart, filled once saved. */
 @Composable
 internal fun SpottyFlyLikeButton(liked: Boolean, enabled: Boolean, description: String, onClick: () -> Unit) {
     val colors = MillenniumTheme.colors
-    Box(contentAlignment = Alignment.Center) {
-        RoundButton(
-            if (liked) SpottyFlyIcons.Disc else SpottyFlyIcons.Add, description,
-            iconSize = 26.dp, tint = if (liked) colors.accent else colors.text, enabled = enabled, onClick = onClick,
-        )
-        // Cut out of the disc, so it goes on top.
-        if (liked) AppIcon(SpottyFlyIcons.Check, null, Modifier.size(26.dp), tint = colors.background)
-    }
+    RoundButton(
+        if (liked) SpottyFlyIcons.Liked else SpottyFlyIcons.Like, description,
+        iconSize = 22.dp, tint = if (liked) colors.accent else colors.text, enabled = enabled, onClick = onClick,
+    )
 }
 
 /** The small player's play and pause: the bare shape, with no button around it. */

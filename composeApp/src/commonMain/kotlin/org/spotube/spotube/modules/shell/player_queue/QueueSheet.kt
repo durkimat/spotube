@@ -34,7 +34,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.SolidColor
+import org.spotube.spotube.spottyfly.spottyFlySheetGlass
 import androidx.compose.ui.unit.dp
 import com.composeunstyled.DrawerPlacement
 import com.composeunstyled.SheetDetent
@@ -115,9 +118,13 @@ internal fun BottomSheetContent(
             if (isVisible) onDismiss()
         }
     }
+    // SpottyFly: the sheet is a pane of glass like its menus, over whatever is behind it.
+    val glass = spottyFlySheetGlass()
     MillenniumModalBottomSheet(
         state = sheetState,
-        modifier = Modifier.statusBarsPadding(),
+        modifier = Modifier.statusBarsPadding().then(glass ?: Modifier),
+        background = if (glass != null) SolidColor(Color.Transparent) else null,
+        borderColor = if (glass != null) Color.Transparent else null,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         contentSpacing = 8.dp
     ) {

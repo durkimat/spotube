@@ -34,6 +34,14 @@ private val PlayerCapsuleHeight = 56.dp
 /** The gap under the tab bar, above the phone's own navigation bar. */
 internal val TabCapsuleLift = 8.dp
 
+/** The glass behind a sheet that slides up over the app, or null where sheets stay as they are. */
+@Composable
+internal fun spottyFlySheetGlass(): Modifier? {
+    val calm = LocalCalm.current ?: return null
+    if (LocalSpottyFly.current == null || !glassOn(GlassArea.Menus)) return null
+    return Modifier.calmGlass(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), MillenniumTheme.colors.raised, calm.app, panel = true)
+}
+
 @Composable
 internal fun Modifier.capsuleGlass(): Modifier {
     val calm = LocalCalm.current ?: return this
