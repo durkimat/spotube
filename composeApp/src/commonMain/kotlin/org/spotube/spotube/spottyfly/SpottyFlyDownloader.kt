@@ -75,6 +75,8 @@ data class SpottyFlyListProgress(
     val waiting: SpottyFlyWait = SpottyFlyWait.None,
     /** Songs the listener has asked not to have. They are in [total] and never in [done]. */
     val leftOut: Int = 0,
+    /** Songs HolyArrs has been asked for. They are not in [failed]. */
+    val awaited: Int = 0,
 )
 
 /** What the downloader needs from the rest of the app, kept narrow so it can be tested. */
@@ -93,6 +95,9 @@ interface SpottyFlyDownloadPorts {
 
     /** A download of this song failed, so another source should be tried if there is one. */
     fun sourceFailed(trackId: String)
+
+    /** Songs that have been asked for from HolyArrs and will come in their own time. */
+    fun awaited(): Set<String> = emptySet()
 
     /** Which sources downloads can come from just now, or blank while that isn't known yet. */
     fun sourcesSignature(): String = ""
@@ -143,6 +148,10 @@ class SpottyFlyDownloader(
     /** Songs the listener has asked for not to be downloaded. */
     private val _leftOut = MutableStateFlow(failures.songs.filterValues { it.leftOut }.keys.toSet())
     val leftOut: StateFlow<Set<String>> = _leftOut.asStateFlow()
+
+    /** Songs no source could supply, now being waited for from HolyArrs. They are in [pending] too. */
+    private val _awaited = MutableStateFlow<Set<String>>(emptySet())
+    val awaited: StateFlow<Set<String>> = _awaited.asStateFlow()
 
     private val refreshing = Mutex()
 
@@ -336,6 +345,12 @@ class SpottyFlyDownloader(
             val ids = wanted.mapTo(HashSet()) { it.id }
             noticeSources()
             settle(ids, online)
+            val expected = ports.awaited()
+            // Only once the usual sources have failed: until then they may well be quicker.
+            val awaited = ids.filterTo(HashSet()) { id ->
+                id in expected && id !in saved && failures.songs[id]?.let { it.rounds > 0 && !it.leftOut } == true
+            }
+            fun lost(id: String) = givenUpOn(id) && id !in awaited
             if (waiting != SpottyFlyWait.None) {
                 // Stop what is running rather than let it carry on over mobile data.
                 items.filter { it.track?.id in requested && it.isWaiting() }.forEach { ports.cancel(it.id) }
@@ -345,7 +360,7 @@ class SpottyFlyDownloader(
                 for (track in wanted) {
                     if (busy >= AT_ONCE) break
                     val id = track.id
-                    if (id in saved || id in requested) continue
+                    if (id in saved || id in requested || id in awaited) continue
                     val failure = failures.songs[id]
                     if (failure != null && (failure.leftOut || failure.retryAt > now())) continue
                     if (items.any { it.track?.id == id && it.isWaiting() }) continue
@@ -359,18 +374,20 @@ class SpottyFlyDownloader(
                 marked.list to SpottyFlyListProgress(
                     done = marked.tracks.count { it.id in saved },
                     total = marked.tracks.size,
-                    failed = marked.tracks.count { it.id !in saved && givenUpOn(it.id) },
+                    failed = marked.tracks.count { it.id !in saved && lost(it.id) },
                     waiting = waiting,
                     leftOut = marked.tracks.count { it.id !in saved && it.id in out },
+                    awaited = marked.tracks.count { it.id in awaited },
                 )
             }
             val missing = wanted.filter { it.id !in saved && it.id !in out }.map { it.id }
-            val (givenUp, coming) = missing.partition { givenUpOn(it) }
+            val (givenUp, coming) = missing.partition { lost(it) }
+            _awaited.value = awaited
             _failed.value = givenUp.toSet()
             _pending.value = coming.toSet()
             showProgress(
                 ids, saved = wanted.count { it.id in saved }, total = wanted.count { it.id in saved || it.id !in out },
-                left = if (waiting == SpottyFlyWait.None) coming.size else 0,
+                left = if (waiting == SpottyFlyWait.None) coming.count { it !in awaited } else 0,
             )
         }
     }

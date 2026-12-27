@@ -35,6 +35,8 @@
     <include domain="file" path="spottyfly/download_failures.json" requireFlags="clientSideEncryption" />
     <include domain="file" path="spottyfly/home_categories" requireFlags="clientSideEncryption" />
     <include domain="file" path="spottyfly/audiobookshelf.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/holyarrs.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/holyarrs_wishes.json" requireFlags="clientSideEncryption" />
     <include domain="file" path="spottyfly/source_choices" requireFlags="clientSideEncryption" />
     <include domain="file" path="spottyfly/download_copies" requireFlags="clientSideEncryption" />
     <include domain="file" path="plugins" requireFlags="clientSideEncryption" />

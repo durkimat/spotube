@@ -39,6 +39,9 @@ Never keep two of the same thing, unless each does something the other can't.
 - Home, Search categories, "For you" mixes from ListenBrainz.
 - Radio, podcasts and audiobooks (Audiobookshelf).
 - Casting to speakers (AirPlay, DLNA, Cast, Music Assistant), widgets.
+- HolyArrs (`SpottyFlyHolyArrs*.kt`): the listener's own library is asked before every other source, and liked songs,
+  saved albums and failed downloads are requested from it. Hooks: `StreamingUrlRepository.fromOwned`,
+  `LibraryRepository.albumsSavedNow`, and `awaited` in the downloader.
 - Lyrics sources and saved lyrics, equaliser, sleep timer.
 - Full backup and restore.
 
@@ -51,5 +54,6 @@ Never keep two of the same thing, unless each does something the other can't.
 - Back up, uninstall, restore.
 - A downloaded song starts at once when the phone is online but the server can't be reached.
 - A download's source mark is the source that fetched it, or nothing: never a guess.
+- With HolyArrs set up but out of reach, songs start as fast as without it, and nothing is asked for just by playing.
 - A saved log has no passwords and no server names.
 - Plugins load: their definitions (`plugin_interfaces`) stay the same as Spotube's.

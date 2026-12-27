@@ -66,6 +66,11 @@ internal fun SpottyFlyDownloadBadge(track: MetadataTrack) {
     }.collectAsState(if (onDevice) SpottyFlyTrackState.Done else SpottyFlyTrackState.None)
 
     val place = Modifier.padding(end = 6.dp).size(16.dp)
+    val awaited by downloader.awaited.collectAsState()
+    if (!onDevice && track.id in awaited && state !is SpottyFlyTrackState.Active) {
+        DownloadRing(0f, MillenniumTheme.colors.muted, stringResource(Res.string.spottyfly_holyarrs_waiting), place)
+        return
+    }
     val leftOut by downloader.leftOut.collectAsState()
     if (!onDevice && track.id in leftOut && state == SpottyFlyTrackState.None) {
         AppIcon(

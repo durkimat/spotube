@@ -422,7 +422,8 @@ val sharedModules = module {
             matchedTracksRepository = get(),
             settingsRepository = get(),
             sources = get(),
-            collection = get())
+            collection = get(),
+            owned = get<org.spotube.spotube.spottyfly.SpottyFlyHolyArrs>()::find)
     }
     singleOf(::CacheManager)
     singleOf(::AlternativeTracksRepository)

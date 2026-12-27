@@ -74,6 +74,7 @@ internal fun ColumnScope.SpottyFlyMissingList(
     val failed by downloader.failed.collectAsState()
     val leftOut by downloader.leftOut.collectAsState()
     val reasons by downloader.reasons.collectAsState()
+    val awaited by downloader.awaited.collectAsState()
     val downloads by manager.downloadsFlow.collectAsState()
     var picked by remember { mutableStateOf<MetadataTrack?>(null) }
     val retry = rememberSpottyFlyRetry()
@@ -107,6 +108,7 @@ internal fun ColumnScope.SpottyFlyMissingList(
                 when {
                     out -> Res.string.spottyfly_missing_left_out
                     item?.status == DownloadStatus.Downloading -> Res.string.spottyfly_download_active
+                    track.id in awaited -> Res.string.spottyfly_holyarrs_waiting
                     track.id in failed -> Res.string.spottyfly_missing_needs_you
                     track.id in reasons -> Res.string.spottyfly_missing_later
                     else -> Res.string.spottyfly_download_queued
@@ -121,7 +123,7 @@ internal fun ColumnScope.SpottyFlyMissingList(
                 Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
                     Words(track.title, 15, weight = FontWeight.Medium, color = if (out) muted else MillenniumTheme.colors.text)
                     Words(track.artists.joinToString { it.name } + " • " + state, 12, color = muted)
-                    reasons[track.id]?.takeIf { !out }?.let {
+                    reasons[track.id]?.takeIf { !out && track.id !in awaited }?.let {
                         Words(
                             it.ifBlank { stringResource(Res.string.spottyfly_song_failed) },
                             12, color = AppTheme.colors.error, lines = 3,

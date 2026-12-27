@@ -281,6 +281,8 @@ internal fun PluginScreenContent(
     val recommendedOpen = unfolded || FOLD_RECOMMENDED !in folds
     var assistantShown by remember { mutableStateOf(false) }
     if (assistantShown) SpottyFlyAssistantSheet { assistantShown = false }
+    var holyArrsShown by remember { mutableStateOf(false) }
+    if (holyArrsShown) org.spotube.spotube.spottyfly.SpottyFlyHolyArrsSheet { holyArrsShown = false }
 
     val state = uiState
     if (state is PluginUiState.Data) {
@@ -520,6 +522,13 @@ internal fun PluginScreenContent(
                                             title = stringResource(Res.string.spottyfly_assistant_speakers),
                                             subtitle = stringResource(Res.string.spottyfly_assistant_speakers_help),
                                             onClick = { assistantShown = true })
+                                    }
+                                    if (!onboarding) {
+                                        PluginRowSeparator()
+                                        SettingCardItem(
+                                            title = org.spotube.spotube.spottyfly.HOLYARRS_NAME,
+                                            subtitle = org.spotube.spotube.spottyfly.spottyFlyHolyArrsSummary(),
+                                            onClick = { holyArrsShown = true })
                                     }
                                 }
                             }

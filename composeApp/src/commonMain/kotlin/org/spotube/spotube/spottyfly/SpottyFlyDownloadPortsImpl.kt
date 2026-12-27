@@ -63,6 +63,10 @@ internal class AppDownloadPorts(private val koin: Scope) : SpottyFlyDownloadPort
 
     override fun sourceFailed(trackId: String) = koin.get<SpottyFlySources>().failed(trackId)
 
+    private val holyArrs = koin.get<SpottyFlyHolyArrs>()
+
+    override fun awaited() = holyArrs.awaited()
+
     // A new build counts as a change too: it may be what fixes the song.
     override fun sourcesSignature(): String {
         val main = koin.get<PluginManager>().selectedAudioPlugin.value?.pluginId ?: return ""

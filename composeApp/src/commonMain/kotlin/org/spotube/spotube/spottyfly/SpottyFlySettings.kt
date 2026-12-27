@@ -244,6 +244,14 @@ private fun OrderedSources(ability: PluginAbility, open: Boolean, onToggle: () -
             style = AppTheme.typography.bodySmall,
             color = AppTheme.colors.onSurfaceVariant,
         )
+        if (ability == PluginAbility.AUDIO) {
+            val account by koinInject<SpottyFlyHolyArrs>().account.collectAsState()
+            if (account.ready) Text(
+                stringResource(Res.string.spottyfly_holyarrs_first),
+                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                style = AppTheme.typography.bodySmall,
+            )
+        }
         SpottyFlyDragList(
             rows,
             key = { it.id },

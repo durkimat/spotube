@@ -134,6 +134,7 @@ internal fun spottyFlyStatus(state: PlayerUiState): SpottyFlyStatus? {
 
 @Composable
 internal fun sourceName(pluginId: String): String {
+    if (pluginId == HOLYARRS_ID) return HOLYARRS_NAME
     val plugins: PluginManager = koinInject()
     val state by plugins.state.collectAsState()
     return (state as? PluginManagerStates.Data)?.plugins?.firstOrNull { it.id == pluginId }?.name

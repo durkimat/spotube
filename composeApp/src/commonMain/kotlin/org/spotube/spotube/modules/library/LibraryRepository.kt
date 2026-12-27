@@ -74,6 +74,9 @@ class LibraryRepository(
     private val savedAlbumIds = MutableStateFlow<Set<String>>(emptySet())
     val savedAlbumIdsFlow: StateFlow<Set<String>> = savedAlbumIds.asStateFlow()
 
+    /** SpottyFly: albums the listener has just saved, as it happens. */
+    val albumsSavedNow = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 64)
+
     private val savedArtistIds = MutableStateFlow<Set<String>>(emptySet())
     val savedArtistIdsFlow: StateFlow<Set<String>> = savedArtistIds.asStateFlow()
 
@@ -275,6 +278,7 @@ class LibraryRepository(
             }
             albumCache.invalidateAll()
             savedAlbumIds.value += ids.toSet()
+            ids.forEach { albumsSavedNow.tryEmit(it) }
             changedOnService()
         }
     }

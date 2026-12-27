@@ -228,7 +228,7 @@ private fun ListDownloadButton(
         return
     }
     // Nothing more is coming: what is short has been given up on, or left out.
-    val settled = progress.done + progress.failed + progress.leftOut >= progress.total
+    val settled = progress.done + progress.failed + progress.leftOut + progress.awaited >= progress.total
     val stuck = progress.failed > 0 && settled && progress.waiting == SpottyFlyWait.None
     val ids = tracks.mapTo(HashSet()) { it.id }
     val partial = items.filter { it.status == DownloadStatus.Downloading && it.track?.id in ids }
@@ -254,11 +254,12 @@ private fun ListDownloadButton(
 
 @Composable
 private fun DownloadStatusLine(progress: SpottyFlyListProgress, onRetry: () -> Unit) {
-    val (done, total, failed, waiting, leftOut) = progress
+    val (done, total, failed, waiting, leftOut, awaited) = progress
     val finished = done >= total
-    val settled = done + failed + leftOut >= total
+    val settled = done + failed + leftOut + awaited >= total
     val text = when {
         finished -> stringResource(Res.string.spottyfly_downloaded)
+        settled && awaited > 0 -> stringResource(Res.string.spottyfly_holyarrs_list, done, total, awaited)
         settled && failed == 0 -> stringResource(Res.string.spottyfly_download_left_out, done, total, leftOut)
         waiting == SpottyFlyWait.Wifi -> stringResource(Res.string.spottyfly_waiting_wifi, done, total)
         waiting == SpottyFlyWait.Connection -> stringResource(Res.string.spottyfly_waiting_connection, done, total)

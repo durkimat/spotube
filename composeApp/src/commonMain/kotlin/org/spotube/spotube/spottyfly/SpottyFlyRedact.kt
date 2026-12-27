@@ -10,6 +10,8 @@ private val credential = Regex(
     RegexOption.IGNORE_CASE,
 )
 private val bearer = Regex("""\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}""", RegexOption.IGNORE_CASE)
+/** What stands between this phone's own relays and the other apps on it. */
+private val relay = Regex("""(127\.0\.0\.1(?::\d+)?)/[0-9a-f]{32}/""")
 private val jwt = Regex("""eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+""")
 private val email = Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}""")
 private val address = Regex("""\b([a-zA-Z][a-zA-Z0-9+.-]*)://([^\s/"'<>?#]*)([^\s"'<>?#]*)([?#][^\s"'<>]*)?""")
@@ -41,6 +43,7 @@ internal fun spottyFlyRedact(text: String): String = text
             .replace(Regex("""/cast/[^/]+"""), "/cast/<token>")
         "$scheme://${if (isLocal(host)) host else "<server>"}$port$shownPath" + if (query.isEmpty()) "" else "?<removed>"
     }
+    .replace(relay) { "${it.groupValues[1]}/<token>/" }
     .replace(jwt, "<removed>")
     .replace(credential) { "${it.groupValues[1]}${it.groupValues[2]}<removed>" }
     .replace(bearer) { "${it.groupValues[1]} <removed>" }

@@ -206,6 +206,19 @@ private fun SpottyFlyCopyList(track: MetadataTrack, now: SpottyFlyCopy?, onOther
             Words(stringResource(Res.string.spottyfly_copy_from_download), 14, lines = 4)
             return@SpottyFlySheet
         }
+        // The listener's own library isn't one of the plugins, and is only worth a line when it has the song.
+        val owned by produceState<SpottyFlyCopy?>(null, track.id) { value = streams.ownedCopy(track) }
+        owned?.let { copy ->
+            val playing = now?.pluginId == HOLYARRS_ID
+            DeviceRow(
+                HOLYARRS_NAME,
+                if (playing) stringResource(Res.string.spottyfly_copy_playing, quality(copy)) else quality(copy),
+                selected = playing,
+            ) {
+                if (!playing) switch.to(track.id, HOLYARRS_ID)
+                close()
+            }
+        }
         val asked = remember { mutableStateListOf<PluginService>() }
         val held = remember { mutableStateMapOf<String, Held>() }
         // Each is asked on its own, so a slow one holds up only its own line.

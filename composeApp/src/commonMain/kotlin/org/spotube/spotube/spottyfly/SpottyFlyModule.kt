@@ -96,6 +96,22 @@ val spottyFlyModule = module {
         }
         index
     }
+    single {
+        val network = get<NetworkMonitor>()
+        SpottyFlyHolyArrs(
+            // Songs are long, so only connecting is given a limit.
+            get<HttpClientFactory>().create { install(HttpTimeout) { connectTimeoutMillis = 4_000 } },
+            "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath(),
+            CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            online = { network.isOnline },
+        )
+    }
+    single(createdAtStart = true) {
+        SpottyFlyHolyArrsFeed(
+            get(), get(), get(), get(), get<NetworkMonitor>().status,
+            { get() }, { get() }, CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        ).also { it.start() }
+    }
     single { SpottyFlyBackupServices(get()) }
     single {
         val database = get<Database>()

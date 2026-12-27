@@ -6,6 +6,7 @@ package org.spotube.spotube.spottyfly
 
 import org.spotube.spotube.core.diagnostics.LogRedactor
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertContains
 import kotlin.test.assertFalse
 
@@ -47,5 +48,12 @@ class SpottyFlyRedactTest {
         assertFalse("example.org" in clean, clean)
         assertContains(clean, "https://<server>:8920/Items")
         assertContains(redactor.redact("Request failed host=localhost"), "host=localhost")
+    }
+
+    @Test
+    fun `the private part of a relay address is hidden`() {
+        val key = "0123456789abcdef".repeat(2)
+        assertEquals("url=127.0.0.1/<token>/song/1", spottyFlyRedact("url=127.0.0.1/$key/song/1"))
+        assertEquals("http://127.0.0.1:14791/<token>/song/1/2", spottyFlyRedact("http://127.0.0.1:14791/$key/song/1/2"))
     }
 }

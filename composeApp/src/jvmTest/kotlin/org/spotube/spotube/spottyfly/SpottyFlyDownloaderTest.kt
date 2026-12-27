@@ -46,6 +46,8 @@ class SpottyFlyDownloaderTest {
         }
         override fun forget(trackIds: Set<String>) = Unit
         override fun sourceFailed(trackId: String) = Unit
+        val coming = mutableSetOf<String>()
+        override fun awaited() = coming
         var sources = "one"
         override fun sourcesSignature() = sources
         override suspend fun fetch(list: SpottyFlyListId) = remote[list].orEmpty()
@@ -92,6 +94,30 @@ class SpottyFlyDownloaderTest {
         downloader.tick()
         assertEquals(before + 1, phone.asked.size)
         assertEquals(emptySet(), downloader.failed.value)
+    }
+
+    @Test
+    fun aSongComingFromHolyArrsIsHeldAndNotCalledFailedUntilItIsHere() = runBlocking {
+        val downloader = downloader()
+        phone.coming += tracks[0].id
+        downloader.turnOn(first, tracks.take(1))
+        downloader.tick()
+        // The usual sources are tried first.
+        assertEquals(listOf(tracks[0].id), phone.asked)
+        phone.fail()
+        repeat(3) { downloader.tick(); time += 8 * 24 * 3_600_000L }
+        assertEquals(1, phone.asked.size)
+        assertEquals(setOf(tracks[0].id), downloader.awaited.value)
+        assertEquals(emptySet(), downloader.failed.value)
+        assertEquals(1, downloader.progress.value.getValue(first).awaited)
+        // Nothing is being done meanwhile, so nothing is shown as working.
+        assertEquals(0 to null, phone.shown)
+        phone.coming.clear()
+        downloader.retry(tracks[0].id)
+        downloader.runToEnd()
+        assertEquals(2, phone.asked.size)
+        assertEquals(1, downloader.progress.value.getValue(first).done)
+        assertEquals(emptySet(), downloader.awaited.value)
     }
 
     /** Fails every round until the downloader stops asking. */

@@ -204,6 +204,19 @@ class SpottyFlySources(
         return offer
     }
 
+    /** Whether [pluginId], which is asked apart from the others, may supply this song. */
+    fun mayUse(trackId: String, pluginId: String): Boolean = kotlinx.atomicfu.locks.synchronized(lock) {
+        val at = refused[trackId]?.get(pluginId)
+        trackId !in pinned && (choices[trackId] ?: pluginId) == pluginId && (at == null || now() - at >= MEMORY_MILLIS)
+    }
+
+    /** A song has been supplied by a source outside the list. */
+    fun supplied(trackId: String, pluginId: String, level: SpottyFlyLevel) =
+        kotlinx.atomicfu.locks.synchronized(lock) {
+            used[trackId] = pluginId
+            resolved[trackId] = level
+        }
+
     fun usedFor(trackId: String): String? = kotlinx.atomicfu.locks.synchronized(lock) { used[trackId] }
 
     /** The audio last supplied for [trackId] couldn't be fetched: prefer another source next time. */

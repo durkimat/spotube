@@ -146,6 +146,7 @@ private fun builtInLogo(sourceId: String): DrawableResource? {
 /** A source's name, or null when it isn't installed any more. */
 @Composable
 internal fun pluginName(sourceId: String): String? {
+    if (sourceId == HOLYARRS_ID) return HOLYARRS_NAME
     val plugins: PluginManager = koinInject()
     val state by plugins.state.collectAsState()
     return (state as? PluginManagerStates.Data)?.plugins?.firstOrNull { it.id == sourceId }?.name
