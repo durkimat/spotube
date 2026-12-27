@@ -129,6 +129,14 @@ class SpottyFlyDownloaderTest {
     }
 
     @Test
+    fun aSongJustLeftOutIsListedOnce() {
+        val ids = tracks.map { it.id }
+        // For a moment it is both given up on and left out.
+        val shown = spottyFlyMissingOrder(tracks, setOf(ids[1]), setOf(ids[0], ids[2]), setOf(ids[0]))
+        assertEquals(listOf(ids[2], ids[1], ids[0]), shown.map { it.id })
+    }
+
+    @Test
     fun differentSourcesAreTriedStraightAway() = runBlocking {
         val downloader = downloader()
         downloader.turnOn(first, tracks.take(1))
@@ -141,13 +149,13 @@ class SpottyFlyDownloaderTest {
     }
 
     @Test
-    fun aSongLeftOutIsNeitherFetchedNorCountedAsMissing() = runBlocking {
+    fun aSongLeftOutIsNotFetchedButStillCountsAsMissing() = runBlocking {
         val downloader = downloader()
         downloader.turnOn(first, tracks.take(2))
         downloader.tick()
         downloader.leaveOut(tracks[0].id)
         downloader.runToEnd()
-        assertEquals(SpottyFlyListProgress(done = 1, total = 1), downloader.progress.value[first])
+        assertEquals(SpottyFlyListProgress(done = 1, total = 2, leftOut = 1), downloader.progress.value[first])
         assertEquals(emptySet(), downloader.pending.value)
         assertEquals(setOf(tracks[0].id), downloader.leftOut.value)
 

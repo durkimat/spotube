@@ -73,6 +73,8 @@ data class SpottyFlyListProgress(
     val total: Int = 0,
     val failed: Int = 0,
     val waiting: SpottyFlyWait = SpottyFlyWait.None,
+    /** Songs the listener has asked not to have. They are in [total] and never in [done]. */
+    val leftOut: Int = 0,
 )
 
 /** What the downloader needs from the rest of the app, kept narrow so it can be tested. */
@@ -354,12 +356,12 @@ class SpottyFlyDownloader(
             }
             val out = failures.songs.filterValues { it.leftOut }.keys
             _progress.value = _lists.value.associate { marked ->
-                val counted = marked.tracks.filter { it.id in saved || it.id !in out }
                 marked.list to SpottyFlyListProgress(
-                    done = counted.count { it.id in saved },
-                    total = counted.size,
-                    failed = counted.count { it.id !in saved && givenUpOn(it.id) },
+                    done = marked.tracks.count { it.id in saved },
+                    total = marked.tracks.size,
+                    failed = marked.tracks.count { it.id !in saved && givenUpOn(it.id) },
                     waiting = waiting,
+                    leftOut = marked.tracks.count { it.id !in saved && it.id in out },
                 )
             }
             val missing = wanted.filter { it.id !in saved && it.id !in out }.map { it.id }

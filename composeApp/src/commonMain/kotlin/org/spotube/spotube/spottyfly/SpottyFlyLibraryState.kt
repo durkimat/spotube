@@ -62,12 +62,28 @@ internal fun spottyFlySongWait(item: DownloadItem?, reason: String?): SpottyFlyS
     else -> SpottyFlySongWait.Queued
 }
 
+/**
+ * The songs of [tracks] that aren't on the phone, each once: those needing the listener first and
+ * those left out last. A song can be in two of the sets for a moment as its state changes, and a
+ * list shown with the same song twice closes the app.
+ */
+internal fun spottyFlyMissingOrder(
+    tracks: List<MetadataTrack>,
+    pending: Set<String>,
+    failed: Set<String>,
+    leftOut: Set<String>,
+): List<MetadataTrack> = tracks.filter { it.id in pending || it.id in failed || it.id in leftOut }
+    .distinctBy { it.id }
+    .sortedBy { if (it.id in leftOut) 2 else if (it.id in failed) 0 else 1 }
+
 /** Everything asked for that isn't on the phone yet. */
 internal class SpottyFlyMissing(
     val lists: List<SpottyFlyMarkedList>,
     val songs: List<MetadataTrack>,
     private val rows: (String, (MetadataTrack) -> Unit) -> List<LibraryRow>,
     val waiting: SpottyFlyWait,
+    /** Whether any of it is still being tried, so that "Retry all" means something. */
+    val retryable: Boolean,
 ) {
     fun songRows(query: String, onSong: (MetadataTrack) -> Unit) = rows(query, onSong)
 
@@ -88,21 +104,25 @@ internal fun spottyFlyMissing(): SpottyFlyMissing {
     val pending by downloader.pending.collectAsState()
     val failed by downloader.failed.collectAsState()
     val reasons by downloader.reasons.collectAsState()
+    val leftOut by downloader.leftOut.collectAsState()
     val items by manager.downloadsFlow.collectAsState()
 
     val wanted = marked.flatMap { it.tracks }.distinctBy { it.id }
-    val short = marked.filter { list -> list.tracks.any { it.id in pending || it.id in failed } }
+    // Songs left out are still missing: they just aren't being tried.
+    val short = marked.filter { list -> list.tracks.any { it.id in pending || it.id in failed || it.id in leftOut } }
     val listed = wanted.mapTo(HashSet()) { it.id }
     // Songs picked one at a time, which belong to no switched-on list.
     val singles = items.filter {
         it.status != DownloadStatus.Completed && it.status != DownloadStatus.Cancelled && it.track?.id !in listed
     }.mapNotNull { it.track }.distinctBy { it.id }
-    val songs = wanted.filter { it.id in pending || it.id in failed } + singles
+    val listedSongs = spottyFlyMissingOrder(wanted, pending, failed, leftOut)
+    val songs = listedSongs + singles
     val item = items.associateBy { it.track?.id }
 
     val queuedText = stringResource(Res.string.spottyfly_download_queued)
     val activeText = stringResource(Res.string.spottyfly_download_active)
     val failedText = stringResource(Res.string.spottyfly_song_failed)
+    val leftOutText = stringResource(Res.string.spottyfly_missing_left_out)
     fun rows(query: String, onSong: (MetadataTrack) -> Unit) = songs.filter { track ->
         track.title.contains(query, true) || track.artists.any { it.name.contains(query, true) }
     }.map { track ->
@@ -113,7 +133,7 @@ internal fun spottyFlyMissing(): SpottyFlyMissing {
             downloader.launchRetry(track.id)
             if (now != null && now.status is DownloadStatus.Failed) manager.retry(now.id)
         }
-        val state = when (spottyFlySongWait(now, reasons[track.id])) {
+        val state = if (track.id in leftOut) SpottyFlyRowState(summary = leftOutText) else when (spottyFlySongWait(now, reasons[track.id])) {
             SpottyFlySongWait.Downloading ->
                 SpottyFlyRowState(progress = now?.progress ?: 0f, summary = activeText)
             SpottyFlySongWait.Queued -> SpottyFlyRowState(queued = true, summary = queuedText)
@@ -128,7 +148,7 @@ internal fun spottyFlyMissing(): SpottyFlyMissing {
         )
     }
     val waiting = progress.values.map { it.waiting }.firstOrNull { it != SpottyFlyWait.None } ?: SpottyFlyWait.None
-    return SpottyFlyMissing(short, songs, ::rows, waiting)
+    return SpottyFlyMissing(short, songs, ::rows, waiting, songs.any { it.id !in leftOut })
 }
 
 /** The state of every switched-on list, to be shown against its row wherever it appears. */
@@ -146,11 +166,12 @@ internal fun spottyFlyListStates(retryable: Boolean = false): Map<SpottyFlyListI
     val arriving = items.filter { it.status == DownloadStatus.Downloading || it.status == DownloadStatus.Queued }
         .mapNotNullTo(HashSet()) { it.track?.id }
     return marked.associate { list ->
-        val left = list.tracks.filter { it.id in pending || it.id in failed }
-        val total = list.tracks.count { it.id in pending || it.id in failed || it.id !in leftOut }
+        val left = spottyFlyMissingOrder(list.tracks, pending, failed, leftOut)
+        val trying = left.filter { it.id !in leftOut }
+        val total = list.tracks.size
         val done = total - left.size
         // A song given up on is tried again now and then, which isn't worth a flashing arrow.
-        val busy = left.any { it.id in arriving && it.id !in failed }
+        val busy = trying.any { it.id in arriving && it.id !in failed }
         val reason = left.firstNotNullOfOrNull { reasons[it.id] }
         list.list to when {
             left.isEmpty() -> SpottyFlyRowState(done = true)
@@ -159,13 +180,13 @@ internal fun spottyFlyListStates(retryable: Boolean = false): Map<SpottyFlyListI
                 summary = stringResource(Res.string.spottyfly_downloading_of, done, total),
             )
             else -> {
-                val failing = left.any { it.id in failed || it.id in reasons }
+                val failing = trying.any { it.id in failed || it.id in reasons }
                 SpottyFlyRowState(
-                    queued = !failing,
+                    queued = !failing && trying.isNotEmpty(),
                     summary = stringResource(Res.string.spottyfly_missing_of, left.size, total),
                     error = if (failing) reason?.ifBlank { null } ?: stringResource(Res.string.spottyfly_song_failed) else null,
                     retry = if (retryable && failing) ({
-                        scope.launch { left.forEach { downloader.retry(it.id) } }
+                        scope.launch { trying.forEach { downloader.retry(it.id) } }
                         Unit
                     }) else null,
                 )
@@ -249,7 +270,7 @@ internal fun SpottyFlyMissingBanner(what: SpottyFlyWhat, missing: SpottyFlyMissi
             SpottyFlyWait.Connection -> stringResource(Res.string.spottyfly_banner_connection)
             SpottyFlyWait.None -> null
         },
-        stringResource(Res.string.spottyfly_retry_all),
+        stringResource(Res.string.spottyfly_retry_all).takeIf { missing.retryable },
     ) {
         scope.launch { downloader.retryFailed() }
         items.filter { it.status is DownloadStatus.Failed }.forEach { manager.retry(it.id) }

@@ -79,10 +79,8 @@ internal fun ColumnScope.SpottyFlyMissingList(
     val retry = rememberSpottyFlyRetry()
     val muted = MillenniumTheme.colors.muted
 
-    val missing = list.tracks.filter { it.id in pending || it.id in failed }
-    // The ones needing the listener come first.
-    val songs = missing.sortedBy { if (it.id in failed) 0 else if (it.id in reasons) 1 else 2 } +
-        list.tracks.filter { it.id in leftOut }
+    val songs = spottyFlyMissingOrder(list.tracks, pending, failed, leftOut)
+    val missing = songs.filter { it.id !in leftOut }
 
     SpottyFlyBack(true, onBack)
     Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -148,13 +146,6 @@ internal fun SpottyFlyMissingSong(track: MetadataTrack, close: () -> Unit) {
         return
     }
     SpottyFlySheet(track.title, close) {
-        if (track.id in leftOut) {
-            DeviceRow(stringResource(Res.string.spottyfly_missing_include), null) {
-                retry(track.id)
-                close()
-            }
-            return@SpottyFlySheet
-        }
         DeviceRow(stringResource(Res.string.spottyfly_why_retry), null) {
             retry(track.id)
             close()
@@ -163,7 +154,7 @@ internal fun SpottyFlyMissingSong(track: MetadataTrack, close: () -> Unit) {
             stringResource(Res.string.spottyfly_missing_versions),
             stringResource(Res.string.spottyfly_missing_versions_about),
         ) { versions = true }
-        DeviceRow(
+        if (track.id !in leftOut) DeviceRow(
             stringResource(Res.string.spottyfly_missing_leave_out),
             stringResource(Res.string.spottyfly_missing_leave_out_about),
         ) {

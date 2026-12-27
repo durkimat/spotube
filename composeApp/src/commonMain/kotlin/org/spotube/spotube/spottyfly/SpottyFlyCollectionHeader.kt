@@ -227,8 +227,9 @@ private fun ListDownloadButton(
         )
         return
     }
-    val stuck = progress.failed > 0 && progress.done + progress.failed >= progress.total &&
-        progress.waiting == SpottyFlyWait.None
+    // Nothing more is coming: what is short has been given up on, or left out.
+    val settled = progress.done + progress.failed + progress.leftOut >= progress.total
+    val stuck = progress.failed > 0 && settled && progress.waiting == SpottyFlyWait.None
     val ids = tracks.mapTo(HashSet()) { it.id }
     val partial = items.filter { it.status == DownloadStatus.Downloading && it.track?.id in ids }
         .sumOf { spottyFlyFraction(it).toDouble() }.toFloat()
@@ -241,28 +242,30 @@ private fun ListDownloadButton(
             fraction,
             when {
                 stuck -> AppTheme.colors.error
-                progress.waiting != SpottyFlyWait.None -> MillenniumTheme.colors.muted
+                settled || progress.waiting != SpottyFlyWait.None -> MillenniumTheme.colors.muted
                 else -> MillenniumTheme.colors.accent
             },
             if (stuck) stringResource(Res.string.spottyfly_download_retry) else description,
             Modifier.size(24.dp),
-            pulsing = !stuck && progress.waiting == SpottyFlyWait.None,
+            pulsing = !settled && progress.waiting == SpottyFlyWait.None,
         )
     }
 }
 
 @Composable
 private fun DownloadStatusLine(progress: SpottyFlyListProgress, onRetry: () -> Unit) {
-    val (done, total, failed, waiting) = progress
+    val (done, total, failed, waiting, leftOut) = progress
     val finished = done >= total
+    val settled = done + failed + leftOut >= total
     val text = when {
         finished -> stringResource(Res.string.spottyfly_downloaded)
+        settled && failed == 0 -> stringResource(Res.string.spottyfly_download_left_out, done, total, leftOut)
         waiting == SpottyFlyWait.Wifi -> stringResource(Res.string.spottyfly_waiting_wifi, done, total)
         waiting == SpottyFlyWait.Connection -> stringResource(Res.string.spottyfly_waiting_connection, done, total)
-        failed > 0 && done + failed >= total -> stringResource(Res.string.spottyfly_download_failed, done, total)
+        settled -> stringResource(Res.string.spottyfly_download_failed, done, total)
         else -> stringResource(Res.string.spottyfly_downloading_count, done, total)
     }
-    val retry = !finished && failed > 0 && done + failed >= total && waiting == SpottyFlyWait.None
+    val retry = !finished && failed > 0 && settled && waiting == SpottyFlyWait.None
     Box(if (retry) Modifier.clickable(onClick = onRetry) else Modifier) {
         Words(text, 12, color = MillenniumTheme.colors.accent, lines = 2)
     }

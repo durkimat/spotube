@@ -406,6 +406,7 @@
     <string name="spottyfly_missing_needs_you">Needs you</string>
     <string name="spottyfly_missing_later">Will try again</string>
     <string name="spottyfly_missing_left_out">Left out</string>
+    <string name="spottyfly_download_left_out">%1$d of %2$d downloaded. Left out: %3$d.</string>
     <string name="spottyfly_missing_include">Download this song after all</string>
     <string name="spottyfly_missing_versions">Choose another version</string>
     <string name="spottyfly_missing_versions_about">Pick another source, or a different recording</string>
