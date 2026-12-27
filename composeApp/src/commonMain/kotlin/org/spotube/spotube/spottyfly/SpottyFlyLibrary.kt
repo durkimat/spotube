@@ -73,6 +73,9 @@ import spotube.composeapp.generated.resources.*
 
 private val LocalAsList = compositionLocalOf { false }
 
+/** What pulling the list down does, where that isn't just loading it again. */
+private val LocalPull = compositionLocalOf<(() -> Unit)?> { null }
+
 internal class LibraryRow(
     val key: String, val image: Any?, val title: String, val subtitle: String, val round: Boolean, val route: Routes?,
     /** What a long press is about; null for rows with no menu. */
@@ -228,13 +231,16 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
         }
         SpottyFlyOfflineNotice(Modifier.padding(bottom = 8.dp))
         if (where == SpottyFlyWhere.Missing) SpottyFlyMissingBanner(what, missing)
-        if (where == SpottyFlyWhere.Downloaded) SpottyFlyCheckBanner()
         // Folders says this for itself.
         if (where == SpottyFlyWhere.Phone && what != SpottyFlyWhat.Folders &&
             !rememberLocalMediaPermissionState().isGranted
         ) SpottyFlyPhoneMusicRow()
         // Missing is always a list: each row says what's wrong and has its own button.
-        CompositionLocalProvider(LocalAsList provides (where == SpottyFlyWhere.Missing)) {
+        val check = rememberSpottyFlyCheck()
+        CompositionLocalProvider(
+            LocalAsList provides (where == SpottyFlyWhere.Missing),
+            LocalPull provides check.takeIf { where == SpottyFlyWhere.Downloaded },
+        ) {
         when (what) {
             SpottyFlyWhat.Playlists -> Playlists(navigation, where, query, missing)
             SpottyFlyWhat.Albums -> Albums(navigation, where, query, missing)
@@ -790,7 +796,7 @@ private fun Entries(
         )
     }
     if (!asList || listed.isNotEmpty()) SpottyFlySortChip(arrangement.sort, shelves::setSort)
-    SpottyFlyPullToRefresh(onRetry, Modifier.fillMaxSize()) {
+    SpottyFlyPullToRefresh(LocalPull.current ?: onRetry, Modifier.fillMaxSize()) {
     if (grid) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),

@@ -359,12 +359,10 @@
     <string name="spottyfly_albums_missing">Albums not complete: %1$d</string>
     <string name="spottyfly_playlists_missing">Playlists not complete: %1$d</string>
     <string name="spottyfly_retry_all">Retry all</string>
-    <string name="spottyfly_check_about">New songs are checked for every few hours.</string>
     <string name="spottyfly_checking">Checking your downloaded lists…</string>
     <string name="spottyfly_check_no_connection">No connection, so the lists can’t be checked.</string>
     <string name="spottyfly_nothing_new">No new songs.</string>
     <string name="spottyfly_new_found">New songs found: %1$d. Downloading them now.</string>
-    <string name="spottyfly_check_now">Check now</string>
     <string name="spottyfly_song_failed">Didn’t download</string>
     <string name="spottyfly_banner_wifi">Waiting for Wi‑Fi before downloading.</string>
     <string name="spottyfly_banner_connection">Waiting for a connection.</string>

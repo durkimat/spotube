@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.core.i18n.getString
+import org.spotube.spotube.modules.shell.LocalAppSnackbarHostState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -254,28 +256,32 @@ internal fun SpottyFlyMissingBanner(what: SpottyFlyWhat, missing: SpottyFlyMissi
     }
 }
 
-private sealed interface Check {
-    data object Not : Check
-    data object Running : Check
-    data class Done(val found: Int?) : Check
-}
-
+/** Pulling the downloaded lists down: reads them again for songs added since, and says what came of it. */
 @Composable
-internal fun SpottyFlyCheckBanner() {
+internal fun rememberSpottyFlyCheck(): () -> Unit {
     val downloader: SpottyFlyDownloader = koinInject()
+    val messages = LocalAppSnackbarHostState.current
     val scope = rememberCoroutineScope()
-    var check by remember { mutableStateOf<Check>(Check.Not) }
-    val text = when (val now = check) {
-        Check.Not -> stringResource(Res.string.spottyfly_check_about)
-        Check.Running -> stringResource(Res.string.spottyfly_checking)
-        is Check.Done -> when (val found = now.found) {
-            null -> stringResource(Res.string.spottyfly_check_no_connection)
-            0 -> stringResource(Res.string.spottyfly_nothing_new)
-            else -> stringResource(Res.string.spottyfly_new_found, found)
+    var running by remember { mutableStateOf(false) }
+    return {
+        if (!running) {
+            running = true
+            scope.launch {
+                try {
+                    val checking = launch { messages?.showSnackbar(getString(Res.string.spottyfly_checking)) }
+                    val found = downloader.checkNow()
+                    checking.cancel()
+                    messages?.showSnackbar(
+                        when (found) {
+                            null -> getString(Res.string.spottyfly_check_no_connection)
+                            0 -> getString(Res.string.spottyfly_nothing_new)
+                            else -> getString(Res.string.spottyfly_new_found, found)
+                        },
+                    )
+                } finally {
+                    running = false
+                }
+            }
         }
-    }
-    Banner(text, null, stringResource(Res.string.spottyfly_check_now).takeIf { check != Check.Running }) {
-        check = Check.Running
-        scope.launch { check = Check.Done(downloader.checkNow()) }
     }
 }
