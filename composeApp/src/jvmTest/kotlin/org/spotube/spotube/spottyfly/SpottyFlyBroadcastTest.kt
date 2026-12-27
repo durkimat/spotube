@@ -1,7 +1,5 @@
 package org.spotube.spotube.spottyfly
 
-import kotlin.math.PI
-import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -55,14 +53,5 @@ class SpottyFlyBroadcastTest {
         val chapters = parseChapters("""{"books":[{"sections":[{"title":"Chapters 1-2 ","listen_url":"http://www.archive.org/x.mp3","playtime":"1520"}]}]}""")
         assertEquals(Episode("Chapters 1-2", "https://www.archive.org/x.mp3", 1520), chapters.single())
         assertTrue(parseBooks("{}").isEmpty())
-    }
-
-    @Test
-    fun aToneLightsItsOwnBar() {
-        val rate = 44_100
-        val levels = SpottyFlySpectrum.analyse(DoubleArray(1024) { sin(2 * PI * 1000 * it / rate) * 0.1 }, rate)
-        // 1 kHz is a little past halfway from 30 Hz to 18 kHz by pitch.
-        assertEquals(13, levels.indices.maxBy { levels[it] })
-        assertTrue(levels[2] < 0.01f && levels[22] < 0.01f)
     }
 }

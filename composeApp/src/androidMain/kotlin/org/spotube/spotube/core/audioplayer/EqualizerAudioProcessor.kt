@@ -17,7 +17,6 @@
 
 package org.spotube.spotube.core.audioplayer
 
-import org.spotube.spotube.spottyfly.SpottyFlySpectrum
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
@@ -113,7 +112,6 @@ internal class EqualizerAudioProcessor : BaseAudioProcessor() {
     override fun queueInput(inputBuffer: ByteBuffer) {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
-        if (SpottyFlySpectrum.wanted()) listen(inputBuffer)
         val output = replaceOutputBuffer(remaining)
         val dsp = currentDsp()
         val gainEnvelope = fixedEnvelope ?: envelope
@@ -146,20 +144,6 @@ internal class EqualizerAudioProcessor : BaseAudioProcessor() {
         // A trailing partial sample can't be filtered; pass it through so no bytes are lost.
         if (inputBuffer.hasRemaining()) output.put(inputBuffer)
         output.flip()
-    }
-
-    /** SpottyFly: hands the decoded audio to the spectrum analyser without consuming it. */
-    private fun listen(buffer: ByteBuffer) {
-        val format = inputAudioFormat
-        val channels = format.channelCount.coerceAtLeast(1)
-        val float = format.encoding == C.ENCODING_PCM_FLOAT
-        val copy = buffer.duplicate().order(buffer.order())
-        val frame = channels * if (float) Float.SIZE_BYTES else Short.SIZE_BYTES
-        while (copy.remaining() >= frame) {
-            var sum = 0.0
-            repeat(channels) { sum += if (float) copy.getFloat().toDouble() else copy.getShort() / PCM_16_SCALE.toDouble() }
-            SpottyFlySpectrum.add(sum / channels, format.sampleRate)
-        }
     }
 
     /** The filter for the configured format, with the latest curve applied. Audio thread only. */

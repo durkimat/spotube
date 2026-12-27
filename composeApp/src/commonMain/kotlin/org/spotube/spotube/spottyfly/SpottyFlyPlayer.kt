@@ -5,11 +5,6 @@
 package org.spotube.spotube.spottyfly
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.draw.blur
@@ -106,20 +101,8 @@ internal fun SpottyFlyPlayerBody(
                     onClick = onMore,
                 )
             }
-            // Tapping the cover swaps it for the analyser and back.
-            var analyser by rememberSaveable { mutableStateOf(false) }
-            Box(
-                Modifier.fillMaxWidth().aspectRatio(1f).artFlightEnd().spottyFlySwipeTracks(!isJamGuest, onNext, onPrevious)
-                    .clickable(remember { MutableInteractionSource() }, indication = null) { analyser = !analyser }
-            ) {
-                if (analyser) SpectrumBars(
-                    plain = Modifier.playerGlass(RoundedCornerShape(24.dp), colors.raised).padding(16.dp),
-                    behind = {
-                        val cover = state.coverModel
-                        if (cover == null || cover == "") SpectrumBackdrop(it) else Cover(cover, it, RoundedCornerShape(8.dp))
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                ) else Cover(state.coverModel, Modifier.fillMaxSize(), RoundedCornerShape(8.dp))
+            Box(Modifier.fillMaxWidth().aspectRatio(1f).artFlightEnd().spottyFlySwipeTracks(!isJamGuest, onNext, onPrevious)) {
+                Cover(state.coverModel, Modifier.fillMaxSize(), RoundedCornerShape(8.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
