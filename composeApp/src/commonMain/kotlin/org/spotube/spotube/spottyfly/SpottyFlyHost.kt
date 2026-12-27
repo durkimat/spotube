@@ -200,7 +200,7 @@ private fun InstallTheme(prefs: SpottyFlyPrefs, enabled: Boolean) {
         }
     }
     // Home servers and speakers are unreachable on Android 17 without it, so it is asked for once at the start.
-    val askForNetwork = rememberLocalNetworkPermissionRequester()
+    val askForNetwork = rememberLocalNetworkPermissionRequester(onAnswered = {})
     LaunchedEffect(enabled) {
         if (enabled && !prefs.askedForNetwork) {
             prefs.askedForNetwork = true

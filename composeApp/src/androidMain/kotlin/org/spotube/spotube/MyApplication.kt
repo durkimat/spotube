@@ -20,6 +20,8 @@ package org.spotube.spotube
 import org.spotube.spotube.spottyfly.SpottyFlyVault
 import android.app.Application
 import org.spotube.spotube.core.di.initKoin
+import org.spotube.spotube.core.diagnostics.AndroidDiagnostics
+import org.spotube.spotube.core.diagnostics.RustLogBridge
 import org.spotube.spotube.core.paths.Paths
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +39,9 @@ class MyApplication : Application(), KoinComponent {
         Paths.init(this)
         // SpottyFly: a restored backup goes into place before anything opens the files.
         SpottyFlyVault(filesDir).applyStaged()
+        // Before anything else, so that startup crashes are recorded
+        AndroidDiagnostics.install(this)
+        RustLogBridge.start()
         initKoin {
             androidContext(this@MyApplication)
         }

@@ -61,6 +61,7 @@ import org.spotube.spotube.modules.library.playlist.transfer.PlaylistFileTooLarg
 import org.spotube.spotube.modules.library.playlist.transfer.PlaylistImportDialogState
 import org.spotube.spotube.modules.library.playlist.transfer.PlaylistTransferFormat
 import org.spotube.spotube.modules.library.playlist.transfer.PlaylistTransferService
+import org.spotube.spotube.modules.shell.SnackbarMessage
 import spotube.composeapp.generated.resources.*
 
 /** One row of the merged Playlists tab: a plugin (online) playlist or a user-created local one. */
@@ -185,7 +186,7 @@ class LibraryPlaylistsViewModel(
     private val _bulkExportDialogState = MutableStateFlow<PlaylistBulkExportDialogState?>(null)
     val bulkExportDialogState: StateFlow<PlaylistBulkExportDialogState?> = _bulkExportDialogState.asStateFlow()
 
-    private val _toastMessages = Channel<String>(Channel.BUFFERED)
+    private val _toastMessages = Channel<SnackbarMessage>(Channel.BUFFERED)
     val toastMessages = _toastMessages.receiveAsFlow()
 
     val uiState: StateFlow<LibraryPlaylistsState> = combine(
@@ -345,10 +346,10 @@ class LibraryPlaylistsViewModel(
             }
             if (parsedItems.isEmpty()) {
                 _toastMessages.trySend(
-                    getString(
+                    SnackbarMessage(getString(
                         if (tooLarge) Res.string.playlist_transfer_file_too_large
                         else Res.string.playlist_transfer_import_empty
-                    )
+                    ))
                 )
                 return@launch
             }
@@ -415,17 +416,17 @@ class LibraryPlaylistsViewModel(
             }.onSuccess { result ->
                 _bulkImportDialogState.value = null
                 _toastMessages.trySend(
-                    getString(
+                    SnackbarMessage(getString(
                         Res.string.playlist_transfer_bulk_import_result,
                         result.importedPlaylists,
                         result.matchedTracks,
                         result.totalTracks
-                    )
+                    ))
                 )
             }.onFailure { e ->
                 logger.e(e) { "Failed bulk playlist import" }
                 _bulkImportDialogState.update { it?.copy(isImporting = false) }
-                _toastMessages.trySend(getString(Res.string.playlist_transfer_import_failed))
+                _toastMessages.trySend(SnackbarMessage(getString(Res.string.playlist_transfer_import_failed), isError = true))
             }
         }
     }
@@ -493,16 +494,16 @@ class LibraryPlaylistsViewModel(
             }.onSuccess { result ->
                 _bulkExportDialogState.value = null
                 _toastMessages.trySend(
-                    getString(
+                    SnackbarMessage(getString(
                         Res.string.playlist_transfer_bulk_export_result,
                         result.exportedCount,
                         result.totalCount
-                    )
+                    ))
                 )
             }.onFailure { e ->
                 logger.e(e) { "Failed bulk playlist export" }
                 _bulkExportDialogState.update { it?.copy(isExporting = false) }
-                _toastMessages.trySend(getString(Res.string.playlist_transfer_export_failed))
+                _toastMessages.trySend(SnackbarMessage(getString(Res.string.playlist_transfer_export_failed), isError = true))
             }
         }
     }
@@ -512,7 +513,7 @@ class LibraryPlaylistsViewModel(
             try {
                 val (format, parsed) = playlistTransferService.readAndParseImportFile(file)
                 if (parsed.tracks.isEmpty()) {
-                    _toastMessages.trySend(getString(Res.string.playlist_transfer_import_empty))
+                    _toastMessages.trySend(SnackbarMessage(getString(Res.string.playlist_transfer_import_empty)))
                     return@launch
                 }
                 val sourceDir = file.path.replace('\\', '/').substringBeforeLast('/', "").takeIf { it.isNotBlank() }
@@ -529,12 +530,12 @@ class LibraryPlaylistsViewModel(
                     destination = defaultDest
                 )
             } catch (_: PlaylistFileTooLargeException) {
-                _toastMessages.trySend(getString(Res.string.playlist_transfer_file_too_large))
+                _toastMessages.trySend(SnackbarMessage(getString(Res.string.playlist_transfer_file_too_large)))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 logger.e(e) { "Failed to parse imported playlist file" }
-                _toastMessages.trySend(getString(Res.string.playlist_transfer_import_failed))
+                _toastMessages.trySend(SnackbarMessage(getString(Res.string.playlist_transfer_import_failed), isError = true))
             }
         }
     }
@@ -574,17 +575,17 @@ class LibraryPlaylistsViewModel(
             }.onSuccess { result ->
                 _importDialogState.value = null
                 _toastMessages.trySend(
-                    getString(
+                    SnackbarMessage(getString(
                         Res.string.playlist_transfer_import_result,
                         result.playlistName,
                         result.matchedTracks,
                         result.totalTracks
-                    )
+                    ))
                 )
             }.onFailure { e ->
                 logger.e(e) { "Failed to import playlist" }
                 _importDialogState.update { it?.copy(isImporting = false) }
-                _toastMessages.trySend(getString(Res.string.playlist_transfer_import_failed))
+                _toastMessages.trySend(SnackbarMessage(getString(Res.string.playlist_transfer_import_failed), isError = true))
             }
         }
     }

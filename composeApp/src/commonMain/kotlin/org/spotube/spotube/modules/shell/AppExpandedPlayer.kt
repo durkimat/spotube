@@ -110,6 +110,7 @@ import org.spotube.spotube.core.navigation.Routes
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 import org.spotube.spotube.modules.downloads.DownloadProgressIcon
 import org.spotube.spotube.modules.downloads.DownloadStatus
+import org.spotube.spotube.modules.diagnostics.report.IssueReportController
 import org.spotube.spotube.modules.downloads.DownloadsViewModel
 import org.spotube.spotube.modules.lyrics.LyricsView
 import org.spotube.spotube.modules.lyrics.LyricsViewModel
@@ -227,6 +228,7 @@ fun AppExpandedPlayer(
         }
     }
     val snackbarHostState = remember { MillenniumSnackbarHostState() }
+    val issueReports: IssueReportController = koinInject()
     var previousDownloadStatus by remember(currentTrack?.id) {
         mutableStateOf(currentDownload?.status)
     }
@@ -330,9 +332,11 @@ fun AppExpandedPlayer(
             DownloadStatus.Completed -> snackbarHostState.showSnackbar(
                 getString(Res.string.player_download_completed, currentTrack?.title.orEmpty())
             )
-            is DownloadStatus.Failed -> snackbarHostState.showSnackbar(
-                getString(Res.string.downloads_status_failed_error, currentDownload.errorMessage ?: status.error)
-            )
+            is DownloadStatus.Failed -> snackbarHostState.show(
+                SnackbarMessage(
+                    getString(Res.string.downloads_status_failed_error, currentDownload.errorMessage ?: status.error),
+                    isError = true),
+                issueReports)
             else -> Unit
         }
     }

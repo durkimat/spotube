@@ -4,6 +4,12 @@
 
 package org.spotube.spotube.spottyfly
 
+import compose.icons.feathericons.ChevronRight
+import spotube.composeapp.generated.resources.settings_logs_subtitle
+import spotube.composeapp.generated.resources.logs_title
+import org.spotube.spotube.core.navigation.Routes
+import org.spotube.spotube.core.navigation.NavigationCommands
+import org.koin.compose.koinInject
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -84,8 +90,22 @@ private const val SOURCE_URL = "https://github.com/durkimat/spotube/tree/spottyf
 
 /** Updates, troubleshooting and who the app owes. */
 internal fun LazyListScope.spottyFlyAboutSection() {
-    settingsSectionCard(items = listOf({ SpottyFlyUpdateStatus() }, { SpottyFlyLogRow() }))
+    settingsSectionCard(items = listOf({ SpottyFlyUpdateStatus() }, { SpottyFlyLogRow() }, { LogViewerRow() }))
     spottyFlyCreditSections()
+}
+
+/** Spotube's log viewer, which also shows what happened in earlier launches and any crashes. */
+@Composable
+private fun LogViewerRow() {
+    val navigation: NavigationCommands = koinInject()
+    SettingCardItem(
+        title = stringResource(Res.string.logs_title),
+        subtitle = stringResource(Res.string.settings_logs_subtitle),
+        trailingContent = {
+            AppIcon(FeatherIcons.ChevronRight, null, Modifier.size(18.dp), tint = AppTheme.colors.onSurfaceVariant)
+        },
+        onClick = { navigation.navigateTo(Routes.Logs()) },
+    )
 }
 
 private fun LazyListScope.spottyFlyCreditSections() {

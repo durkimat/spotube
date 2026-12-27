@@ -21,6 +21,7 @@ import org.spotube.spotube.spottyfly.SpottyFlySources
 import org.spotube.spotube.spottyfly.SpottyFlyOffer
 import org.spotube.spotube.spottyfly.spottyFlyPick
 import io.github.reactivecircus.cache4k.Cache
+import org.spotube.spotube.core.diagnostics.Breadcrumbs
 import org.spotube.plugin_interfaces.plugin_apis.audio.AudioSource
 import org.spotube.plugin_interfaces.plugin_apis.audio.AudioFormat
 import org.spotube.plugin_interfaces.plugin_apis.audio.AudioQuality
@@ -396,6 +397,7 @@ class StreamingUrlRepository(
                         preferredQuality = preferredQuality,
                         useUrlCache = true,
                         select = ::select)
+                    noteResolved(trackId, audioPlugin.pluginId, result)
                     deferred.complete(result)
                     return result
                 } catch (e: CancellationException) {
@@ -421,7 +423,16 @@ class StreamingUrlRepository(
             preferredFormat = preferredFormat,
             preferredQuality = preferredQuality,
             useUrlCache = useUrlCache,
-            select = ::select)
+            select = ::select).also { noteResolved(trackId, audioPlugin.pluginId, it) }
+    }
+
+    private fun noteResolved(trackId: String, pluginId: String, info: StreamInfo?) {
+        if (info == null) {
+            Breadcrumbs.playback("No stream found", "track" to trackId, "plugin" to pluginId)
+        } else {
+            Breadcrumbs.playback("Stream resolved", "track" to trackId, "plugin" to pluginId,
+                "protocol" to info.protocol, "codec" to info.codec, "container" to info.container)
+        }
     }
 
     private suspend fun resolveUncached(
@@ -707,8 +718,8 @@ private fun StreamRequest?.allows(stream: AudioStream): Boolean =
 
 /**
  * Selects the available stream closest to the user's preferred format and quality. Every
- * platform's player (ExoPlayer on Android, VLC elsewhere including iOS) can play any container,
- * codec and protocol plugins return, so nothing is ruled out up front.
+ * platform's player (ExoPlayer on Android, the Rust engine on desktop, VLC on iOS) handles
+ * progressive, DASH and HLS streams, so nothing is ruled out up front.
  */
 internal fun selectPreferredAudioStream(
     streams: List<AudioStream>,
@@ -766,4 +777,4 @@ internal fun urlSummary(url: String): String = runCatching {
     val keys = listOf("itag", "mime", "clen", "dur")
     val params = keys.mapNotNull { key -> parsed.parameters[key]?.let { "$key=$it" } }
     "url=${parsed.host}${parsed.encodedPath.take(40)}" + if (params.isEmpty()) "" else " ${params.joinToString(" ")}"
-}.getOrDefault("url=<unparseable ${url.take(60)}>")
+}.getOrDefault("url=<unparseable ${url.substringBefore('?').take(60)}>")

@@ -47,7 +47,7 @@ internal fun SpottyFlyDevicesDialog(onDismiss: () -> Unit) {
     LaunchedEffect(configured) { speakers.refresh() }
     // Nothing on the network can be found without this permission; search again as soon as it is given.
     val permissionScope = rememberCoroutineScope()
-    val askForNetwork = rememberLocalNetworkPermissionRequester { permissionScope.launch { speakers.scan() } }
+    val askForNetwork = rememberLocalNetworkPermissionRequester(onAnswered = { permissionScope.launch { speakers.scan() } })
     LaunchedEffect(Unit) {
         askForNetwork()
         speakers.scan()

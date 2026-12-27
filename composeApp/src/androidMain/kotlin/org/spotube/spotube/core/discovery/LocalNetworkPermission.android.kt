@@ -27,23 +27,29 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 
 /**
- * Android 17 blocks the local network without `ACCESS_LOCAL_NETWORK`; before that, discovery asks for
- * `NEARBY_WIFI_DEVICES`. Requested when the returned lambda is invoked; [onGranted] runs if the answer is yes.
+ * Android 17+ blocks all local network traffic (mDNS and incoming connections
+ * to the control server) until `ACCESS_LOCAL_NETWORK` is granted; Android 13-16
+ * use `NEARBY_WIFI_DEVICES`. Both are in the same permission group, but holding
+ * one doesn't grant the other. Requests it when the returned lambda is invoked;
+ * the caller decides when (e.g. first visit to the Devices screen).
  */
 @Composable
-actual fun rememberLocalNetworkPermissionRequester(onGranted: () -> Unit): () -> Unit {
+actual fun rememberLocalNetworkPermissionRequester(
+    onAnswered: () -> Unit,
+    onNotNeeded: () -> Unit): () -> Unit {
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()) { granted -> if (granted) onGranted() }
+        ActivityResultContracts.RequestPermission()) { onAnswered() }
+    val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+        Manifest.permission.ACCESS_LOCAL_NETWORK
+    } else {
+        Manifest.permission.NEARBY_WIFI_DEVICES
+    }
 
     return {
-        val permission = when {
-            Build.VERSION.SDK_INT >= 37 -> "android.permission.ACCESS_LOCAL_NETWORK"
-            Build.VERSION.SDK_INT >= 33 -> Manifest.permission.NEARBY_WIFI_DEVICES
-            else -> null
-        }
-        if (permission != null &&
-            ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
-        ) launcher.launch(permission)
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            permission) == PackageManager.PERMISSION_GRANTED
+        if (granted) onNotNeeded() else launcher.launch(permission)
     }
 }

@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.core.audioplayer
 
+import org.spotube.spotube.core.server.proxiedTrackId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -158,7 +159,7 @@ internal fun upcomingStreamingTracks(
         cursor = nextMedia
 
         val entry = entryByUrl[nextMedia.url]
-            ?: entries.firstOrNull { it is QueueEntry.StreamingTrack && nextMedia.url.endsWith("/${it.track.id}") }
+            ?: entries.firstOrNull { it is QueueEntry.StreamingTrack && proxiedTrackId(nextMedia.url) == it.track.id }
         if (entry is QueueEntry.StreamingTrack) {
             result.add(entry.track)
         }
