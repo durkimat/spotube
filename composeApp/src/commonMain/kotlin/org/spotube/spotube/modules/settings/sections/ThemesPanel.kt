@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.settings.sections
 
+import org.spotube.spotube.modules.settings.spottyFlyCard
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.spottyfly.SettingSlider
 import org.spotube.spotube.core.ui.theming.appPanelBrush
@@ -194,6 +195,12 @@ internal fun ThemesPanel() {
 /** The rounded panel every list on this page sits in, inset like the other settings cards. */
 @Composable
 internal fun ThemeCardList(content: @Composable () -> Unit) {
+    if (LocalSpottyFly.current != null) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).spottyFlyCard().padding(vertical = 4.dp)) {
+            content()
+        }
+        return
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()

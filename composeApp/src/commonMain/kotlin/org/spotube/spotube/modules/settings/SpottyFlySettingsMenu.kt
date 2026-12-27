@@ -34,7 +34,6 @@ import org.spotube.spotube.resources.iconsax.IconsaxMirrorScreenRegular
 import org.spotube.spotube.spottyfly.RoundButton
 import org.spotube.spotube.spottyfly.SpottyFlyBack
 import org.spotube.spotube.spottyfly.SpottyFlyBadgeSheet
-import org.spotube.spotube.spottyfly.SpottyFlyPhoneMusicSheet
 import compose.icons.feathericons.Smartphone
 import compose.icons.feathericons.Tag
 import org.spotube.spotube.spottyfly.Words
@@ -61,6 +60,19 @@ internal fun SettingsBlock(rows: List<@Composable () -> Unit>) {
     }
 }
 
+/** The rounded, borderless card that SpottyFly's settings pages are made of. */
+@Composable
+internal fun Modifier.spottyFlyCard(): Modifier = clip(BlockShape).background(MillenniumTheme.colors.raised)
+
+/** The back button and large title at the top of one of SpottyFly's settings pages. */
+@Composable
+internal fun SpottyFlyPageHeader(title: String, modifier: Modifier = Modifier, onBack: () -> Unit) {
+    Row(modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        RoundButton(Iconsax.ArrowLeft3, stringResource(Res.string.spottyfly_back), onClick = onBack)
+        Words(title, 22, Modifier.padding(start = 8.dp), weight = FontWeight.ExtraBold)
+    }
+}
+
 @Composable
 internal fun SettingsBlockTitle(title: StringResource) {
     Words(
@@ -72,7 +84,7 @@ internal fun SettingsBlockTitle(title: StringResource) {
 private val blocks = listOf(
     listOf(SettingsTab.Plugins, SettingsTab.Appearance, SettingsTab.Playback),
     listOf(SettingsTab.Data, SettingsTab.LanguageRegion),
-    listOf(SettingsTab.GroupJam, SettingsTab.Blacklist, SettingsTab.About),
+    listOf(SettingsTab.Blacklist, SettingsTab.About),
 )
 
 private fun about(tab: SettingsTab) = when (tab) {
@@ -81,7 +93,6 @@ private fun about(tab: SettingsTab) = when (tab) {
     SettingsTab.Playback -> Res.string.spottyfly_settings_about_playback
     SettingsTab.Data -> Res.string.spottyfly_settings_about_data
     SettingsTab.LanguageRegion -> Res.string.spottyfly_settings_about_language
-    SettingsTab.GroupJam -> Res.string.spottyfly_settings_about_jam
     SettingsTab.Blacklist -> Res.string.spottyfly_settings_about_blacklist
     else -> Res.string.spottyfly_settings_about_about
 }
@@ -98,8 +109,6 @@ internal fun SettingsMenu(
     var open by rememberSaveable { mutableStateOf<SettingsTab?>(null) }
     var badges by rememberSaveable { mutableStateOf(false) }
     if (badges) SpottyFlyBadgeSheet { badges = false }
-    var phoneMusic by rememberSaveable { mutableStateOf(false) }
-    if (phoneMusic) SpottyFlyPhoneMusicSheet { phoneMusic = false }
     SpottyFlyBack(open != null) { open = null }
     val tab = open
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
@@ -132,16 +141,9 @@ internal fun SettingsMenu(
                                 stringResource(Res.string.spottyfly_badges_row), SettingsTab.entries.size + 1,
                             ) { badges = true }
                         }
-                        val files: @Composable () -> Unit = {
-                            MenuRow(
-                                FeatherIcons.Smartphone, stringResource(Res.string.spottyfly_phone_music),
-                                stringResource(Res.string.spottyfly_phone_music_about), SettingsTab.entries.size + 2,
-                            ) { phoneMusic = true }
-                        }
                         when (entry) {
-                            SettingsTab.GroupJam -> listOf(row, remote)
+                            SettingsTab.Blacklist -> listOf(remote, row)
                             SettingsTab.Plugins -> listOf(row, marks)
-                            SettingsTab.Data -> listOf(row, files)
                             else -> listOf(row)
                         }
                     })
@@ -149,10 +151,7 @@ internal fun SettingsMenu(
                 Spacer(Modifier.height(bottomInset + 16.dp))
             }
         } else {
-            Row(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoundButton(Iconsax.ArrowLeft3, stringResource(Res.string.spottyfly_back)) { open = null }
-                Words(stringResource(tab.titleRes), 22, Modifier.padding(start = 8.dp), weight = FontWeight.ExtraBold)
-            }
+            SpottyFlyPageHeader(stringResource(tab.titleRes)) { open = null }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 SettingsTabContent(
                     tab, settings, settingsViewModel, navigator, requestLocalNetworkPermission,

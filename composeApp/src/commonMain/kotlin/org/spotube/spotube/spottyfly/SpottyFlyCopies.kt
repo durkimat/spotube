@@ -91,7 +91,7 @@ private fun quality(copy: SpottyFlyCopy): String = when {
  * sources that hold the song, then the details, with the codec left off if they would not fit.
  */
 @Composable
-internal fun SpottyFlyCopyChip(state: PlayerUiState, modifier: Modifier = Modifier) {
+internal fun SpottyFlyCopyChip(state: PlayerUiState, modifier: Modifier = Modifier, onOtherVersion: () -> Unit) {
     val sources: SpottyFlySources = koinInject()
     val copies by sources.copies.collectAsState()
     val track = (state.currentQueueEntry as? QueueEntry.StreamingTrack)?.track ?: return
@@ -131,7 +131,7 @@ internal fun SpottyFlyCopyChip(state: PlayerUiState, modifier: Modifier = Modifi
             )
         }
     }
-    if (open) SpottyFlyCopyList(track, copy) { open = false }
+    if (open) SpottyFlyCopyList(track, copy, onOtherVersion) { open = false }
 }
 
 /** Shows the first of its children that fits on one line, or failing that the last. */
@@ -202,7 +202,7 @@ private fun codecName(codec: String?): String? {
 }
 
 @Composable
-private fun SpottyFlyCopyList(track: MetadataTrack, now: SpottyFlyCopy?, close: () -> Unit) {
+private fun SpottyFlyCopyList(track: MetadataTrack, now: SpottyFlyCopy?, onOtherVersion: () -> Unit, close: () -> Unit) {
     val streams: StreamingUrlRepository = koinInject()
     val switch: SpottyFlySwitch = koinInject()
     SpottyFlySheet(stringResource(Res.string.spottyfly_copy_title), close) {
@@ -256,6 +256,11 @@ private fun SpottyFlyCopyList(track: MetadataTrack, now: SpottyFlyCopy?, close: 
                     color = colors.muted,
                 )
             }
+        }
+        // For when the song itself is the wrong one, not just the place it comes from.
+        DeviceRow(stringResource(Res.string.spottyfly_copy_other_version), null) {
+            close()
+            onOtherVersion()
         }
     }
 }

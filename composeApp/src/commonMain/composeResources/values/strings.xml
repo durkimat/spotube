@@ -254,7 +254,7 @@
     <!-- Shared media items -->
     <string name="media_artist">Artist</string>
     <string name="media_blacklisted">Blacklisted</string>
-    <string name="media_liked_tracks">Liked Tracks</string>
+    <string name="media_liked_tracks">Liked Songs</string>
     <string name="media_saved_songs">Your saved songs</string>
     <string name="media_unknown_artist">Unknown artist</string>
     <string name="media_preview_title">Track title</string>
@@ -1198,7 +1198,7 @@
     <string name="downloads_error_video_only">Only a video is available for this track, so it wasn't downloaded</string>
 
     <!-- Saved tracks -->
-    <string name="saved_tracks_title">Liked Tracks</string>
+    <string name="saved_tracks_title">Liked Songs</string>
     <string name="saved_tracks_owner_you">You</string>
 
     <!-- Artist -->
@@ -1251,7 +1251,7 @@
     <string name="player_expand_lyrics_content_description">Expand lyrics</string>
     <string name="player_now_playing">Now Playing</string>
     <string name="player_lyrics">Lyrics</string>
-    <string name="player_alternative_source">Alternative Source</string>
+    <string name="player_alternative_source">Alternative source</string>
     <string name="player_alternative_source_content_description">Alternative source</string>
     <string name="player_download">Download</string>
     <string name="player_download_status_downloaded">Downloaded</string>
@@ -1262,9 +1262,9 @@
     <string name="player_download_completed">Downloaded %1$s</string>
     <string name="player_download_in_progress">Download is already in progress</string>
     <string name="player_sleep_timer_remaining">Playback will pause in %1$s.</string>
-    <string name="player_sleep_timer_description">Pause playback after the selected number of minutes.</string>
-    <string name="player_sleep_timer_minutes_label">Minutes</string>
-    <string name="player_sleep_timer_minutes_placeholder">Choose between 1 and 600 minutes</string>
+    <string name="player_sleep_timer_description">Pause playback after:</string>
+    <string name="player_sleep_timer_end_of_song">Stop at the end of this song</string>
+    <string name="player_sleep_timer_choice">%1$d min</string>
     <string name="player_sleep_timer_cancel">Cancel timer</string>
     <string name="player_sleep_timer_start">Start</string>
     <string name="player_track_details_stream_mismatch">The playback URL was resolved with different streaming settings. The highlighted stream matches your current preference; the active URL refreshes on the next stream request.</string>

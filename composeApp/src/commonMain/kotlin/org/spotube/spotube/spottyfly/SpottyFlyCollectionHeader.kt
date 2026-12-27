@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.ui.graphics.SolidColor
 import org.spotube.spotube.modules.downloads.DownloadStatus
 import org.spotube.spotube.modules.downloads.DownloadManager
 import org.spotube.spotube.core.ui.theming.AppTheme
@@ -269,8 +270,9 @@ private fun DownloadStatusLine(progress: SpottyFlyListProgress, onRetry: () -> U
 
 @Composable
 private fun RemoveDownloadsDialog(count: Int, onDismiss: () -> Unit, onAgain: (() -> Unit)?, onConfirm: () -> Unit) {
-    MillenniumDialog(visible = true, onDismissRequest = onDismiss) {
-        MillenniumDialogHeader {
+    val dialogGlass = spottyFlyDialogGlass()
+    MillenniumDialog(modifier = dialogGlass ?: Modifier, panelBackground = dialogGlass?.let { SolidColor(Color.Transparent) }, visible = true, onDismissRequest = onDismiss) {
+        MillenniumDialogHeader(background = spottyFlyDialogBar()) {
             MillenniumDialogTitle(text = stringResource(Res.string.spottyfly_remove_title))
         }
         MillenniumDialogBody {
@@ -288,7 +290,7 @@ private fun RemoveDownloadsDialog(count: Int, onDismiss: () -> Unit, onAgain: ((
                 lines = 3,
             )
         }
-        MillenniumDialogFooter {
+        MillenniumDialogFooter(background = spottyFlyDialogBar()) {
             MillenniumButton(onClick = onDismiss, style = MillenniumButtonStyle.Secondary) {
                 Text(stringResource(Res.string.spottyfly_cancel))
             }

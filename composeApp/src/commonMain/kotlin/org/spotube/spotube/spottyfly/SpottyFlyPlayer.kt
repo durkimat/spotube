@@ -63,6 +63,7 @@ internal fun SpottyFlyPlayerBody(
     isJamGuest: Boolean,
     onCollapse: () -> Unit,
     onMore: () -> Unit,
+    onOtherVersion: () -> Unit,
     onQueue: () -> Unit,
     onShuffle: () -> Unit,
     onPrevious: () -> Unit,
@@ -96,10 +97,9 @@ internal fun SpottyFlyPlayerBody(
                     Words(state.album, 13, weight = FontWeight.Bold)
                 }
                 RoundButton(
-                    SpottyFlyIcons.More, stringResource(Res.string.player_options_content_description),
+                    SpottyFlyIcons.Jam, stringResource(Res.string.jam_screen_title),
                     modifier = Modifier.playerGlass(RoundedCornerShape(22.dp)),
-                    onClick = onMore,
-                )
+                ) { onOpen(Routes.Jam) }
             }
             Box(Modifier.fillMaxWidth().aspectRatio(1f).artFlightEnd().spottyFlySwipeTracks(!isJamGuest, onNext, onPrevious)) {
                 Cover(state.coverModel, Modifier.fillMaxSize(), RoundedCornerShape(8.dp))
@@ -109,6 +109,12 @@ internal fun SpottyFlyPlayerBody(
                     Words(state.title, 22, Modifier.weight(1f), weight = FontWeight.ExtraBold)
                     // Level with the title; its larger touch area doesn't push the artist down.
                     Box(Modifier.height(30.dp).wrapContentHeight(unbounded = true)) { PlayerHeartButton() }
+                    Box(Modifier.height(30.dp).wrapContentHeight(unbounded = true)) {
+                        RoundButton(
+                            SpottyFlyIcons.More, stringResource(Res.string.player_options_content_description),
+                            onClick = onMore,
+                        )
+                    }
                 }
                 val artist = state.artistList.firstOrNull { it.id != null }?.id
                 val status = spottyFlyStatus(state)
@@ -132,7 +138,7 @@ internal fun SpottyFlyPlayerBody(
                 )
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Words(formatPlayerTime(state.position), 11, color = colors.muted)
-                    SpottyFlyCopyChip(state, Modifier.weight(1f).padding(horizontal = 8.dp))
+                    SpottyFlyCopyChip(state, Modifier.weight(1f).padding(horizontal = 8.dp), onOtherVersion)
                     Words(if (state.album == LIVE_RADIO) "LIVE" else formatPlayerTime(state.displayDuration), 11, color = colors.muted)
                 }
             }

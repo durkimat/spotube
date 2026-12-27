@@ -18,6 +18,8 @@
 package org.spotube.spotube.core.ui.component
 
 
+import androidx.compose.ui.graphics.SolidColor
+import org.spotube.spotube.spottyfly.spottyFlySheetGlass
 import androidx.compose.ui.graphics.Color
 import org.spotube.spotube.core.ui.theming.engine.AppComponents
 import org.spotube.spotube.core.ui.theming.engine.AppState
@@ -168,9 +170,12 @@ fun TrackOptionsBottomSheet(
     }
     val dismissAnimated = { sheetState.targetDetent = SheetDetent.Hidden }
     val look = AppComponents.slot(ContentSlots.TrackOptions)[AppState.Default]
+    val glass = spottyFlySheetGlass()
     MillenniumModalBottomSheet(
         state = sheetState,
-        modifier = Modifier.statusBarsPadding(),
+        modifier = Modifier.statusBarsPadding().then(glass ?: Modifier),
+        background = if (glass != null) SolidColor(Color.Transparent) else null,
+        borderColor = if (glass != null) Color.Transparent else null,
         contentPadding = look.sheetPadding,
         contentSpacing = look.sheetSpacing) {
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {

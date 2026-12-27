@@ -102,8 +102,7 @@ internal fun MusicBrowserContent(
                     BrowserIconButton(FeatherIcons.CheckSquare, stringResource(Res.string.library_browser_select_tracks), !state.busy, viewModel::startSelection)
                 }
                 if (state.breadcrumb.isEmpty()) {
-                    // SpottyFly adds folders in Settings.
-                    if (org.spotube.spotube.spottyfly.LocalSpottyFly.current == null) BrowserIconButton(FeatherIcons.FolderPlus, stringResource(Res.string.library_browser_add_location), !state.busy) { picker.launch() }
+                    BrowserIconButton(FeatherIcons.FolderPlus, stringResource(Res.string.library_browser_add_location), !state.busy) { picker.launch() }
                 } else {
                     BrowserIconButton(FeatherIcons.FolderPlus, stringResource(Res.string.library_browser_new_folder), !state.busy, viewModel::showNewFolder)
                 }

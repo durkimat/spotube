@@ -54,12 +54,18 @@ class SettingsRepository(private val database: Database) : UserSettingsStore {
         }
     }
 
+    private fun decode(json: String): UserSettings {
+        val stored = settingsJson.decodeFromString<UserSettings>(json)
+        if (stored.countryChosen || stored.country != CountryCode.BD) return stored
+        return stored.copy(country = CountryCode.GB)
+    }
+
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override val userSettings: StateFlow<UserSettings> = database.settingsDataStore.data.map { prefs ->
         val json = prefs[SETTINGS_KEY]
         if (json != null) {
-            settingsJson.decodeFromString<UserSettings>(json as String)
+            decode(json as String)
         } else {
             UserSettings() // Default value
         }
@@ -71,13 +77,13 @@ class SettingsRepository(private val database: Database) : UserSettingsStore {
 
     override suspend fun updateSettings(newSettings: UserSettings) {
         database.settingsDataStore.edit { prefs ->
-            prefs[SETTINGS_KEY] = settingsJson.encodeToString(newSettings)
+            prefs[SETTINGS_KEY] = settingsJson.encodeToString(newSettings.copy(countryChosen = true))
         }
     }
 
     suspend fun getCurrentSettings(): UserSettings {
         val preferences = database.settingsDataStore.data.first()
         val storedJson = preferences[SETTINGS_KEY] ?: return UserSettings()
-        return settingsJson.decodeFromString<UserSettings>(storedJson)
+        return decode(storedJson)
     }
 }

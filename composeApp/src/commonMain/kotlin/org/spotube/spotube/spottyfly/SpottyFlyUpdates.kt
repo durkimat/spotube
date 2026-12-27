@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.runtime.*
 import org.spotube.millennium.composables.MillenniumDialogHeader
 import org.spotube.millennium.composables.MillenniumDialogTitle
@@ -42,15 +44,16 @@ internal fun SpottyFlyUpdatePrompt() {
     LaunchedEffect(offline) { if (!offline) updater.check(device.mayDownloadUpdate(prefs)) }
     val ready = state as? SpottyFlyUpdate.Ready ?: return
     if (later) return
-    MillenniumDialog(visible = true, onDismissRequest = { later = true }) {
-        MillenniumDialogHeader {
+    val dialogGlass = spottyFlyDialogGlass()
+    MillenniumDialog(modifier = dialogGlass ?: Modifier, panelBackground = dialogGlass?.let { SolidColor(Color.Transparent) }, visible = true, onDismissRequest = { later = true }) {
+        MillenniumDialogHeader(background = spottyFlyDialogBar()) {
             MillenniumDialogTitle(text = stringResource(Res.string.spottyfly_update_title))
             MillenniumDialogClose()
         }
         MillenniumDialogBody {
             Words(stringResource(Res.string.spottyfly_update_ready, ready.build), 14, lines = 4)
         }
-        MillenniumDialogFooter {
+        MillenniumDialogFooter(background = spottyFlyDialogBar()) {
             MillenniumButton(onClick = { later = true }, style = MillenniumButtonStyle.Secondary) {
                 Text(stringResource(Res.string.spottyfly_update_later))
             }

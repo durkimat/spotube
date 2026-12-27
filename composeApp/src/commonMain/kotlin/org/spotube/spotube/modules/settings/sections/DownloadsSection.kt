@@ -128,9 +128,8 @@ internal fun LazyListScope.downloadsSection(
                     }
                 )
             },
-            {
-                LocalMediaFoldersSettingCard()
-            },
+            // SpottyFly: folders are set up in the Library, under Phone.
+            *(if (SPOTTYFLY_LEVELS) emptyArray() else arrayOf<@Composable () -> Unit>({ LocalMediaFoldersSettingCard() })),
             {
                 SelectionSettingCard(
                     title = stringResource(Res.string.settings_download_format_title),

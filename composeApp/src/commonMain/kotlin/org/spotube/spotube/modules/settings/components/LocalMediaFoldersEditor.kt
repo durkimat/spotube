@@ -3,6 +3,8 @@
  */
 package org.spotube.spotube.modules.settings.components
 
+import androidx.compose.ui.graphics.Color
+import org.spotube.spotube.spottyfly.spottyFlyDialogGlass
 import org.spotube.spotube.core.ui.theming.appBevelBrush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -263,7 +265,9 @@ fun LocalMediaFoldersDialogHost(viewModel: LocalMediaFoldersViewModel) {
     val pickerLauncher =
         rememberDirectoryPickerLauncher { directory -> viewModel.addPickedFolder(directory) }
     if (state.isOpen) {
+        val dialogGlass = spottyFlyDialogGlass()
         MillenniumDialog(
+            modifier = dialogGlass ?: Modifier, panelBackground = dialogGlass?.let { SolidColor(Color.Transparent) },
             visible = true,
             onDismissRequest = viewModel::dismiss,
             title = stringResource(Res.string.settings_local_media_folders_title)

@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -38,8 +40,9 @@ internal fun SpottyFlyForYouShelf(forYou: SpottyFlyForYou) {
     val colors = MillenniumTheme.colors
 
     if (settings) {
-        MillenniumDialog(visible = true, onDismissRequest = { settings = false }) {
-            MillenniumDialogHeader {
+        val dialogGlass = spottyFlyDialogGlass()
+        MillenniumDialog(modifier = dialogGlass ?: Modifier, panelBackground = dialogGlass?.let { SolidColor(Color.Transparent) }, visible = true, onDismissRequest = { settings = false }) {
+            MillenniumDialogHeader(background = spottyFlyDialogBar()) {
                 MillenniumDialogTitle(text = stringResource(Res.string.spottyfly_for_you))
                 MillenniumDialogClose()
             }

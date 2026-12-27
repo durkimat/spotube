@@ -18,6 +18,9 @@
 package org.spotube.spotube.modules.shell
 
 
+import org.spotube.spotube.spottyfly.spottyFlyDialogBar
+import androidx.compose.ui.graphics.Color
+import org.spotube.spotube.spottyfly.spottyFlyDialogGlass
 import org.spotube.millennium.composables.MillenniumDialogHeader
 import org.spotube.millennium.composables.MillenniumDialogTitle
 import org.spotube.millennium.composables.MillenniumDialogClose
@@ -35,9 +38,7 @@ import androidx.compose.ui.text.AnnotatedString
 import org.spotube.millennium.composables.MillenniumButton
 import org.spotube.millennium.composables.MillenniumButtonStyle
 import org.spotube.millennium.composables.MillenniumDialog
-import org.spotube.millennium.composables.MillenniumTextField
 import org.spotube.millennium.theme.millenniumSurface
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
@@ -61,7 +62,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.spotube.plugin_interfaces.plugin_apis.audio.AudioStream
@@ -78,8 +78,6 @@ import spotube.composeapp.generated.resources.media_artist
 import spotube.composeapp.generated.resources.player_sleep_timer
 import spotube.composeapp.generated.resources.player_sleep_timer_cancel
 import spotube.composeapp.generated.resources.player_sleep_timer_description
-import spotube.composeapp.generated.resources.player_sleep_timer_minutes_label
-import spotube.composeapp.generated.resources.player_sleep_timer_minutes_placeholder
 import spotube.composeapp.generated.resources.player_sleep_timer_remaining
 import spotube.composeapp.generated.resources.player_sleep_timer_start
 import spotube.composeapp.generated.resources.player_track_details
@@ -116,6 +114,7 @@ import spotube.composeapp.generated.resources.player_track_details_thumbnail_url
 import spotube.composeapp.generated.resources.player_track_details_title
 import spotube.composeapp.generated.resources.player_track_details_track_number
 import spotube.composeapp.generated.resources.common_close
+import spotube.composeapp.generated.resources.player_sleep_timer_end_of_song
 
 @Composable
 fun PlayerOptionDialogs(viewModel: PlayerOptionsViewModel) {
@@ -127,6 +126,7 @@ fun PlayerOptionDialogs(viewModel: PlayerOptionsViewModel) {
             remainingMs = uiState.sleepTimerRemainingMs,
             onMinutesChange = viewModel::updateSleepTimerMinutes,
             onStart = viewModel::startSleepTimer,
+            onEndOfSong = viewModel::sleepAtEndOfSong,
             onCancelTimer = viewModel::cancelSleepTimer,
             onDismiss = viewModel::dismissSleepTimerDialog)
     }
@@ -148,16 +148,19 @@ private fun SleepTimerDialog(
     remainingMs: Long?,
     onMinutesChange: (String) -> Unit,
     onStart: () -> Unit,
+    onEndOfSong: () -> Unit,
     onCancelTimer: () -> Unit,
     onDismiss: () -> Unit) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
+    val dialogGlass = spottyFlyDialogGlass()
     MillenniumDialog(
+        panelBackground = dialogGlass?.let { SolidColor(Color.Transparent) },
         visible = shown,
         onDismissRequest = onDismiss,
-        modifier = Modifier.safeDrawingPadding()
+        modifier = Modifier.safeDrawingPadding().then(dialogGlass ?: Modifier)
     ) {
-        MillenniumDialogHeader {
+        MillenniumDialogHeader(background = spottyFlyDialogBar()) {
             MillenniumDialogTitle(stringResource(Res.string.player_sleep_timer))
             MillenniumDialogClose()
         }
@@ -172,17 +175,13 @@ private fun SleepTimerDialog(
                     text = stringResource(Res.string.player_sleep_timer_description),
                     style = AppTheme.typography.bodyMedium)
             }
-            val minutesState = rememberTextFieldState(minutes)
-            LaunchedEffect(minutesState.text) {
-                onMinutesChange(minutesState.text.toString())
-            }
-            MillenniumTextField(
-                state = minutesState,
-                label = stringResource(Res.string.player_sleep_timer_minutes_label),
-                placeholder = stringResource(Res.string.player_sleep_timer_minutes_placeholder),
-                modifier = Modifier.fillMaxWidth())
+            SleepTimerWheel(minutes, onMinutesChange)
+            MillenniumButton(
+                onClick = onEndOfSong,
+                style = MillenniumButtonStyle.Quiet,
+                modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.player_sleep_timer_end_of_song)) }
         }
-        MillenniumDialogFooter {
+        MillenniumDialogFooter(background = spottyFlyDialogBar()) {
             if (remainingMs != null) {
                 MillenniumButton(
                     onClick = onCancelTimer,
@@ -193,7 +192,7 @@ private fun SleepTimerDialog(
                 style = MillenniumButtonStyle.Secondary) { Text(stringResource(Res.string.common_close)) }
             MillenniumButton(
                 onClick = onStart,
-                enabled = minutes.toLongOrNull()?.let { it in 1L..600L } == true) {
+                enabled = minutes.toLongOrNull()?.let { it in 1L..120L } == true) {
                 Text(stringResource(Res.string.player_sleep_timer_start))
             }
         }
@@ -206,12 +205,14 @@ private fun TrackDetailsDialog(
     onDismiss: () -> Unit) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
+    val dialogGlass = spottyFlyDialogGlass()
     MillenniumDialog(
+        panelBackground = dialogGlass?.let { SolidColor(Color.Transparent) },
         visible = shown,
         onDismissRequest = onDismiss,
-        modifier = Modifier.safeDrawingPadding()
+        modifier = Modifier.safeDrawingPadding().then(dialogGlass ?: Modifier)
     ) {
-        MillenniumDialogHeader {
+        MillenniumDialogHeader(background = spottyFlyDialogBar()) {
             MillenniumDialogTitle(stringResource(Res.string.player_track_details))
             MillenniumDialogClose()
         }
@@ -350,7 +351,7 @@ private fun TrackDetailsDialog(
             }
 
         }
-        MillenniumDialogFooter {
+        MillenniumDialogFooter(background = spottyFlyDialogBar()) {
             MillenniumButton(
                 onClick = onDismiss,
                 style = MillenniumButtonStyle.Secondary) { Text(stringResource(Res.string.common_close)) }

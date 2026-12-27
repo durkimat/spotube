@@ -39,6 +39,8 @@ internal object SpottyFlyIcons {
     val RepeatOne = icon("repeatOne", "$LOOP M11 10.8 L12.5 10 V14.5", width = 1.8f)
     val Queue = icon("queue", "M5 4 H19 V10 H5 Z M4 15 H20 M4 20 H20")
     val Devices = icon("devices", "M10 3 H20 V21 H10 Z M15 16 a2 2 0 1 0 0.01 0 M15 7 h0.01 M7 6 H3 V17 H7")
+    val Share = icon("share", "M12 15 V4 M8 7.5 L12 3.5 L16 7.5 M8 10.5 H5.5 V20 H18.5 V10.5 H16", width = 1.8f)
+    val Jam = icon("jam", "M9 5 a3.2 3.2 0 1 0 0.01 0 Z M3 19 c0 -3.6 2.7 -5.6 6 -5.6 s6 2 6 5.6 M16 5.5 a3 3 0 0 1 0 5.8 M17.5 13.8 c2.2 0.6 3.5 2.5 3.5 5.2", width = 1.8f)
     val Down = icon("down", "M5 9 L12 16 L19 9", width = 2.4f)
     val Back = icon("back", "M20 12 H4 M11 5 L4 12 L11 19", width = 2.2f)
     val More = icon("more", "M5 12 h0.01 M12 12 h0.01 M19 12 h0.01", width = 3.6f)
@@ -47,6 +49,11 @@ internal object SpottyFlyIcons {
     private const val HEART = "M12 20 C6 16 3 12.7 3 9 A4.6 4.6 0 0 1 12 7.2 A4.6 4.6 0 0 1 21 9 C21 12.7 18 16 12 20 Z"
     val Like = icon("like", HEART)
     val Liked = icon("liked", HEART, filled = true)
+    val Clock = icon("clock", "M12 3 a9 9 0 1 0 0.01 0 Z M12 7.5 V12 L15.5 14", width = 1.8f)
+    val Record = icon("record", "M12 3 a9 9 0 1 0 0.01 0 Z M12 10 a2 2 0 1 0 0.01 0 Z", width = 1.8f)
+    val Sliders = icon("sliders", "M6 4 V20 M12 4 V20 M18 4 V20 M4 9 H8 M10 15 H14 M16 8 H20", width = 1.8f)
+    val Swap = icon("swap", "M4 8 H19 M15 4 L19 8 L15 12 M20 16 H5 M9 12 L5 16 L9 20", width = 1.8f)
+    val Expand = icon("expand", "M14 4 H20 V10 M20 4 L13 11 M10 20 H4 V14 M4 20 L11 13", width = 1.8f)
     val Check = icon("check", "M7 12.3 L10.5 15.7 L17 9", width = 2.6f)
     val Download = icon("download", "M12 3 a9 9 0 1 0 0.01 0 Z M12 7.5 V16 M8.5 12.8 L12 16.3 L15.5 12.8", width = 1.8f)
     val Close = icon("close", "M6 6 L18 18 M18 6 L6 18")
@@ -70,6 +77,13 @@ internal object SpottyFlyIcons {
         "IconsaxMusicFilter" -> Queue
         "IconsaxSort" -> Sort
         "IconsaxTrash" -> Trash
+        "IconsaxHeart" -> Like
+        "IconsaxHeart2" -> Liked
+        "InconsaxClock" -> Clock
+        "IconsaxCd" -> Record
+        "IconsaxVerticalSetting" -> Sliders
+        "SwapHorizontal2" -> Swap
+        "IconsaxArrowSquareUp" -> Expand
         "ArrowLeft3" -> Back
         "IconsaxArrowDown4" -> Down
         "IconsaxAddSquare" -> Add

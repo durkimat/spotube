@@ -17,6 +17,11 @@
 
 package org.spotube.spotube.modules.settings
 
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.modules.settings.SpottyFlyPageHeader
+import org.spotube.spotube.core.navigation.NavigationCommands
+import org.koin.compose.koinInject
+import androidx.compose.foundation.layout.statusBarsPadding
 import org.spotube.spotube.spottyfly.SpottyFlyInterfaceSwitch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,7 +62,12 @@ fun ThemeSettingsScreen(onboarding: Boolean = false) {
     val settings by settingsViewModel.settingsState.collectAsStateWithLifecycle()
     Column(modifier = Modifier.fillMaxSize()) {
         if (!onboarding) {
-            ApplicationMainBar(title = { Text(stringResource(Res.string.settings_section_appearance)) })
+            if (LocalSpottyFly.current != null) {
+                val navigation: NavigationCommands = koinInject()
+                SpottyFlyPageHeader(stringResource(Res.string.settings_section_appearance), Modifier.statusBarsPadding()) {
+                    navigation.pop()
+                }
+            } else ApplicationMainBar(title = { Text(stringResource(Res.string.settings_section_appearance)) })
         }
         val themeListState = rememberLazyListState()
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {

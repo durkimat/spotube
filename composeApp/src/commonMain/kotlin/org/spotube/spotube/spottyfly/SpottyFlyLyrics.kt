@@ -8,7 +8,9 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withTimeoutOrNull
+import org.spotube.plugin_interfaces.plugin_apis.metadata.artist.MetadataArtist
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
+import org.spotube.spotube.core.audioplayer.QueueEntry
 import org.spotube.spotube.modules.plugin.PluginAbility
 import org.spotube.spotube.modules.plugin.PluginManager
 import org.spotube.spotube.modules.plugin.PluginManagerStates
@@ -38,6 +40,36 @@ internal suspend fun <S, T : Any> firstBest(sources: List<S>, best: Int, rank: (
         if (score >= best) break
     }
     return found ?: error?.let { throw it }
+}
+
+/**
+ * What to ask the lyrics sources about [entry], or null for what has no words to find. A song on the
+ * phone is described from its tags; radio, podcasts and books are left alone.
+ */
+internal fun spottyFlyLyricsTrack(entry: QueueEntry?): MetadataTrack? = when (entry) {
+    null -> null
+    is QueueEntry.StreamingTrack -> entry.track
+    is QueueEntry.LocalTrack -> entry.songDetails()
+}
+
+private fun QueueEntry.LocalTrack.songDetails(): MetadataTrack? {
+    if (url.startsWith("http") || art != null || album == LIVE_RADIO) return null
+    var title = name
+    var by = artists.filter { it.isNotBlank() && it != "<unknown>" }
+    // An untagged file is usually named "Artist - Title".
+    if (by.isEmpty() && " - " in name) {
+        by = listOf(name.substringBefore(" - ").trim())
+        title = name.substringAfter(" - ").trim()
+    }
+    if (by.isEmpty()) return null
+    return MetadataTrack(
+        id = "phone:$url", title = title, durationMs = duration,
+        trackNumber = null, discNumber = null,
+        artists = by.map { MetadataArtist.Basic(id = "", name = it, thumbnails = emptyList(), externalUri = null) },
+        // Left out: the sources want their own spelling of an album or nothing, and tags rarely match it.
+        album = null,
+        thumbnails = null, explicit = null, popularity = null, isrcCode = null, externalUri = null,
+    )
 }
 
 /** Lyrics from the sources the user switched on, in their order: synced words beat plain ones. */

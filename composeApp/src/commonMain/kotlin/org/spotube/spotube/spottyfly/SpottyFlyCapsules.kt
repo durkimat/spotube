@@ -4,6 +4,9 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -36,11 +39,19 @@ internal val TabCapsuleLift = 8.dp
 
 /** The glass behind a sheet that slides up over the app, or null where sheets stay as they are. */
 @Composable
-internal fun spottyFlySheetGlass(): Modifier? {
+internal fun spottyFlySheetGlass(shape: RoundedCornerShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)): Modifier? {
     val calm = LocalCalm.current ?: return null
     if (LocalSpottyFly.current == null || !glassOn(GlassArea.Menus)) return null
-    return Modifier.calmGlass(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), MillenniumTheme.colors.raised, calm.app, panel = true)
+    return Modifier.calmGlass(shape, MillenniumTheme.colors.raised, calm.app, panel = true)
 }
+
+/** The same glass for a box in the middle of the screen. */
+@Composable
+internal fun spottyFlyDialogGlass(): Modifier? = spottyFlySheetGlass(RoundedCornerShape(20.dp))
+
+/** A glass box's title and button rows: nothing of their own, so the glass carries through. */
+@Composable
+internal fun spottyFlyDialogBar(): Brush? = spottyFlyDialogGlass()?.let { SolidColor(Color.Transparent) }
 
 @Composable
 internal fun Modifier.capsuleGlass(): Modifier {

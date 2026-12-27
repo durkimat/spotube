@@ -66,13 +66,14 @@ internal fun SpottyFlySheet(
 ) {
     val colors = MillenniumTheme.colors
     val shape = if (typing) RoundedCornerShape(16.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+    val glass = spottyFlySheetGlass(shape)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
             Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
             contentAlignment = if (typing) Alignment.TopCenter else Alignment.BottomCenter,
         ) {
             Column(
-                (if (typing) Modifier.statusBarsPadding().padding(12.dp) else Modifier).fillMaxWidth().clip(shape).background(colors.raised, shape)
+                (if (typing) Modifier.statusBarsPadding().padding(12.dp) else Modifier).fillMaxWidth().clip(shape).then(glass ?: Modifier.background(colors.raised, shape))
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
                     .navigationBarsPadding().heightIn(max = if (typing) 420.dp else 560.dp).verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 16.dp),

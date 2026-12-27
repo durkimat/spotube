@@ -164,18 +164,11 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
     }
 
     menuFor?.let { song ->
-        val entry = QueueEntry.StreamingTrack(song.track, "")
-        fun act(block: suspend () -> Unit) {
-            scope.launch { block() }
-            menuFor = null
-        }
-        SpottyFlySheet(song.track.title, { menuFor = null }) {
-            DeviceRow(stringResource(Res.string.spottyfly_play_next), null) { act { queue.addAllAfterCurrent(listOf(entry)) } }
-            DeviceRow(stringResource(Res.string.spottyfly_add_queue), null) { act { queue.addToQueue(entry) } }
-            DeviceRow(stringResource(Res.string.spottyfly_own_remove_song), null) {
-                act { store.remove(id, listOf(song.track.id)) }
-            }
-        }
+        SpottyFlyOwnSongMenu(
+            song.track,
+            onRemove = { scope.launch { store.remove(id, listOf(song.track.id)) } },
+            onClose = { menuFor = null },
+        )
     }
 
     if (editing && playlist != null) EditSheet(store, playlist, onDismiss = { editing = false }) {

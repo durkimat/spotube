@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.modules.plugin.components
 
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.modules.settings.spottyFlyCard
 import org.spotube.spotube.core.ui.theming.appPanelBrush
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -83,13 +85,16 @@ internal fun DiscoverPluginCard(
     modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .millenniumSurface(
-                background = appPanelBrush(),
-                shape = AppTheme.shapes.medium,
-                borderColor = MillenniumTheme.colors.border,
-                borderWidth = 1.dp,
-                shadowElevation = 6.dp,
-                innerGlowColor = MillenniumTheme.colors.highlight.copy(alpha = 0.55f))
+            .then(
+                if (LocalSpottyFly.current != null) Modifier.spottyFlyCard()
+                else Modifier.millenniumSurface(
+                    background = appPanelBrush(),
+                    shape = AppTheme.shapes.medium,
+                    borderColor = MillenniumTheme.colors.border,
+                    borderWidth = 1.dp,
+                    shadowElevation = 6.dp,
+                    innerGlowColor = MillenniumTheme.colors.highlight.copy(alpha = 0.55f))
+            )
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(

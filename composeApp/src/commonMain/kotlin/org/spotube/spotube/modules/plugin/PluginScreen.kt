@@ -17,6 +17,10 @@
 
 package org.spotube.spotube.modules.plugin
 
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.modules.settings.SpottyFlyPageHeader
+import org.spotube.spotube.core.navigation.NavigationCommands
+import androidx.compose.foundation.layout.statusBarsPadding
 import org.spotube.millennium.composables.MillenniumCircularProgress
 import org.spotube.millennium.composables.MillenniumDotsLoader
 import org.spotube.millennium.composables.MillenniumSpokeSpinner
@@ -217,7 +221,12 @@ fun PluginScreen(
     onboarding: Boolean = false) {
     Column(modifier = Modifier.fillMaxSize()) {
         if (!onboarding) {
-            ApplicationMainBar(title = { Text(stringResource(Res.string.plugin_screen_title)) })
+            if (LocalSpottyFly.current != null) {
+                val navigation: NavigationCommands = koinInject()
+                SpottyFlyPageHeader(stringResource(Res.string.plugin_screen_title), Modifier.statusBarsPadding()) {
+                    navigation.pop()
+                }
+            } else ApplicationMainBar(title = { Text(stringResource(Res.string.plugin_screen_title)) })
         }
         PluginScreenContent(
             viewModel = viewModel,

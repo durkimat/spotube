@@ -121,14 +121,17 @@ internal fun LazyListScope.settingsSectionHeader(title: StringResource) {
  */
 @Composable
 internal fun SettingsSectionLabel(title: StringResource, modifier: Modifier = Modifier, trailing: (@Composable RowScope.() -> Unit)? = null) {
+    val spottyFly = LocalSpottyFly.current != null
     Row(
-        modifier = modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = 16.dp, end = 8.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 40.dp)
+            .padding(start = if (spottyFly) 32.dp else 16.dp, end = if (spottyFly) 16.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = stringResource(title),
-            style = AppTheme.typography.labelMedium,
-            color = Color.Gray,
+            style = if (spottyFly) AppTheme.typography.titleSmall else AppTheme.typography.labelMedium,
+            fontWeight = if (spottyFly) FontWeight.Bold else null,
+            color = if (spottyFly) MillenniumTheme.colors.accent else Color.Gray,
             modifier = Modifier.weight(1f),
         )
         trailing?.invoke(this)

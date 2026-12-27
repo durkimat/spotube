@@ -18,6 +18,9 @@
 package org.spotube.spotube.core.ui.component
 
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import org.spotube.spotube.spottyfly.spottyFlySheetGlass
 import org.spotube.spotube.spottyfly.ClearableFieldPadding
 import org.spotube.spotube.spottyfly.ClearableField
 import androidx.compose.foundation.background
@@ -228,9 +231,12 @@ private fun AdaptiveBottomSheetContent(
             onHidden()
         }
     }
+    val glass = spottyFlySheetGlass()
     MillenniumModalBottomSheet(
         state = sheetState,
-        modifier = Modifier.statusBarsPadding(),
+        modifier = Modifier.statusBarsPadding().then(glass ?: Modifier),
+        background = if (glass != null) SolidColor(Color.Transparent) else null,
+        borderColor = if (glass != null) Color.Transparent else null,
         contentPadding = PaddingValues(top = 10.dp, bottom = 8.dp),
         contentSpacing = 4.dp) {
         Column(

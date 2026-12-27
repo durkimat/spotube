@@ -261,7 +261,7 @@ internal fun SpottyFlyHeader(title: String? = null) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SpottyFlyMenuAvatar()
-        if (title != null) Label(title, 22, FontWeight.ExtraBold)
+        if (title != null) Words(title, 22, weight = FontWeight.ExtraBold)
     }
 }
 
@@ -355,11 +355,6 @@ private fun SideMenu(ui: SpottyFlyUi, prefs: SpottyFlyPrefs) {
                 }
             }))
             SettingsBlock(listOf({
-                MenuRow(
-                    FeatherIcons.Users, stringResource(Res.string.spottyfly_jam),
-                    stringResource(Res.string.spottyfly_settings_about_jam), 6,
-                ) { open(Routes.Jam) }
-            }, {
                 MenuRow(
                     FeatherIcons.Settings, stringResource(Res.string.spottyfly_settings),
                     stringResource(Res.string.spottyfly_menu_about_settings), 8,

@@ -18,6 +18,10 @@
 package org.spotube.spotube.modules.shell
 
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import org.spotube.spotube.spottyfly.SpottyFlyPlayerMenu
+import org.spotube.spotube.spottyfly.spottyFlySheetGlass
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.spottyfly.SpottyFlyPlayerBody
 import org.spotube.spotube.spottyfly.playerGlass
@@ -334,13 +338,25 @@ fun AppExpandedPlayer(
     }
 
     Box(modifier = modifier.fillMaxSize().appBackground()) {
+        val glass = spottyFlySheetGlass()
         MillenniumModalBottomSheet(
             state = moreOptionsSheetState,
-            modifier = Modifier.statusBarsPadding(),
+            modifier = Modifier.statusBarsPadding().then(glass ?: Modifier),
+        background = if (glass != null) SolidColor(Color.Transparent) else null,
+        borderColor = if (glass != null) Color.Transparent else null,
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
             contentSpacing = 4.dp
         ) {
-            // Grid of Options
+            if (LocalSpottyFly.current != null) SpottyFlyPlayerMenu(
+                track = currentTrack,
+                download = currentDownload?.status,
+                options = playerOptionsUiState,
+                onClose = playerOptionsViewModel::dismissMoreOptionsSheet,
+                onSleepTimer = playerOptionsViewModel::showSleepTimerDialog,
+                onEqualizer = playerOptionsViewModel::showEqualizer,
+                onDetails = playerOptionsViewModel::showTrackDetails,
+                onAlbum = { navigationCommands.navigateTo(Routes.Album(it)); onCollapse() },
+            ) else
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 contentPadding = PaddingValues(16.dp),
@@ -467,6 +483,7 @@ fun AppExpandedPlayer(
             isJamGuest = isJamGuest,
             onCollapse = onCollapse,
             onMore = playerOptionsViewModel::showMoreOptionsSheet,
+            onOtherVersion = onAlternativeSource,
             onQueue = onQueue,
             onShuffle = ::onShuffleToggle,
             onPrevious = ::onSkipPrevious,

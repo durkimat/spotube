@@ -208,7 +208,7 @@ private fun RadioTab(broadcast: SpottyFlyBroadcast = koinInject()) {
             val kept = saved.stations.any { it.url == station.url }
             Line(
                 station.name, station.about, current = playing?.url == station.url,
-                trailing = if (kept) "★" else "☆", onTrailing = { broadcast.toggle(station) },
+                trailing = if (kept) "♥" else "♡", onTrailing = { broadcast.toggle(station) },
             ) { tune(station) }
         }
     }

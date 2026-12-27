@@ -369,4 +369,18 @@
     <string name="spottyfly_import">Import</string>
     <string name="spottyfly_export">Export</string>
     <string name="spottyfly_import_export_about">Bring in playlists from M3U, JSPF, JSON or CSV files, or save yours out to a folder.</string>
+    <string name="spottyfly_copy_other_version">Wrong song? Choose another version</string>
+    <string name="spottyfly_menu_add_playlist">Add to playlist</string>
+    <string name="spottyfly_menu_like">Add to Liked Songs</string>
+    <string name="spottyfly_menu_unlike">Remove from Liked Songs</string>
+    <string name="spottyfly_menu_go_artist">Go to artist</string>
+    <string name="spottyfly_menu_radio">Start a radio from this song</string>
+    <string name="spottyfly_menu_download">Download</string>
+    <string name="spottyfly_menu_downloaded">Downloaded</string>
+    <string name="spottyfly_menu_downloading">Downloading</string>
+    <string name="spottyfly_menu_share">Share</string>
+    <string name="spottyfly_menu_eq_on">On</string>
+    <string name="spottyfly_menu_eq_off">Off</string>
+    <string name="spottyfly_menu_sleep_left">%1$s left</string>
+    <string name="spottyfly_menu_sleep_song">Stops after this song</string>
 </resources>

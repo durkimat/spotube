@@ -25,6 +25,7 @@ import org.spotube.spotube.core.audioplayer.AudioPlayerInterface
 import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
 import org.spotube.spotube.core.audioplayer.PlayerState
 import org.spotube.spotube.core.audioplayer.QueueEntry
+import org.spotube.spotube.spottyfly.spottyFlyLyricsTrack
 import org.spotube.spotube.modules.plugin.PluginManager
 import org.spotube.spotube.modules.settings.LYRICS_OFFSET_RANGE
 import org.spotube.spotube.modules.settings.LYRICS_SIZE_RANGE
@@ -191,16 +192,15 @@ class LyricsViewModel(
 
     fun loadLyrics(forceReload: Boolean = false) {
         viewModelScope.launch {
-            val entry = audioPlayerQueue.currentQueueEntryFlow.value ?: return@launch
-            val track = when (entry) {
-                is QueueEntry.StreamingTrack -> entry.track
-                is QueueEntry.LocalTrack -> return@launch
-            }
+            // SpottyFly: songs on the phone have lyrics too.
+            val track = spottyFlyLyricsTrack(audioPlayerQueue.currentQueueEntryFlow.value) ?: return@launch
 
             if (!forceReload && currentTrackId == track.id && loaded.value.lines.isNotEmpty()) {
                 return@launch
             }
 
+            // Another song's words must not show while this one's are fetched.
+            if (currentTrackId != track.id) loaded.value = LoadedLyrics()
             currentTrackId = track.id
             loaded.update { it.copy(isLoading = true, error = null) }
             try {
@@ -229,18 +229,21 @@ class LyricsViewModel(
     init {
         viewModelScope.launch {
             audioPlayerQueue.currentQueueEntryFlow.collect { entry ->
-                val trackId = when (entry) {
-                    is QueueEntry.StreamingTrack -> entry.track.id
-                    else -> null
-                }
-                if (entry is QueueEntry.StreamingTrack) {
-                    val track = entry.track
+                val track = spottyFlyLyricsTrack(entry)
+                val trackId = track?.id
+                if (entry != null) {
+                    val local = entry as? QueueEntry.LocalTrack
                     header.value = TrackHeader(
-                        title = track.title,
-                        artists = track.artists.joinToString(", ") { artist -> artist.name },
-                        coverUrl = (track.album?.thumbnails ?: track.thumbnails)
-                            ?.firstOrNull()?.url.orEmpty()
+                        title = track?.title ?: local?.name.orEmpty(),
+                        artists = (track?.artists?.map { it.name } ?: local?.artists.orEmpty()).joinToString(", "),
+                        coverUrl = (track?.album?.thumbnails ?: track?.thumbnails)
+                            ?.firstOrNull()?.url ?: local?.art.orEmpty()
                     )
+                }
+                // Nothing to look up: don't leave the last song's words showing.
+                if (trackId == null) {
+                    currentTrackId = null
+                    loaded.value = LoadedLyrics()
                 }
                 if (trackId != null && trackId != currentTrackId) {
                     loadLyrics()

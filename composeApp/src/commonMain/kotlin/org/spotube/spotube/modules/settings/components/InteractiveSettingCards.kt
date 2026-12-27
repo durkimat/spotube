@@ -18,6 +18,10 @@
 package org.spotube.spotube.modules.settings.components
 
 
+import org.spotube.spotube.spottyfly.spottyFlyDialogBar
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import org.spotube.spotube.spottyfly.spottyFlyDialogGlass
 import org.spotube.millennium.composables.MillenniumDialogHeader
 import org.spotube.millennium.composables.MillenniumDialogTitle
 import org.spotube.millennium.composables.MillenniumDialogClose
@@ -149,7 +153,9 @@ internal fun <T> SelectionSettingCard(
 
         if (!isWideLayout && isDialogOpen) {
             val labels = options.map { optionLabel(it) }
+            val dialogGlass = spottyFlyDialogGlass()
             MillenniumDialog(
+                modifier = dialogGlass ?: Modifier, panelBackground = dialogGlass?.let { SolidColor(Color.Transparent) },
                 visible = true,
                 onDismissRequest = { isDialogOpen = false },
                 title = dialogTitle
@@ -244,8 +250,9 @@ internal fun TextInputSettingCard(
             val normalizedValue = normalize(draft)
             val errorMessage = validate(normalizedValue)
 
-            MillenniumDialog(visible = true, onDismissRequest = { isDialogOpen = false }) {
-                MillenniumDialogHeader {
+            val dialogGlass = spottyFlyDialogGlass()
+            MillenniumDialog(modifier = dialogGlass ?: Modifier, panelBackground = dialogGlass?.let { SolidColor(Color.Transparent) }, visible = true, onDismissRequest = { isDialogOpen = false }) {
+                MillenniumDialogHeader(background = spottyFlyDialogBar()) {
                     MillenniumDialogTitle(dialogTitle)
                     MillenniumDialogClose()
                 }
@@ -261,7 +268,7 @@ internal fun TextInputSettingCard(
                         error = errorMessage
                     )
                 }
-                MillenniumDialogFooter {
+                MillenniumDialogFooter(background = spottyFlyDialogBar()) {
                     MillenniumButton(
                         onClick = { isDialogOpen = false },
                         style = MillenniumButtonStyle.Secondary

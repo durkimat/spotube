@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import org.jetbrains.compose.resources.StringResource
 import spotube.composeapp.generated.resources.Res
@@ -75,7 +76,12 @@ data class PlayerOptionsUiState(
     val isEqualizerOpen: Boolean = false,
     val sleepTimerMinutes: String = "30",
     val sleepTimerRemainingMs: Long? = null,
+    val sleepAtEndOfSong: Boolean = false,
     val trackDetails: PlayerTrackDetails? = null)
+
+// Short enough to be unheard, long enough that the next song can't start first.
+private val END_OF_SONG_MARGIN = 400.milliseconds
+private val END_OF_SONG_CHECK = 150.milliseconds
 
 class PlayerOptionsViewModel(
     private val audioPlayer: AudioPlayerInterface,
@@ -139,6 +145,7 @@ class PlayerOptionsViewModel(
         val durationMs = minutes * MILLIS_PER_MINUTE
 
         sleepTimerJob?.cancel()
+        _uiState.update { it.copy(sleepAtEndOfSong = false) }
         sleepTimerJob = viewModelScope.launch {
             var remainingMs = durationMs
             while (remainingMs > 0L) {
@@ -152,10 +159,42 @@ class PlayerOptionsViewModel(
         }
     }
 
+    /** Pauses as the song playing now finishes, rather than after a set time. */
+    fun sleepAtEndOfSong() {
+        fun playing() = audioPlayerQueue.currentQueueEntryFlow.value?.let {
+            (it as? QueueEntry.StreamingTrack)?.track?.id ?: it.url
+        }
+        val song = playing() ?: return
+        sleepTimerJob?.cancel()
+        _uiState.update { it.copy(sleepAtEndOfSong = true, sleepTimerRemainingMs = null) }
+        sleepTimerJob = viewModelScope.launch {
+            while (true) {
+                if (playing() != song) {
+                    // The next song got in first: leave it paused at its start.
+                    runCatching { audioPlayer.pause(); audioPlayer.seekTo(Duration.ZERO) }
+                    break
+                }
+                val length = audioPlayer.durationFlow.value
+                val left = length - audioPlayer.positionFlow.value
+                if (length > Duration.ZERO) {
+                    _uiState.update { it.copy(sleepTimerRemainingMs = left.inWholeMilliseconds.coerceAtLeast(0L)) }
+                    if (left <= END_OF_SONG_MARGIN) {
+                        runCatching { audioPlayer.pause() }
+                        break
+                    }
+                }
+                delay(END_OF_SONG_CHECK)
+            }
+            _uiState.update {
+                it.copy(sleepAtEndOfSong = false, sleepTimerRemainingMs = null, isSleepTimerDialogOpen = false)
+            }
+        }
+    }
+
     fun cancelSleepTimer() {
         sleepTimerJob?.cancel()
         sleepTimerJob = null
-        _uiState.update { it.copy(sleepTimerRemainingMs = null) }
+        _uiState.update { it.copy(sleepTimerRemainingMs = null, sleepAtEndOfSong = false) }
     }
 
     fun showTrackDetails() {

@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.modules.plugin.components
 
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.modules.settings.spottyFlyCard
 import compose.icons.feathericons.ChevronUp
 import compose.icons.feathericons.ChevronDown
 import compose.icons.FeatherIcons
@@ -83,9 +85,9 @@ internal fun PluginSectionHeader(
         Text(
             title,
             modifier = Modifier.weight(1f),
-            style = AppTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = AppTheme.colors.onSurface,
+            style = if (LocalSpottyFly.current != null) AppTheme.typography.titleSmall else AppTheme.typography.titleLarge,
+            fontWeight = if (LocalSpottyFly.current != null) FontWeight.Bold else FontWeight.SemiBold,
+            color = if (LocalSpottyFly.current != null) MillenniumTheme.colors.accent else AppTheme.colors.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis)
         action?.invoke()
@@ -123,6 +125,10 @@ internal fun GelIconTile(icon: ImageVector, size: Dp = 34.dp) {
 internal fun PluginListPanel(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit) {
+    if (LocalSpottyFly.current != null) {
+        Column(modifier.fillMaxWidth().spottyFlyCard(), content = content)
+        return
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()

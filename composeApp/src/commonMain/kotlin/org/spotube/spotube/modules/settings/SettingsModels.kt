@@ -46,7 +46,9 @@ data class UserSettings(
     // it had no effect, so reading it would force English on existing users.
     @SerialName("appLanguage")
     val language: SupportedLanguages = SupportedLanguages.SYSTEM,
-    val country: CountryCode = CountryCode.BD,
+    val country: CountryCode = CountryCode.GB,
+    /** Upstream defaulted to Bangladesh and saved it; set once settings have been saved since that changed. */
+    val countryChosen: Boolean = false,
 
     // Appearance
     val theme: Theme = Theme.SYSTEM,

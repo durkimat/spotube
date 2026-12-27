@@ -18,6 +18,9 @@
 package org.spotube.spotube.core.ui.component
 
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import org.spotube.spotube.spottyfly.spottyFlySheetGlass
 import org.spotube.millennium.composables.MillenniumDialog
 import org.spotube.millennium.composables.MillenniumDialogBody
 import org.spotube.millennium.composables.MillenniumDialogClose
@@ -113,9 +116,12 @@ fun AdaptiveDialogBottomSheet(
                 onDismiss()
             }
         }
+        val glass = spottyFlySheetGlass()
         MillenniumModalBottomSheet(
             state = sheetState,
-            modifier = Modifier.statusBarsPadding()
+            modifier = Modifier.statusBarsPadding().then(glass ?: Modifier),
+        background = if (glass != null) SolidColor(Color.Transparent) else null,
+        borderColor = if (glass != null) Color.Transparent else null,
         ) {
             Column(
                 modifier = Modifier

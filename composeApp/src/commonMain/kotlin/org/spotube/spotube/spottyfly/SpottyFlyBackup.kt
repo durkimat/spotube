@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -154,8 +155,9 @@ internal fun SpottyFlyBackupRows(backup: SpottyFlyBackup, restoreOnly: Boolean =
 
 @Composable
 private fun Ask(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    MillenniumDialog(visible = true, onDismissRequest = onDismiss) {
-        MillenniumDialogHeader {
+    val dialogGlass = spottyFlyDialogGlass()
+    MillenniumDialog(modifier = dialogGlass ?: Modifier, panelBackground = dialogGlass?.let { SolidColor(Color.Transparent) }, visible = true, onDismissRequest = onDismiss) {
+        MillenniumDialogHeader(background = spottyFlyDialogBar()) {
             MillenniumDialogTitle(text = title)
             MillenniumDialogClose()
         }
