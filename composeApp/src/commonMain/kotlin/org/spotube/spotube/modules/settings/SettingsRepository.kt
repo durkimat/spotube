@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.settings
 
+import kotlinx.coroutines.runBlocking
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import org.spotube.spotube.core.db.Database
@@ -72,7 +73,9 @@ class SettingsRepository(private val database: Database) : UserSettingsStore {
     }.stateIn(
         scope,
         started = SharingStarted.Eagerly,
-        initialValue = UserSettings() // Default value
+        // Read before anyone can look. Starting from the defaults let whatever saved a setting early
+        // (volume, audio output, device id) write those defaults over every choice the user had made.
+        initialValue = runBlocking { runCatching { getCurrentSettings() }.getOrDefault(UserSettings()) }
     )
 
     override suspend fun updateSettings(newSettings: UserSettings) {

@@ -109,6 +109,15 @@ class SpottyFlyCollectionTest {
     }
 
     @Test
+    fun `a playlist with no name and no songs is left out`() {
+        fun nameless(id: String, vararg tracks: MetadataTrack) =
+            playlist(id, *tracks).let { it.copy(playlist = it.playlist.copy(title = "")) }
+        val lists = listOf(nameless("blank"), nameless("unnamed", song("j1")), playlist("new"))
+        val combined = CombinedLibrary(listOf(library("jelly").copy(playlists = lists)))
+        assertEquals(listOf("unnamed", "new"), combined.playlists.map { it.playlist.id })
+    }
+
+    @Test
     fun `a downloaded copy stays the shown one`() {
         val sources = listOf(library("jelly", song("j1", "One")), library("tube", song("t1", "One")))
         assertEquals(listOf("t1"), CombinedLibrary(sources, keepIds = setOf("t1")).liked.map { it.id })

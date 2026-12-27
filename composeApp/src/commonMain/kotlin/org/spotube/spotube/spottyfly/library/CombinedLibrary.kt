@@ -65,6 +65,9 @@ class CombinedLibrary(val sources: List<SourceLibrary>, keepIds: Set<String> = e
 
         playlists = sources.flatMap { it.playlists }
             .distinctBy { it.playlist.id }
+            // A service can list a playlist with no name and no songs. It would show as a blank row
+            // under nothing but "Cloud".
+            .filterNot { it.playlist.title.isBlank() && it.tracks.isEmpty() }
             .map { SourcePlaylist(it.playlist, it.tracks.map(::shownFor)) }
         playlistById = playlists.associateBy { it.playlist.id }
 
