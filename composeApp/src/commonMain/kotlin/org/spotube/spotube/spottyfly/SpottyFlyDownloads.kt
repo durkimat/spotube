@@ -66,6 +66,16 @@ internal fun SpottyFlyDownloadBadge(track: MetadataTrack) {
     }.collectAsState(if (onDevice) SpottyFlyTrackState.Done else SpottyFlyTrackState.None)
 
     val place = Modifier.padding(end = 6.dp).size(16.dp)
+    val leftOut by downloader.leftOut.collectAsState()
+    if (!onDevice && track.id in leftOut && state == SpottyFlyTrackState.None) {
+        AppIcon(
+            SpottyFlyIcons.Close,
+            stringResource(Res.string.spottyfly_missing_include),
+            Modifier.clip(CircleShape).clickable(role = Role.Button) { downloader.launchRetry(track.id) }.then(place),
+            tint = MillenniumTheme.colors.muted,
+        )
+        return
+    }
     when (val now = state) {
         SpottyFlyTrackState.None -> Unit
         SpottyFlyTrackState.Done -> AppIcon(

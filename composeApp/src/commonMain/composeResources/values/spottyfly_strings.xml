@@ -403,4 +403,17 @@
     <string name="spottyfly_books_unreachable">Couldn’t reach an Audiobookshelf server at that address.</string>
     <string name="spottyfly_books_find">Find a title or author</string>
     <string name="spottyfly_browse_failed">Couldn’t load the categories just now. Searching still finds what’s in your library.</string>
+    <string name="spottyfly_missing_open">Open the list</string>
+    <string name="spottyfly_missing_retry_these">Retry these</string>
+    <string name="spottyfly_missing_needs_you">Needs you</string>
+    <string name="spottyfly_missing_later">Will try again</string>
+    <string name="spottyfly_missing_left_out">Left out</string>
+    <string name="spottyfly_missing_include">Download this song after all</string>
+    <string name="spottyfly_missing_versions">Choose another version</string>
+    <string name="spottyfly_missing_versions_about">Pick another source, or a different recording</string>
+    <string name="spottyfly_missing_leave_out">Leave this song out</string>
+    <string name="spottyfly_missing_leave_out_about">It stays in the list, but isn’t downloaded</string>
+    <string name="spottyfly_missing_from">Get it from</string>
+    <string name="spottyfly_missing_other">A different recording</string>
+    <string name="spottyfly_missing_no_other">No other recordings were found.</string>
 </resources>

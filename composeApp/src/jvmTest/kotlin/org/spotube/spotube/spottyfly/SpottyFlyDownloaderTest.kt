@@ -46,6 +46,8 @@ class SpottyFlyDownloaderTest {
         }
         override fun forget(trackIds: Set<String>) = Unit
         override fun sourceFailed(trackId: String) = Unit
+        var sources = "one"
+        override fun sourcesSignature() = sources
         override suspend fun fetch(list: SpottyFlyListId) = remote[list].orEmpty()
         var shown: Pair<Int, Int?>? = null
         override fun showWork(done: Int, total: Int?) { shown = done to total }
@@ -90,6 +92,72 @@ class SpottyFlyDownloaderTest {
         downloader.tick()
         assertEquals(before + 1, phone.asked.size)
         assertEquals(emptySet(), downloader.failed.value)
+    }
+
+    /** Fails every round until the downloader stops asking. */
+    private suspend fun SpottyFlyDownloader.giveUp() = repeat(SpottyFlyDownloader.MAX_ATTEMPTS * 2) {
+        phone.fail()
+        tick()
+        time += 3_600_000L
+        tick()
+    }
+
+    @Test
+    fun aGivenUpSongStaysSoOverARestartUntilAWeekHasPassed() = runBlocking {
+        val before = downloader()
+        before.turnOn(first, tracks.take(1))
+        before.tick()
+        before.giveUp()
+        assertEquals(SpottyFlyDownloader.MAX_ATTEMPTS, phone.asked.size)
+
+        phone.downloads.value = emptyList()
+        val after = downloader()
+        after.tick()
+        assertEquals(SpottyFlyDownloader.MAX_ATTEMPTS, phone.asked.size)
+        assertEquals(setOf(tracks[0].id), after.failed.value)
+        assertEquals("no", after.reasons.value[tracks[0].id])
+
+        time += SpottyFlyDownloader.GIVEN_UP_RETRY_MILLIS
+        after.tick()
+        assertEquals(SpottyFlyDownloader.MAX_ATTEMPTS + 1, phone.asked.size)
+        // One more failure puts it off for another week, not back to the quick tries.
+        phone.fail()
+        after.tick()
+        time += 3_600_000L
+        after.tick()
+        assertEquals(SpottyFlyDownloader.MAX_ATTEMPTS + 1, phone.asked.size)
+    }
+
+    @Test
+    fun differentSourcesAreTriedStraightAway() = runBlocking {
+        val downloader = downloader()
+        downloader.turnOn(first, tracks.take(1))
+        downloader.tick()
+        downloader.giveUp()
+        phone.sources = "one two"
+        downloader.tick()
+        assertEquals(SpottyFlyDownloader.MAX_ATTEMPTS + 1, phone.asked.size)
+        assertEquals(emptySet(), downloader.failed.value)
+    }
+
+    @Test
+    fun aSongLeftOutIsNeitherFetchedNorCountedAsMissing() = runBlocking {
+        val downloader = downloader()
+        downloader.turnOn(first, tracks.take(2))
+        downloader.tick()
+        downloader.leaveOut(tracks[0].id)
+        downloader.runToEnd()
+        assertEquals(SpottyFlyListProgress(done = 1, total = 1), downloader.progress.value[first])
+        assertEquals(emptySet(), downloader.pending.value)
+        assertEquals(setOf(tracks[0].id), downloader.leftOut.value)
+
+        phone.sources = "one two"
+        downloader.tick()
+        assertEquals(setOf(tracks[0].id), downloader.leftOut.value)
+
+        downloader.retry(tracks[0].id)
+        downloader.runToEnd()
+        assertEquals(SpottyFlyListProgress(done = 2, total = 2), downloader.progress.value[first])
     }
 
     @Test

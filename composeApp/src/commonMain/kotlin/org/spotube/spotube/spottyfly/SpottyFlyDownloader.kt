@@ -47,6 +47,24 @@ data class SpottyFlyMarkedList(
 
 enum class SpottyFlyWait { None, Connection, Wifi }
 
+/** What has gone wrong with one song, kept so it isn't started over each time the app opens. */
+@Serializable
+data class SpottyFlyFailure(
+    /** How many times every source has been tried without getting it. */
+    val rounds: Int = 0,
+    val retryAt: Long = 0,
+    val reason: String = "",
+    /** The listener has asked for this one not to be downloaded. */
+    val leftOut: Boolean = false,
+)
+
+@Serializable
+private data class SpottyFlyFailures(
+    /** The sources in use when these failed: with different ones they are worth trying again. */
+    val sources: String = "",
+    val songs: Map<String, SpottyFlyFailure> = emptyMap(),
+)
+
 /** Which list the page on screen is showing, if it has a download switch. */
 val LocalSpottyFlyList = staticCompositionLocalOf<SpottyFlyListId?> { null }
 
@@ -74,6 +92,9 @@ interface SpottyFlyDownloadPorts {
     /** A download of this song failed, so another source should be tried if there is one. */
     fun sourceFailed(trackId: String)
 
+    /** Which sources downloads can come from just now, or blank while that isn't known yet. */
+    fun sourcesSignature(): String = ""
+
     /** The whole of a list as it is now, or empty if it can't be read. */
     suspend fun fetch(list: SpottyFlyListId): List<MetadataTrack>
 
@@ -93,6 +114,7 @@ class SpottyFlyDownloader(
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private val file = dir / "download_lists.json"
+    private val failuresFile = dir / "download_failures.json"
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = ListSerializer(SpottyFlyMarkedList.serializer())
     private val lock = Mutex()
@@ -110,9 +132,15 @@ class SpottyFlyDownloader(
     private val _failed = MutableStateFlow<Set<String>>(emptySet())
     val failed: StateFlow<Set<String>> = _failed.asStateFlow()
 
+    private var failures = loadFailures()
+
     /** Why the last try of a song still missing didn't work. */
-    private val _reasons = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val _reasons = MutableStateFlow(failures.songs.filterValues { it.rounds > 0 }.mapValues { it.value.reason })
     val reasons: StateFlow<Map<String, String>> = _reasons.asStateFlow()
+
+    /** Songs the listener has asked for not to be downloaded. */
+    private val _leftOut = MutableStateFlow(failures.songs.filterValues { it.leftOut }.keys.toSet())
+    val leftOut: StateFlow<Set<String>> = _leftOut.asStateFlow()
 
     private val refreshing = Mutex()
 
@@ -123,8 +151,6 @@ class SpottyFlyDownloader(
     /** Songs already looked for on the phone; a long list is too costly to search every few seconds. */
     private val checked = HashSet<String>()
     private val requested = HashMap<String, Long>()
-    private val attempts = HashMap<String, Int>()
-    private val retryAt = HashMap<String, Long>()
     private var refreshedAt = 0L
 
     /** Called before [start], once, when favourites first become the phone's own. */
@@ -207,7 +233,8 @@ class SpottyFlyDownloader(
             ports.forget(dropped)
             saved -= dropped
             checked -= dropped
-            dropped.forEach { requested -= it; attempts -= it; retryAt -= it }
+            dropped.forEach { requested -= it }
+            forgetFailures(dropped)
             _progress.update { it - list }
         }
         wake.trySend(Unit)
@@ -249,17 +276,34 @@ class SpottyFlyDownloader(
     }
 
     suspend fun retryFailed() {
-        lock.withLock { attempts.clear(); retryAt.clear() }
-        _reasons.value = emptyMap()
+        lock.withLock { keepFailures(failures.songs.filterValues { it.leftOut }) }
         _failed.value = emptySet()
         wake.trySend(Unit)
     }
 
-    /** Tries one song again, however often it has failed. */
+    /** Tries one song again, however often it has failed, or takes back having left it out. */
     suspend fun retry(trackId: String) {
-        lock.withLock { attempts -= trackId; retryAt -= trackId }
-        _reasons.update { it - trackId }
+        lock.withLock { forgetFailures(setOf(trackId)) }
+        _failed.update { it - trackId }
         wake.trySend(Unit)
+    }
+
+    /** Stops trying to download a song. It stays in its lists. */
+    suspend fun leaveOut(trackId: String) {
+        lock.withLock {
+            keepFailures(failures.songs + (trackId to SpottyFlyFailure(leftOut = true)))
+            requested -= trackId
+            val (stale, others) = items.partition { it.track?.id == trackId && it.status != DownloadStatus.Completed }
+            stale.forEach { ports.cancel(it.id) }
+            items = others
+        }
+        _failed.update { it - trackId }
+        _pending.update { it - trackId }
+        wake.trySend(Unit)
+    }
+
+    fun launchLeaveOut(trackId: String) {
+        scope.launch { leaveOut(trackId) }
     }
 
     fun launchRetry(trackId: String) {
@@ -288,6 +332,7 @@ class SpottyFlyDownloader(
                 else -> SpottyFlyWait.None
             }
             val ids = wanted.mapTo(HashSet()) { it.id }
+            noticeSources()
             settle(ids, online)
             if (waiting != SpottyFlyWait.None) {
                 // Stop what is running rather than let it carry on over mobile data.
@@ -299,31 +344,37 @@ class SpottyFlyDownloader(
                     if (busy >= AT_ONCE) break
                     val id = track.id
                     if (id in saved || id in requested) continue
-                    if ((attempts[id] ?: 0) >= MAX_ATTEMPTS || (retryAt[id] ?: 0L) > now()) continue
+                    val failure = failures.songs[id]
+                    if (failure != null && (failure.leftOut || failure.retryAt > now())) continue
                     if (items.any { it.track?.id == id && it.isWaiting() }) continue
                     requested[id] = now()
                     ports.enqueue(track)
                     busy++
                 }
             }
+            val out = failures.songs.filterValues { it.leftOut }.keys
             _progress.value = _lists.value.associate { marked ->
+                val counted = marked.tracks.filter { it.id in saved || it.id !in out }
                 marked.list to SpottyFlyListProgress(
-                    done = marked.tracks.count { it.id in saved },
-                    total = marked.tracks.size,
-                    failed = marked.tracks.count { it.id !in saved && (attempts[it.id] ?: 0) >= MAX_ATTEMPTS },
+                    done = counted.count { it.id in saved },
+                    total = counted.size,
+                    failed = counted.count { it.id !in saved && givenUpOn(it.id) },
                     waiting = waiting,
                 )
             }
-            val missing = wanted.filter { it.id !in saved }.map { it.id }
-            val (givenUp, coming) = missing.partition { (attempts[it] ?: 0) >= MAX_ATTEMPTS }
+            val missing = wanted.filter { it.id !in saved && it.id !in out }.map { it.id }
+            val (givenUp, coming) = missing.partition { givenUpOn(it) }
             _failed.value = givenUp.toSet()
             _pending.value = coming.toSet()
-            showProgress(ids, saved = wanted.count { it.id in saved }, left = if (waiting == SpottyFlyWait.None) coming.size else 0)
+            showProgress(
+                ids, saved = wanted.count { it.id in saved }, total = wanted.count { it.id in saved || it.id !in out },
+                left = if (waiting == SpottyFlyWait.None) coming.size else 0,
+            )
         }
     }
 
     /** One notification for everything on its way: switched-on lists and songs picked one at a time. */
-    private fun showProgress(listed: Set<String>, saved: Int, left: Int) {
+    private fun showProgress(listed: Set<String>, saved: Int, total: Int, left: Int) {
         val others = items.filter { it.track?.id !in listed }
         val busy = others.filter { it.isWaiting() }
         if (busy.isEmpty()) singles.clear() else singles += busy.map { it.id }
@@ -334,7 +385,7 @@ class SpottyFlyDownloader(
         val finished = others.count { it.id in singles && !it.isWaiting() }
         // Lists that are complete or held back don't belong in the count.
         val listDone = if (left > 0) saved else 0
-        val listTotal = if (left > 0) listed.size else 0
+        val listTotal = if (left > 0) total else 0
         ports.showWork(listDone + finished, listTotal + singles.size)
     }
 
@@ -346,17 +397,16 @@ class SpottyFlyDownloader(
                 DownloadStatus.Completed -> {
                     saved += id
                     requested -= id
-                    attempts -= id
-                    _reasons.update { it - id }
+                    forgetFailures(setOf(id))
                 }
                 is DownloadStatus.Failed, DownloadStatus.Cancelled -> if (requested.remove(id) != null) {
                     // Losing the signal is not the song's fault, so it doesn't use up a try.
                     if (online && item.status is DownloadStatus.Failed) {
                         ports.sourceFailed(id)
-                        _reasons.update { it + (id to (item.errorMessage ?: "")) }
-                        val count = (attempts[id] ?: 0) + 1
-                        attempts[id] = count
-                        retryAt[id] = now() + (FIRST_RETRY_MILLIS shl (count - 1)).coerceAtMost(MAX_RETRY_MILLIS)
+                        val rounds = (failures.songs[id]?.rounds ?: 0) + 1
+                        val wait = RETRY_AFTER.getOrElse(rounds - 1) { GIVEN_UP_RETRY_MILLIS }
+                        val failure = SpottyFlyFailure(rounds, now() + wait, item.errorMessage ?: "")
+                        keepFailures(failures.songs + (id to failure))
                     }
                     ports.cancel(item.id)
                 }
@@ -398,17 +448,51 @@ class SpottyFlyDownloader(
         return fresh.size
     }
 
+    private fun givenUpOn(id: String) = (failures.songs[id]?.rounds ?: 0) >= MAX_ATTEMPTS
+
+    /** With different sources to ask, what failed before is worth another go straight away. */
+    private fun noticeSources() {
+        val now = ports.sourcesSignature()
+        if (now.isBlank() || now == failures.sources) return
+        val songs = if (failures.sources.isBlank()) failures.songs else failures.songs.filterValues { it.leftOut }
+        keepFailures(songs, now)
+    }
+
+    private fun forgetFailures(ids: Set<String>) {
+        if (ids.any { it in failures.songs }) keepFailures(failures.songs - ids)
+    }
+
+    private fun keepFailures(songs: Map<String, SpottyFlyFailure>, sources: String = failures.sources) {
+        failures = SpottyFlyFailures(sources, songs)
+        _reasons.value = songs.filterValues { it.rounds > 0 }.mapValues { it.value.reason }
+        _leftOut.value = songs.filterValues { it.leftOut }.keys.toSet()
+        write(failuresFile, json.encodeToString(SpottyFlyFailures.serializer(), failures))
+    }
+
+    private fun loadFailures(): SpottyFlyFailures = try {
+        if (fileSystem.exists(failuresFile)) {
+            json.decodeFromString(SpottyFlyFailures.serializer(), fileSystem.read(failuresFile) { readUtf8() })
+        } else SpottyFlyFailures()
+    } catch (e: Exception) {
+        Logger.withTag("SpottyFly").w(e) { "Couldn't read which downloads failed" }
+        SpottyFlyFailures()
+    }
+
     private fun DownloadItem.isWaiting() = status == DownloadStatus.Queued || status == DownloadStatus.Downloading
 
     private fun store(value: List<SpottyFlyMarkedList>) {
         _lists.value = value
+        write(file, json.encodeToString(serializer, value))
+    }
+
+    private fun write(to: Path, text: String) {
         try {
-            fileSystem.createDirectories(file.parent!!)
-            val temporary = file.parent!! / "download_lists.json.tmp"
-            fileSystem.write(temporary) { writeUtf8(json.encodeToString(serializer, value)) }
-            fileSystem.atomicMove(temporary, file)
+            fileSystem.createDirectories(to.parent!!)
+            val temporary = to.parent!! / "${to.name}.tmp"
+            fileSystem.write(temporary) { writeUtf8(text) }
+            fileSystem.atomicMove(temporary, to)
         } catch (e: Exception) {
-            Logger.withTag("SpottyFly").w(e) { "Couldn't save the download switches" }
+            Logger.withTag("SpottyFly").w(e) { "Couldn't save ${to.name}" }
         }
     }
 
@@ -423,9 +507,11 @@ class SpottyFlyDownloader(
     companion object {
         /** Fewer than the engine allows: several songs at once seem to get refused. */
         const val AT_ONCE = 2
-        const val MAX_ATTEMPTS = 5
+        /** Rounds of every source before a song is left for the listener to sort out. */
+        const val MAX_ATTEMPTS = 3
         const val FIRST_RETRY_MILLIS = 15_000L
-        private const val MAX_RETRY_MILLIS = 10 * 60_000L
+        private val RETRY_AFTER = listOf(60_000L, 30 * 60_000L)
+        const val GIVEN_UP_RETRY_MILLIS = 7 * 24 * 60 * 60_000L
         private const val LOST_MILLIS = 30_000L
         private const val REFRESH_MILLIS = 3 * 60 * 60_000L
         private const val TICK_MILLIS = 3_000L

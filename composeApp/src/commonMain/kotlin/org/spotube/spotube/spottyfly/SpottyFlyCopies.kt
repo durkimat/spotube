@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +32,8 @@ import kotlin.time.Duration.Companion.milliseconds
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.spotube.millennium.theme.MillenniumTheme
+import org.spotube.plugin_interfaces.plugin_apis.audio.AudioSource
+import org.spotube.spotube.core.server.AlternativeTracksRepository
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 import org.spotube.spotube.core.audioplayer.AudioPlayerInterface
 import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
@@ -261,6 +264,71 @@ private fun SpottyFlyCopyList(track: MetadataTrack, now: SpottyFlyCopy?, onOther
         DeviceRow(stringResource(Res.string.spottyfly_copy_other_version), null) {
             close()
             onOtherVersion()
+        }
+    }
+}
+
+/** Other places to get a song that isn't playing: another source, or another of the main one's finds. */
+@Composable
+internal fun SpottyFlyVersions(track: MetadataTrack, retry: (String) -> Unit, close: () -> Unit) {
+    val streams: StreamingUrlRepository = koinInject()
+    val sources: SpottyFlySources = koinInject()
+    val alternatives: AlternativeTracksRepository = koinInject()
+    val scope = rememberCoroutineScope()
+    SpottyFlySheet(stringResource(Res.string.spottyfly_missing_versions), close) {
+        val asked = remember { mutableStateListOf<PluginService>() }
+        val held = remember { mutableStateMapOf<String, Held>() }
+        var found by remember { mutableStateOf<List<AudioSource>?>(null) }
+        LaunchedEffect(track.id) {
+            asked.addAll(streams.copySources())
+            asked.forEach { source ->
+                held[source.pluginId] = Held.Asking
+                launch {
+                    held[source.pluginId] = try {
+                        streams.copyFrom(track, source)?.let { Held.Has(it) } ?: Held.Nothing
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Held.Unreachable
+                    }
+                }
+            }
+        }
+        LaunchedEffect(track.id) { found = alternatives.resolveAlternatives(track) }
+        val muted = MillenniumTheme.colors.muted
+        Words(stringResource(Res.string.spottyfly_missing_from), 13, Modifier.padding(top = 4.dp), color = muted)
+        asked.forEach { source ->
+            val one = held[source.pluginId] ?: Held.Asking
+            DeviceRow(
+                sourceName(source.pluginId),
+                when (one) {
+                    Held.Asking -> stringResource(Res.string.spottyfly_checking)
+                    is Held.Has -> quality(one.copy)
+                    Held.Nothing -> stringResource(Res.string.spottyfly_why_nothing)
+                    Held.Unreachable -> stringResource(Res.string.spottyfly_why_error)
+                },
+            ) {
+                if (one is Held.Has) {
+                    sources.use(track.id, source.pluginId)
+                    retry(track.id)
+                    close()
+                }
+            }
+        }
+        Words(stringResource(Res.string.spottyfly_missing_other), 13, Modifier.padding(top = 12.dp), color = muted)
+        val versions = found
+        when {
+            versions == null -> SpottyFlySpinner(Modifier.padding(vertical = 8.dp))
+            versions.isEmpty() -> Words(stringResource(Res.string.spottyfly_missing_no_other), 14, lines = 2)
+            else -> versions.forEach { version ->
+                DeviceRow(version.title, listOfNotNull(version.artist, version.album).joinToString(" • ")) {
+                    scope.launch {
+                        alternatives.selectAlternative(track, version)
+                        retry(track.id)
+                        close()
+                    }
+                }
+            }
         }
     }
 }

@@ -20,6 +20,7 @@ package org.spotube.spotube.core.server
 import org.spotube.plugin_interfaces.plugin_apis.audio.AudioSource
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
+import org.spotube.spotube.core.audioplayer.QueueEntry
 import org.spotube.spotube.core.di.injectLogger
 import org.spotube.spotube.modules.plugin.AudioPluginSource
 import org.koin.core.component.KoinComponent
@@ -119,7 +120,9 @@ class AlternativeTracksRepository(
         streamingUrlRepository.invalidateCachedStreamUrl(trackId)
         streamingUrlRepository.invalidateCachedAlternatives(trackId)
         cacheManager.invalidateCacheEntry(trackId)
-        audioPlayerQueue.reloadCurrent()
+        // SpottyFly: versions can be chosen for a song that isn't playing, which mustn't disturb what is.
+        val playing = (audioPlayerQueue.currentQueueEntryFlow.value as? QueueEntry.StreamingTrack)?.track
+        if (playing?.id == trackId) audioPlayerQueue.reloadCurrent()
         logger.d { "Alternative source selection complete for track $trackId" }
     }
 }

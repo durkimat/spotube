@@ -469,6 +469,17 @@ private fun ColumnScope.DownloadedRows(
     wanted: (SpottyFlyListKind) -> Boolean,
 ) {
     val lists = spottyFlyDownloadedLists()
+    val downloader: SpottyFlyDownloader = koinInject()
+    val marked by downloader.lists.collectAsState()
+    // In Missing, a list opens on what it lacks and why.
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    val inside = marked.firstOrNull { it.list.kind.name + it.list.id == opened }
+    if (where == SpottyFlyWhere.Missing && inside != null) {
+        Column(Modifier.weight(1f)) {
+            SpottyFlyMissingList(inside, lists.firstOrNull { it.key == opened }, navigation) { opened = null }
+        }
+        return
+    }
     val states = spottyFlyListStates(retryable = where == SpottyFlyWhere.Missing)
     val short = missing.lists.mapTo(HashSet()) { it.list.kind.name + it.list.id }
     val rows = lists.filter { wanted(it.kind) && it.title.contains(query, ignoreCase = true) }
@@ -478,6 +489,7 @@ private fun ColumnScope.DownloadedRows(
             LibraryRow(
                 list.key, list.image, list.title, state?.summary ?: list.subtitle, false, list.route, list.item,
                 state = state,
+                play = if (where == SpottyFlyWhere.Missing) ({ opened = list.key }) else null,
             )
         }
     Column(Modifier.weight(1f)) {
@@ -636,8 +648,10 @@ private fun ColumnScope.Songs(
 ) {
     val scope = rememberCoroutineScope()
     if (where == SpottyFlyWhere.Missing) {
-        val rows = missing.songRows(query)
+        var picked by remember { mutableStateOf<MetadataTrack?>(null) }
+        val rows = missing.songRows(query) { picked = it }
         Column(Modifier.weight(1f)) { Entries(rows, false, null, {}, { _, _ -> }, navigation) }
+        picked?.let { SpottyFlyMissingSong(it) { picked = null } }
         return
     }
     val known by index.tracks.collectAsState()

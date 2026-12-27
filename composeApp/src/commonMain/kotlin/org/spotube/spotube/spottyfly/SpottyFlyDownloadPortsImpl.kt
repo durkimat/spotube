@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.modules.plugin.PluginManager
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.delete
 import kotlinx.coroutines.flow.StateFlow
@@ -61,6 +62,14 @@ internal class AppDownloadPorts(private val koin: Scope) : SpottyFlyDownloadPort
     override fun forget(trackIds: Set<String>) = index.remove(trackIds)
 
     override fun sourceFailed(trackId: String) = koin.get<SpottyFlySources>().failed(trackId)
+
+    // A new build counts as a change too: it may be what fixes the song.
+    override fun sourcesSignature(): String {
+        val main = koin.get<PluginManager>().selectedAudioPlugin.value?.pluginId ?: return ""
+        val prefs = koin.get<SpottyFlyPrefs>()
+        val others = prefs.sources.value?.filter { it.on }?.map { it.id } ?: prefs.backupSources.value
+        return "$SPOTTYFLY_BUILD $main ${others.joinToString(",")}"
+    }
 
     // Looked up when first needed: it pulls in the player, which needn't start just for this.
     override suspend fun fetch(list: SpottyFlyListId): List<MetadataTrack> =
