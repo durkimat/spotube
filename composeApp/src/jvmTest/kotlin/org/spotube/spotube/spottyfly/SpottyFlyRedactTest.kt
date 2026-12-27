@@ -4,18 +4,12 @@
 
 package org.spotube.spotube.spottyfly
 
-import co.touchlab.kermit.Severity
-import kotlinx.coroutines.runBlocking
-import okio.FileSystem
-import okio.Path.Companion.toPath
-import okio.SYSTEM
-import kotlin.io.path.createTempDirectory
+import org.spotube.spotube.core.diagnostics.LogRedactor
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
-class SpottyFlyLogTest {
+class SpottyFlyRedactTest {
     @Test
     fun secretsAndServerNamesAreTakenOut() {
         val clean = spottyFlyRedact(
@@ -45,19 +39,13 @@ class SpottyFlyLogTest {
     }
 
     @Test
-    fun exportHasMessagesAndTheCrashButNotDebugChatter() = runBlocking {
-        val dir = createTempDirectory("spottyfly-log").toString().toPath()
-        val log = SpottyFlyLog(dir, limit = 200)
-        assertFalse(log.isLoggable("x", Severity.Debug))
-        repeat(10) { log.log(Severity.Warn, "message number $it token=KEY12345", "SpottyFly", null) }
-        log.crash(IllegalStateException("it broke"))
-        val text = log.export("header line")
-        assertTrue(text.startsWith("header line"))
-        assertContains(text, "message number 9 token=<removed>")
-        assertContains(text, "it broke")
-        assertFalse("KEY12345" in text)
-        // Old messages are dropped rather than growing for ever.
-        assertFalse("message number 0" in text)
-        FileSystem.SYSTEM.deleteRecursively(dir)
+    fun savedLogsDoNotNameYourServers() {
+        val redactor = LogRedactor(hideServers = true)
+        val clean = redactor.redact(
+            "Request failed host=music.example.org error=ConnectException at https://music.example.org:8920/Items"
+        )
+        assertFalse("example.org" in clean, clean)
+        assertContains(clean, "https://<server>:8920/Items")
+        assertContains(redactor.redact("Request failed host=localhost"), "host=localhost")
     }
 }

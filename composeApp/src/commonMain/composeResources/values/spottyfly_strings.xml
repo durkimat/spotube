@@ -199,10 +199,6 @@
     <string name="spottyfly_cast_none">No DLNA, Google Cast or AirPlay speakers found. They need to be on the same wifi, and SpottyFly needs Android\u2019s permission to find nearby devices.</string>
     <string name="spottyfly_cast_failed">That player couldn\u2019t play this song.</string>
     <string name="spottyfly_cast_again">Look again</string>
-    <string name="spottyfly_log_title">Save troubleshooting log</string>
-    <string name="spottyfly_log_help">Recent messages and the last crash. Passwords and server names are removed; song and speaker names may remain.</string>
-    <string name="spottyfly_log_saved">Saved.</string>
-    <string name="spottyfly_log_failed">Couldn’t save the log.</string>
     <string name="spottyfly_settings_about_plugins">Where your music comes from</string>
     <string name="spottyfly_settings_about_appearance">Theme, colours and glass</string>
     <string name="spottyfly_settings_about_playback">Quality, crossfade, equaliser</string>

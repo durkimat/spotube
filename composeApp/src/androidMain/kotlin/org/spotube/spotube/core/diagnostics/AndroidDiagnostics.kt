@@ -35,7 +35,10 @@ object AndroidDiagnostics {
 
     /** Needs [org.spotube.spotube.core.paths.Paths], but not Koin. */
     fun install(application: Application) {
-        Diagnostics.install(platform = runCatching { sessionInfo(application) }.getOrNull())
+        Diagnostics.install(
+            platform = runCatching { sessionInfo(application) }.getOrNull(),
+            // SpottyFly: a saved log mustn't name the user's own servers.
+            hideServers = true)
         // Android ends the process for an uncaught exception on any thread
         recordUncaughtExceptions { true }
         runCatching { application.registerActivityLifecycleCallbacks(ForegroundTracker()) }

@@ -1,0 +1,51 @@
+# SpottyFly and Spotube
+
+SpottyFly is a fork of [Spotube](https://github.com/team-spotube/spotube) (AGPL-3.0). We keep merging their releases,
+soon after each one, so the differences stay small.
+
+## Before merging a release
+
+1. Read their changelog and commit list against "What we have built" below. Git only reports clashes where both sides
+   changed the same lines: the same feature built in separate files arrives without a word.
+2. Raise every overlap before merging, with a recommendation.
+3. Merge on a branch, run the whole test suite, then try the list under "Must keep working".
+
+## Which version to keep
+
+| The overlap is | Keep |
+| --- | --- |
+| A choice made on purpose here (see "Deliberately different") | Ours |
+| Something you see or use | The owner decides, with a recommendation |
+| Behind the scenes and equally good | Theirs, so that later merges clash less |
+
+Never keep two of the same thing, unless each does something the other can't.
+
+## Deliberately different
+
+- Our screens, navigation and theme.
+- Our updater. Their app-update pop-up and donation reminder are not shown (About still links to their author).
+- No route to file a report on Spotube's project (`CAN_REPORT_ISSUES`): it would send this fork's bugs to them.
+- Saved logs hide the names of servers outside the home network (`hideServers`).
+- Backup: our own file without a password, and Android's backup limited to settings, plugins and lists.
+- Startup reads the settings file directly (`Database.settingsAtStartup`): waiting on DataStore sometimes hung.
+- Offline mode reports "no connection" to the whole app (`SpottyFlyNetworkMonitor`), so their recovery obeys it.
+
+## What we have built
+
+- Offline library: download whole playlists and albums, offline mode, missing songs with retry limits.
+- One library across several sources, source badges, own playlists, liked songs and profile.
+- Home, Search categories, "For you" mixes from ListenBrainz.
+- Radio, podcasts and audiobooks (Audiobookshelf).
+- Casting to speakers (AirPlay, DLNA, Cast, Music Assistant), widgets.
+- Lyrics sources and saved lyrics, equaliser, sleep timer.
+- Full backup and restore.
+
+## Must keep working
+
+- Upgrading over the last build keeps theme, playlists, downloads and history.
+- The app gets past its opening screen on many cold starts in a row.
+- Streaming, skipping, radio.
+- With the Offline mode switch on, and in airplane mode: downloaded songs play, others are skipped, nothing hangs.
+- Back up, uninstall, restore.
+- A saved log has no passwords and no server names.
+- Plugins load: their definitions (`plugin_interfaces`) stay the same as Spotube's.

@@ -37,7 +37,8 @@ import org.spotube.spotube.core.paths.Paths
 
 val spottyFlyModule = module {
     single(createdAtStart = true) {
-        SpottyFlyLog("${get<Paths>().getApplicationDataDirPath()}/spottyfly/log".toPath()).also { Logger.addLogWriter(it) }
+        // In every log, so that a saved one says which build it came from.
+        Logger.withTag("SpottyFly").also { it.i { "SpottyFly build $SPOTTYFLY_BUILD" } }
     }
     single(createdAtStart = true) {
         val shelves = SpottyFlyShelves("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath())

@@ -59,6 +59,8 @@ object Diagnostics {
         directory: Path? = null,
         platform: PlatformSessionInfo? = null,
         startsInForeground: Boolean = getPlatform().isDesktop(),
+        /** SpottyFly: see [LogRedactor]. */
+        hideServers: Boolean = false,
     ): Boolean {
         if (!installed.compareAndSet(false, true)) return recorder != null
         return try {
@@ -67,7 +69,7 @@ object Diagnostics {
             val created = DiagnosticsRecorder(
                 directory = directory ?: defaultDirectory(),
                 info = sessionHeader(session) + (SessionInfoKeys.STATE to state),
-                redactor = LogRedactor(session.homeDirectories, session.userNames))
+                redactor = LogRedactor(session.homeDirectories, session.userNames, hideServers))
             recorder = created
             Logger.addLogWriter(DiagnosticsLogWriter(created))
             true

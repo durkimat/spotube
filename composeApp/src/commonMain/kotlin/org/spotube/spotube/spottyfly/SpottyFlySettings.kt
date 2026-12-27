@@ -115,32 +115,6 @@ internal fun SpottyFlyAssistantFields(prefs: SpottyFlyPrefs = koinInject()) {
     }
 }
 
-/** Saves what the app has noted down, for finding out why something went wrong. */
-@Composable
-internal fun SpottyFlyLogRow() {
-    val log: SpottyFlyLog = koinInject()
-    val scope = rememberCoroutineScope()
-    var saved by remember { mutableStateOf<Boolean?>(null) }
-    val saver = rememberFileSaverLauncher(dialogSettings = FileKitDialogSettings.createDefault()) { file ->
-        if (file != null) scope.launch {
-            saved = runCatching {
-                file.writeString(log.export("SpottyFly build $SPOTTYFLY_BUILD on ${getPlatform().name}"))
-            }.isSuccess
-        }
-    }
-    DeviceRow(
-        stringResource(Res.string.spottyfly_log_title),
-        stringResource(
-            when (saved) {
-                true -> Res.string.spottyfly_log_saved
-                false -> Res.string.spottyfly_log_failed
-                null -> Res.string.spottyfly_log_help
-            }
-        ),
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-    ) { saver.launch(suggestedName = "spottyfly-log", defaultExtension = "txt") }
-}
-
 /** The ordered sources on the plugins page, folded away, with a sign-in button for any that needs one. */
 @Composable
 internal fun SpottyFlyOrderedSources(

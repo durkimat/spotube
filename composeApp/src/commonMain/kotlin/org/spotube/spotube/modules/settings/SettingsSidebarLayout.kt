@@ -72,7 +72,6 @@ import org.spotube.spotube.modules.blacklist.BlacklistContent
 import org.spotube.spotube.modules.plugin.PluginScreenContent
 import org.spotube.spotube.modules.settings.sections.appearanceSection
 import org.spotube.spotube.modules.settings.sections.desktopSection
-import org.spotube.spotube.modules.settings.sections.developersSection
 import org.spotube.spotube.modules.settings.sections.languageRegionSection
 import org.spotube.spotube.modules.settings.sections.playbackSection
 import org.spotube.spotube.modules.settings.sections.SettingsPageTitle
@@ -89,8 +88,6 @@ import org.spotube.spotube.resources.iconsax.IconsaxImportArrow2
 import org.spotube.spotube.resources.iconsax.IconsaxLanguageSquare
 import org.spotube.spotube.resources.iconsax.IconsaxMusicPlay
 import org.spotube.spotube.resources.iconsax.IconsaxSoundTwotone
-import compose.icons.FeatherIcons
-import compose.icons.feathericons.Terminal
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -103,7 +100,6 @@ import spotube.composeapp.generated.resources.settings_blacklist_title
 import spotube.composeapp.generated.resources.settings_screen_title
 import spotube.composeapp.generated.resources.settings_section_appearance
 import spotube.composeapp.generated.resources.settings_section_desktop
-import spotube.composeapp.generated.resources.settings_section_developers
 import spotube.composeapp.generated.resources.settings_section_jam
 import spotube.composeapp.generated.resources.settings_section_language_region
 import spotube.composeapp.generated.resources.settings_section_playback
@@ -128,7 +124,6 @@ internal enum class SettingsTab(
     GroupJam(Res.string.settings_section_jam, Iconsax.IconsaxSoundTwotone),
     Data(Res.string.spottyfly_data_title, Iconsax.IconsaxDirectboxReceive),
     Desktop(Res.string.settings_section_desktop, Iconsax.IconsaxImportArrow2),
-    Developers(Res.string.settings_section_developers, FeatherIcons.Terminal),
     About(Res.string.spottyfly_about_title, Iconsax.IconsaxHeart2),
 }
 
@@ -326,9 +321,6 @@ internal fun SettingsTabContent(
 
                             SettingsTab.Desktop ->
                                 desktopSection(settings, settingsViewModel, includeHeader = false)
-
-                            SettingsTab.Developers ->
-                                developersSection(navigatorCommands, includeHeader = false)
 
                             SettingsTab.About -> spottyFlyAboutSection()
                         }

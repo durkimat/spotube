@@ -90,7 +90,7 @@ private const val SOURCE_URL = "https://github.com/durkimat/spotube/tree/spottyf
 
 /** Updates, troubleshooting and who the app owes. */
 internal fun LazyListScope.spottyFlyAboutSection() {
-    settingsSectionCard(items = listOf({ SpottyFlyUpdateStatus() }, { SpottyFlyLogRow() }, { LogViewerRow() }))
+    settingsSectionCard(items = listOf({ SpottyFlyUpdateStatus() }, { LogViewerRow() }))
     spottyFlyCreditSections()
 }
 

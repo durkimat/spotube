@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.core.diagnostics
 
+import org.spotube.spotube.spottyfly.spottyFlyRedact
+
 private const val REDACTED = "<redacted>"
 
 /**
@@ -33,6 +35,8 @@ private const val REDACTED = "<redacted>"
 class LogRedactor(
     homeDirectories: Collection<String> = emptyList(),
     userNames: Collection<String> = emptyList(),
+    /** SpottyFly: also hide the names of servers outside the home network, such as a self-hosted library. */
+    private val hideServers: Boolean = false,
 ) {
     // Windows paths are often logged with escaped or forward slashes
     private val homes = homeDirectories.map { it.trimEnd('/', '\\') }.filter { it.length > 3 }
@@ -56,7 +60,8 @@ class LogRedactor(
         if ('@' in out) out = EMAIL.replace(out, "<email>")
         out = redactHomes(out)
         for (name in names) out = replaceWord(out, name, "<user>")
-        return redactAddresses(out)
+        out = redactAddresses(out)
+        return if (hideServers) spottyFlyRedact(out) else out
     }
 
     private fun redactUrls(text: String): String {
