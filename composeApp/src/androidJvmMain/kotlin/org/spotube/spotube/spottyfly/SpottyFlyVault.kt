@@ -7,7 +7,6 @@ package org.spotube.spotube.spottyfly
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.security.SecureRandom
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -18,8 +17,12 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
-/** What a backup holds: settings, sign-ins, plugins and playlists. No music, and nothing that can be fetched again. */
-private val SETTINGS_FILES = listOf(
+/**
+ * What a backup holds: settings, sign-ins, plugins, playlists and which lists are downloaded. No music,
+ * and nothing that can be fetched again. Android's own backup takes the same, listed in
+ * `res/xml/spottyfly_backup_rules.xml` and `spottyfly_extraction_rules.xml`; a test keeps them in step.
+ */
+internal val SETTINGS_FILES = listOf(
     "spotube.preferences_pb", "spotube_plugins.preferences_pb", "spotube_cookies.preferences_pb",
     "spotube_matched_tracks.preferences_pb", "spotube_local_media.preferences_pb",
     "spotube_blacklist.preferences_pb", "spotube_local_playlists.preferences_pb",
@@ -27,21 +30,25 @@ private val SETTINGS_FILES = listOf(
     "backup_sources", "broadcast.json", "calm_theme_installed", "calm_theme_version", "cast_formats",
     "download_on_mobile_data", "favourites.json", "folded_sections", "foryou.json", "library.json", "library_grid", "library_order",
     "library_sources", "lyrics_sources", "playlists.json", "profile.json", "music_assistant", "no_online_info", "quality", "sources",
-    "theme_installed", "use_standard_interface",
+    "theme_installed", "use_standard_interface", "download_lists.json", "download_failures.json",
+    "home_categories", "audiobookshelf.json", "source_choices",
 ).map { "spottyfly/$it" }
 
 /** Folders taken whole, and replaced whole. */
-private val FOLDERS = listOf("plugins", "themes") +
+internal val FOLDERS = listOf("plugins", "themes") +
     listOf("own_covers", "profile", "source_icons").map { "spottyfly/$it" }
 
-private val MAGIC = "SFB1".encodeToByteArray()
+private val MAGIC = "SFB2".encodeToByteArray()
+
+/** Earlier backups: the same zip, encrypted under a password. */
+private val LOCKED = "SFB1".encodeToByteArray()
 private const val SALT = 16
 private const val IV = 12
 private const val ROUNDS = 600_000
 private const val MOST_BYTES = 200L * 1024 * 1024
 
 /**
- * Seals the app's settings into one password-protected file, and puts them back. Restoring is done in two
+ * Puts the app's settings into one file, and puts them back. Restoring is done in two
  * steps, because the files are in use while the app runs: [stage] unpacks beside them, and [applyStaged]
  * moves them into place as the app next starts.
  */
@@ -49,8 +56,9 @@ class SpottyFlyVault(private val files: File) {
     private val staged = File(files, "restore_pending")
     private val ready = File(staged, ".ready")
 
-    fun seal(password: String): ByteArray {
+    fun seal(): ByteArray {
         val zipped = ByteArrayOutputStream()
+        zipped.write(MAGIC)
         ZipOutputStream(zipped).use { zip ->
             val folders = FOLDERS.flatMap { File(files, it).walkTopDown().filter(File::isFile).toList() }
             (SETTINGS_FILES.map { File(files, it) }.filter(File::isFile) + folders).forEach { file ->
@@ -59,29 +67,39 @@ class SpottyFlyVault(private val files: File) {
                 zip.closeEntry()
             }
         }
-        val random = SecureRandom()
-        val salt = ByteArray(SALT).also(random::nextBytes)
-        val iv = ByteArray(IV).also(random::nextBytes)
-        val head = MAGIC + salt + iv
-        return head + cipher(Cipher.ENCRYPT_MODE, password, salt, iv).run {
-            updateAAD(head)
-            doFinal(zipped.toByteArray())
-        }
+        return zipped.toByteArray()
     }
 
-    /** False when [sealed] isn't a backup, or [password] doesn't open it. */
-    fun stage(sealed: ByteArray, password: String): Boolean {
-        val start = MAGIC.size + SALT + IV
-        if (sealed.size <= start || !sealed.copyOf(MAGIC.size).contentEquals(MAGIC)) return false
-        val salt = sealed.copyOfRange(MAGIC.size, MAGIC.size + SALT)
-        val iv = sealed.copyOfRange(MAGIC.size + SALT, start)
-        val zipped = try {
-            cipher(Cipher.DECRYPT_MODE, password, salt, iv).run {
+    /** Whether [sealed] is one of the earlier backups, which were locked with a password. */
+    fun locked(sealed: ByteArray): Boolean = sealed.startsWith(LOCKED)
+
+    private fun ByteArray.startsWith(magic: ByteArray) = size > magic.size && copyOf(magic.size).contentEquals(magic)
+
+    /** The zip inside an earlier, locked backup, or null if [password] doesn't open it. */
+    private fun open(sealed: ByteArray, password: String): ByteArray? {
+        val start = LOCKED.size + SALT + IV
+        if (sealed.size <= start) return null
+        val salt = sealed.copyOfRange(LOCKED.size, LOCKED.size + SALT)
+        val iv = sealed.copyOfRange(LOCKED.size + SALT, start)
+        val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+            .generateSecret(PBEKeySpec(password.toCharArray(), salt, ROUNDS, 256)).encoded
+        return try {
+            Cipher.getInstance("AES/GCM/NoPadding").run {
+                init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
                 updateAAD(sealed, 0, start)
                 doFinal(sealed, start, sealed.size - start)
             }
         } catch (e: AEADBadTagException) {
-            return false
+            null
+        }
+    }
+
+    /** False when [sealed] isn't a backup, or is a locked one that [password] doesn't open. */
+    fun stage(sealed: ByteArray, password: String = ""): Boolean {
+        val zipped = when {
+            sealed.startsWith(MAGIC) -> sealed.copyOfRange(MAGIC.size, sealed.size)
+            locked(sealed) -> open(sealed, password) ?: return false
+            else -> return false
         }
         staged.deleteRecursively()
         var written = 0L
@@ -122,12 +140,4 @@ class SpottyFlyVault(private val files: File) {
 
     private fun allowed(name: String) = name in SETTINGS_FILES ||
         (FOLDERS.any { name.startsWith("$it/") } && '\\' !in name && name.split('/').none { it.isEmpty() || it == "." || it == ".." })
-
-    private fun cipher(mode: Int, password: String, salt: ByteArray, iv: ByteArray): Cipher {
-        val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-            .generateSecret(PBEKeySpec(password.toCharArray(), salt, ROUNDS, 256)).encoded
-        return Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
-        }
-    }
 }

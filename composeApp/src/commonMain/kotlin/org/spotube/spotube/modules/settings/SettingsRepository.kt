@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.settings
 
 import kotlinx.coroutines.runBlocking
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import org.spotube.spotube.core.db.Database
@@ -63,19 +64,17 @@ class SettingsRepository(private val database: Database) : UserSettingsStore {
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    override val userSettings: StateFlow<UserSettings> = database.settingsDataStore.data.map { prefs ->
-        val json = prefs[SETTINGS_KEY]
-        if (json != null) {
-            decode(json as String)
-        } else {
-            UserSettings() // Default value
-        }
-    }.stateIn(
+    private fun settingsIn(prefs: Preferences): UserSettings =
+        prefs[SETTINGS_KEY]?.let(::decode) ?: UserSettings()
+
+    override val userSettings: StateFlow<UserSettings> = database.settingsDataStore.data.map(::settingsIn).stateIn(
         scope,
         started = SharingStarted.Eagerly,
         // Read before anyone can look. Starting from the defaults let whatever saved a setting early
         // (volume, audio output, device id) write those defaults over every choice the user had made.
-        initialValue = runBlocking { runCatching { getCurrentSettings() }.getOrDefault(UserSettings()) }
+        initialValue = runBlocking {
+            runCatching { settingsIn(database.settingsAtStartup()) }.getOrDefault(UserSettings())
+        }
     )
 
     override suspend fun updateSettings(newSettings: UserSettings) {
@@ -85,8 +84,6 @@ class SettingsRepository(private val database: Database) : UserSettingsStore {
     }
 
     suspend fun getCurrentSettings(): UserSettings {
-        val preferences = database.settingsDataStore.data.first()
-        val storedJson = preferences[SETTINGS_KEY] ?: return UserSettings()
-        return decode(storedJson)
+        return settingsIn(database.settingsDataStore.data.first())
     }
 }

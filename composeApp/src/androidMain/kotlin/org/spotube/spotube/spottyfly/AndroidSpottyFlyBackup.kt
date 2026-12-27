@@ -12,7 +12,9 @@ import org.spotube.spotube.MainActivity
 class AndroidSpottyFlyBackup(private val context: Context) : SpottyFlyBackup {
     private val vault = SpottyFlyVault(context.filesDir)
 
-    override fun seal(password: String) = vault.seal(password)
+    override fun seal() = vault.seal()
+
+    override fun locked(sealed: ByteArray) = vault.locked(sealed)
 
     override fun stage(sealed: ByteArray, password: String) = vault.stage(sealed, password)
 

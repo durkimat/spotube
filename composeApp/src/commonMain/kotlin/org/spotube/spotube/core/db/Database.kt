@@ -26,6 +26,7 @@ import org.spotube.spotube.core.paths.Paths
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.SYSTEM
+import kotlinx.coroutines.flow.first
 
 @Suppress("EXPECT_ACTUAL_CLASSIFIERS_ARE_IN_BETA_WARNING")
 class Database(val paths: Paths) {
@@ -42,11 +43,18 @@ class Database(val paths: Paths) {
         }
     }.getOrDefault(false)
 
+    private val settingsPath get() = "${paths.getApplicationDataDirPath()}/spotube.preferences_pb"
+
     val settingsDataStore: DataStore<Preferences> by lazy {
-        PreferenceDataStoreFactory.createWithPath(
-            produceFile = { "${paths.getApplicationDataDirPath()}/spotube.preferences_pb".toPath() }
-        )
+        PreferenceDataStoreFactory.createWithPath(produceFile = { settingsPath.toPath() })
     }
+
+    /**
+     * The saved settings for startup, read straight from the file where the platform can. Blocking
+     * the main thread on [settingsDataStore]'s first read sometimes never returned on Android.
+     */
+    suspend fun settingsAtStartup(): Preferences =
+        readPreferencesFile(settingsPath) ?: settingsDataStore.data.first()
     val pluginsDataStore: DataStore<Preferences> by lazy {
         PreferenceDataStoreFactory.createWithPath(
             produceFile = { "${paths.getApplicationDataDirPath()}/spotube_plugins.preferences_pb".toPath() }

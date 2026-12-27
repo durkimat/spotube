@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later. Only settings, never music, which would take the backup over its 25 MB limit. -->
+<data-extraction-rules>
+    <!-- It holds sign-ins, so it only leaves the phone where the backup is encrypted. -->
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="file" path="spotube.preferences_pb" />
+        <include domain="file" path="spotube_plugins.preferences_pb" />
+        <include domain="file" path="spotube_cookies.preferences_pb" />
+        <include domain="file" path="spotube_matched_tracks.preferences_pb" />
+        <include domain="file" path="spotube_local_media.preferences_pb" />
+        <include domain="file" path="spotube_blacklist.preferences_pb" />
+        <include domain="file" path="spotube_local_playlists.preferences_pb" />
+        <include domain="file" path="spottyfly/backup_sources" />
+        <include domain="file" path="spottyfly/broadcast.json" />
+        <include domain="file" path="spottyfly/calm_theme_installed" />
+        <include domain="file" path="spottyfly/calm_theme_version" />
+        <include domain="file" path="spottyfly/cast_formats" />
+        <include domain="file" path="spottyfly/download_on_mobile_data" />
+        <include domain="file" path="spottyfly/favourites.json" />
+        <include domain="file" path="spottyfly/folded_sections" />
+        <include domain="file" path="spottyfly/foryou.json" />
+        <include domain="file" path="spottyfly/library.json" />
+        <include domain="file" path="spottyfly/library_grid" />
+        <include domain="file" path="spottyfly/library_order" />
+        <include domain="file" path="spottyfly/library_sources" />
+        <include domain="file" path="spottyfly/lyrics_sources" />
+        <include domain="file" path="spottyfly/playlists.json" />
+        <include domain="file" path="spottyfly/profile.json" />
+        <include domain="file" path="spottyfly/music_assistant" />
+        <include domain="file" path="spottyfly/no_online_info" />
+        <include domain="file" path="spottyfly/quality" />
+        <include domain="file" path="spottyfly/sources" />
+        <include domain="file" path="spottyfly/theme_installed" />
+        <include domain="file" path="spottyfly/use_standard_interface" />
+        <include domain="file" path="spottyfly/download_lists.json" />
+        <include domain="file" path="spottyfly/download_failures.json" />
+        <include domain="file" path="spottyfly/home_categories" />
+        <include domain="file" path="spottyfly/audiobookshelf.json" />
+        <include domain="file" path="spottyfly/source_choices" />
+        <include domain="file" path="plugins" />
+        <include domain="file" path="themes" />
+        <include domain="file" path="spottyfly/own_covers" />
+        <include domain="file" path="spottyfly/profile" />
+        <include domain="file" path="spottyfly/source_icons" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="spotube.preferences_pb" />
+        <include domain="file" path="spotube_plugins.preferences_pb" />
+        <include domain="file" path="spotube_cookies.preferences_pb" />
+        <include domain="file" path="spotube_matched_tracks.preferences_pb" />
+        <include domain="file" path="spotube_local_media.preferences_pb" />
+        <include domain="file" path="spotube_blacklist.preferences_pb" />
+        <include domain="file" path="spotube_local_playlists.preferences_pb" />
+        <include domain="file" path="spottyfly/backup_sources" />
+        <include domain="file" path="spottyfly/broadcast.json" />
+        <include domain="file" path="spottyfly/calm_theme_installed" />
+        <include domain="file" path="spottyfly/calm_theme_version" />
+        <include domain="file" path="spottyfly/cast_formats" />
+        <include domain="file" path="spottyfly/download_on_mobile_data" />
+        <include domain="file" path="spottyfly/favourites.json" />
+        <include domain="file" path="spottyfly/folded_sections" />
+        <include domain="file" path="spottyfly/foryou.json" />
+        <include domain="file" path="spottyfly/library.json" />
+        <include domain="file" path="spottyfly/library_grid" />
+        <include domain="file" path="spottyfly/library_order" />
+        <include domain="file" path="spottyfly/library_sources" />
+        <include domain="file" path="spottyfly/lyrics_sources" />
+        <include domain="file" path="spottyfly/playlists.json" />
+        <include domain="file" path="spottyfly/profile.json" />
+        <include domain="file" path="spottyfly/music_assistant" />
+        <include domain="file" path="spottyfly/no_online_info" />
+        <include domain="file" path="spottyfly/quality" />
+        <include domain="file" path="spottyfly/sources" />
+        <include domain="file" path="spottyfly/theme_installed" />
+        <include domain="file" path="spottyfly/use_standard_interface" />
+        <include domain="file" path="spottyfly/download_lists.json" />
+        <include domain="file" path="spottyfly/download_failures.json" />
+        <include domain="file" path="spottyfly/home_categories" />
+        <include domain="file" path="spottyfly/audiobookshelf.json" />
+        <include domain="file" path="spottyfly/source_choices" />
+        <include domain="file" path="plugins" />
+        <include domain="file" path="themes" />
+        <include domain="file" path="spottyfly/own_covers" />
+        <include domain="file" path="spottyfly/profile" />
+        <include domain="file" path="spottyfly/source_icons" />
+    </device-transfer>
+</data-extraction-rules>

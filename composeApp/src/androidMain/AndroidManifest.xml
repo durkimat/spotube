@@ -39,6 +39,8 @@
     <application
         android:name=".MyApplication"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/spottyfly_extraction_rules"
+        android:fullBackupContent="@xml/spottyfly_backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"

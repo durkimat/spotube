@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 9 to 11. Only settings, never music, which would take the backup over its 25 MB limit.
+     It holds sign-ins, so it only leaves the phone where the backup is encrypted. -->
+<full-backup-content>
+    <include domain="file" path="spotube.preferences_pb" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spotube_plugins.preferences_pb" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spotube_cookies.preferences_pb" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spotube_matched_tracks.preferences_pb" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spotube_local_media.preferences_pb" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spotube_blacklist.preferences_pb" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spotube_local_playlists.preferences_pb" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/backup_sources" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/broadcast.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/calm_theme_installed" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/calm_theme_version" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/cast_formats" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/download_on_mobile_data" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/favourites.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/folded_sections" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/foryou.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/library.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/library_grid" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/library_order" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/library_sources" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/lyrics_sources" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/playlists.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/profile.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/music_assistant" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/no_online_info" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/quality" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/sources" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/theme_installed" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/use_standard_interface" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/download_lists.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/download_failures.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/home_categories" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/audiobookshelf.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/source_choices" requireFlags="clientSideEncryption" />
+    <include domain="file" path="plugins" requireFlags="clientSideEncryption" />
+    <include domain="file" path="themes" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/own_covers" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/profile" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/source_icons" requireFlags="clientSideEncryption" />
+</full-backup-content>

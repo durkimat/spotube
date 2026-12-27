@@ -22,7 +22,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import co.touchlab.kermit.Logger
-import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
@@ -46,7 +45,10 @@ import spotube.composeapp.generated.resources.*
 /** Keeps the app's settings and sign-ins in a file, where the platform can. */
 interface SpottyFlyBackup {
     /** The backup file's contents. */
-    fun seal(password: String): ByteArray
+    fun seal(): ByteArray
+
+    /** Whether [sealed] is an earlier backup, which needs its password. */
+    fun locked(sealed: ByteArray): Boolean
 
     /** Gets [sealed] ready to be put back by [restart]; false when the password doesn't open it. */
     fun stage(sealed: ByteArray, password: String): Boolean
@@ -54,17 +56,14 @@ interface SpottyFlyBackup {
     fun restart()
 }
 
-private const val SHORTEST_PASSWORD = 8
-
 private enum class Result { Saved, Failed, Wrong }
 
 /** "Back up" and "Restore" on the Data page; only the latter while the app is first being set up. */
 @Composable
 internal fun SpottyFlyBackupRows(backup: SpottyFlyBackup, restoreOnly: Boolean = false) {
     val scope = rememberCoroutineScope()
-    var choosing by remember { mutableStateOf(false) }
-    var password by remember { mutableStateOf("") }
-    var picked by remember { mutableStateOf<PlatformFile?>(null) }
+    /** The file chosen to restore from, and whether it wants a password. */
+    var picked by remember { mutableStateOf<Pair<ByteArray, Boolean>?>(null) }
     var ready by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<Result?>(null) }
@@ -86,11 +85,15 @@ internal fun SpottyFlyBackupRows(backup: SpottyFlyBackup, restoreOnly: Boolean =
     }
 
     val saver = rememberFileSaverLauncher(dialogSettings = FileKitDialogSettings.createDefault()) { file ->
-        val chosen = password
-        password = ""
-        if (file != null) work { file.write(backup.seal(chosen)); Result.Saved }
+        if (file != null) work { file.write(backup.seal()); Result.Saved }
     }
-    val picker = rememberFilePickerLauncher(dialogSettings = FileKitDialogSettings.createDefault()) { picked = it }
+    val picker = rememberFilePickerLauncher(dialogSettings = FileKitDialogSettings.createDefault()) { file ->
+        if (file != null) work {
+            val bytes = file.readBytes()
+            picked = bytes to backup.locked(bytes)
+            null
+        }
+    }
 
     if (!restoreOnly) SettingCardItem(
         title = stringResource(Res.string.spottyfly_backup_save),
@@ -102,7 +105,7 @@ internal fun SpottyFlyBackupRows(backup: SpottyFlyBackup, restoreOnly: Boolean =
                 else -> Res.string.spottyfly_backup_save_help
             }
         ),
-        onClick = { if (!busy) choosing = true },
+        onClick = { if (!busy) saver.launch("spottyfly-backup", "sfbackup") },
     )
     SettingCardItem(
         title = stringResource(Res.string.spottyfly_backup_restore),
@@ -112,31 +115,16 @@ internal fun SpottyFlyBackupRows(backup: SpottyFlyBackup, restoreOnly: Boolean =
         onClick = { if (!busy) picker.launch() },
     )
 
-    if (choosing) {
-        val first = rememberTextFieldState()
-        val again = rememberTextFieldState()
-        Ask(stringResource(Res.string.spottyfly_backup_save), { choosing = false }) {
-            Words(stringResource(Res.string.spottyfly_backup_password_help), 13, color = MillenniumTheme.colors.muted, lines = 4)
-            Password(stringResource(Res.string.spottyfly_backup_password), first)
-            Password(stringResource(Res.string.spottyfly_backup_again), again)
-            val good = first.text.length >= SHORTEST_PASSWORD && first.text.toString() == again.text.toString()
-            Action(stringResource(Res.string.spottyfly_backup_choose), good) {
-                password = first.text.toString()
-                choosing = false
-                saver.launch("spottyfly-backup", "sfbackup")
-            }
-        }
-    }
-    picked?.let { file ->
+    picked?.let { (bytes, locked) ->
         val entered = rememberTextFieldState()
         Ask(stringResource(Res.string.spottyfly_backup_restore), { picked = null }) {
             Words(stringResource(Res.string.spottyfly_backup_replaces), 13, color = MillenniumTheme.colors.muted, lines = 4)
-            Password(stringResource(Res.string.spottyfly_backup_password), entered)
-            Action(stringResource(Res.string.spottyfly_backup_restore), entered.text.isNotEmpty()) {
+            if (locked) Password(stringResource(Res.string.spottyfly_backup_password), entered)
+            Action(stringResource(Res.string.spottyfly_backup_restore), !locked || entered.text.isNotEmpty()) {
                 val chosen = entered.text.toString()
                 picked = null
                 work {
-                    if (backup.stage(file.readBytes(), chosen)) {
+                    if (backup.stage(bytes, chosen)) {
                         ready = true
                         null
                     } else Result.Wrong
