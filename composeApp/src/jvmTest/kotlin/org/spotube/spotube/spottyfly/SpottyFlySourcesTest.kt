@@ -205,6 +205,18 @@ class SpottyFlySourcesTest {
     }
 
     @Test
+    fun playingADownloadKeepsWhichSourceLastSuppliedTheSong() {
+        val sources = sources()
+        sources.supplying(track.id, SpottyFlyCopy("first", 128, "opus"))
+        sources.playingDownload(track.id)
+        assertEquals("first", sources.copies.value[track.id]?.pluginId)
+        assertEquals(setOf(track.id), sources.fromDownload.value)
+        // Streamed again: no longer from the download.
+        sources.supplying(track.id, SpottyFlyCopy("second", 96, "opus"))
+        assertEquals(emptySet(), sources.fromDownload.value)
+    }
+
+    @Test
     fun theSourceTheListenerChoseWinsOverABetterOne() = runTest {
         val second = source("second", lossy("second96", 96))
         val sources = sources(second)

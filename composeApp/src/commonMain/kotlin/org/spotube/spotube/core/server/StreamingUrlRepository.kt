@@ -312,7 +312,7 @@ class StreamingUrlRepository(
 
     /** SpottyFly: the song is being read from the phone's own download. */
     fun usingDownload(trackId: String) {
-        sources?.supplying(trackId, org.spotube.spotube.spottyfly.SpottyFlyCopy(null, null))
+        sources?.playingDownload(trackId)
     }
 
     /** SpottyFly: the cached copy is poorer than what is now wanted and can be fetched again. */

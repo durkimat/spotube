@@ -37,6 +37,7 @@
         <include domain="file" path="spottyfly/home_categories" />
         <include domain="file" path="spottyfly/audiobookshelf.json" />
         <include domain="file" path="spottyfly/source_choices" />
+        <include domain="file" path="spottyfly/download_copies" />
         <include domain="file" path="plugins" />
         <include domain="file" path="themes" />
         <include domain="file" path="spottyfly/own_covers" />
@@ -78,6 +79,7 @@
         <include domain="file" path="spottyfly/home_categories" />
         <include domain="file" path="spottyfly/audiobookshelf.json" />
         <include domain="file" path="spottyfly/source_choices" />
+        <include domain="file" path="spottyfly/download_copies" />
         <include domain="file" path="plugins" />
         <include domain="file" path="themes" />
         <include domain="file" path="spottyfly/own_covers" />

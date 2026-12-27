@@ -243,7 +243,16 @@ class SpottyFlySources(
     /** Track id to the copy last supplied for it, kept so a replay from the cache can still say. */
     val copies: MutableStateFlow<Map<String, SpottyFlyCopy>> by lazy { MutableStateFlow(readCopies(copiesFile)) }
 
-    fun supplying(trackId: String, copy: SpottyFlyCopy) = note(copies, copiesFile, trackId, copy, 1_000)
+    /** Songs whose sound is being read from the phone's own download. */
+    val fromDownload = MutableStateFlow<Set<String>>(emptySet())
+
+    fun supplying(trackId: String, copy: SpottyFlyCopy) {
+        fromDownload.update { it - trackId }
+        note(copies, copiesFile, trackId, copy, 1_000)
+    }
+
+    /** Leaves [copies] alone, so that which source last supplied the song isn't forgotten. */
+    fun playingDownload(trackId: String) = fromDownload.update { it + trackId }
 
     private val keptFile = dir?.let { it / "download_copies" }
 

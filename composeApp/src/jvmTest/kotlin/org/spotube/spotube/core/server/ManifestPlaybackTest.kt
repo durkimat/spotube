@@ -41,7 +41,9 @@ internal class ProxyHarness(
     streams: Map<String, Pair<String, StreamProtocol>>,
     port: Int = 0,
     /** Turns on the music cache, kept in this folder. */
-    cacheFolder: String? = null) : AutoCloseable {
+    cacheFolder: String? = null,
+    /** SpottyFly: a track to have as a download. */
+    downloaded: String? = null) : AutoCloseable {
     private val scope = CoroutineScope(Dispatchers.IO)
     private val client = HttpClient(OkHttp) { install(HttpTimeout) }
     private var boundPort = 0
@@ -72,7 +74,12 @@ internal class ProxyHarness(
             audioPlayerQueue = queue,
             // SpottyFly: nothing has been downloaded.
             downloadedTracks = java.nio.file.Files.createTempDirectory("downloads").toFile().let { folder ->
-                DownloadedTracks(folder.resolve("index.json").toOkioPath(), { folder.absolutePath })
+                DownloadedTracks(folder.resolve("index.json").toOkioPath(), { folder.absolutePath }).also { downloads ->
+                    if (downloaded != null) runBlocking {
+                        val file = folder.resolve("song.mp3").apply { writeBytes(ByteArray(64)) }
+                        downloads.record(downloaded, file.absolutePath, "audio/mpeg")
+                    }
+                }
             },
             isCachingEnabled = { cacheFolder != null }, activePort = { boundPort }, scope = scope)
         embeddedServer(CIO, host = "127.0.0.1", port = port) { routing { streamProxyRoutes(proxy) } }.start()
@@ -237,6 +244,29 @@ class ManifestPlaybackTest {
             .use { proxy ->
                 assertEquals(16_000, URI("${proxy.baseUrl}/manifest/t1").toURL().readBytes().size)
             }
+        upstream.stop(0)
+    }
+
+    // SpottyFly
+    @Test
+    fun `a download is played and prefetched without asking any source`() {
+        var asked = 0
+        val upstream = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/") { exchange ->
+                asked++
+                exchange.sendResponseHeaders(404, -1)
+                exchange.close()
+            }
+            start()
+        }
+        val cache = java.nio.file.Files.createTempDirectory("cache").toFile()
+        val streams = mapOf("t1" to ("http://127.0.0.1:${upstream.address.port}/m.mpd" to StreamProtocol.DASH))
+        ProxyHarness(streams, cacheFolder = cache.absolutePath, downloaded = "t1").use { proxy ->
+            assertEquals("PROGRESSIVE", URI("${proxy.baseUrl}/protocol/t1").toURL().readText())
+            val prefetch = URI("${proxy.baseUrl}/prefetch/t1").toURL().openConnection() as java.net.HttpURLConnection
+            assertEquals(204, prefetch.responseCode)
+        }
+        assertEquals(0, asked)
         upstream.stop(0)
     }
 }

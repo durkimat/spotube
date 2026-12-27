@@ -1,6 +1,5 @@
 package org.spotube.spotube.spottyfly
 
-import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
 import org.spotube.spotube.modules.downloads.DownloadedTracks
 import org.spotube.spotube.modules.downloads.DownloadedTrack
 import androidx.compose.ui.layout.Layout
@@ -97,8 +96,10 @@ private fun quality(copy: SpottyFlyCopy): String = when {
 internal fun SpottyFlyCopyChip(state: PlayerUiState, modifier: Modifier = Modifier, onOtherVersion: () -> Unit) {
     val sources: SpottyFlySources = koinInject()
     val copies by sources.copies.collectAsState()
+    val fromDownload by sources.fromDownload.collectAsState()
     val track = (state.currentQueueEntry as? QueueEntry.StreamingTrack)?.track ?: return
-    val copy = copies[track.id]
+    // A copy with no source stands for the download.
+    val copy = if (track.id in fromDownload) SpottyFlyCopy(null, null) else copies[track.id]
     var open by remember(track.id) { mutableStateOf(false) }
     val colors = MillenniumTheme.colors
     val shape = RoundedCornerShape(8.dp)
@@ -157,20 +158,12 @@ private fun downloadedCopy(track: MetadataTrack): SpottyFlyCopy? {
     val files: DownloadedTracks = koinInject()
     val kept by sources.kept.collectAsState()
     kept[track.id]?.let { return it }
-    val source = songSource(track).takeIf { ownsSong(track) }
+    val played by sources.copies.collectAsState()
     val file by produceState<DownloadedTrack?>(null, track.id) { value = files.find(track.id, track) }
     val found = file ?: return null
     val estimate = spottyFlyFileCopy(found.contentType, found.sizeBytes, track.durationMs)
     // A blank source is one not known: no mark is drawn for it.
-    return estimate.copy(pluginId = source.orEmpty())
-}
-
-/** Whether a source holds this very song, so that it is certainly where a download came from. */
-@Composable
-private fun ownsSong(track: MetadataTrack): Boolean {
-    val collection: SpottyFlyCollection = koinInject()
-    val library by collection.library.collectAsState()
-    return library?.ownerOf(track.id) != null
+    return estimate.copy(pluginId = played[track.id]?.pluginId.orEmpty())
 }
 
 /** The kind and rough bit rate of an audio file. */

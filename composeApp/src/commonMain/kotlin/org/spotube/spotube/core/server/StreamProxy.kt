@@ -228,6 +228,9 @@ internal class StreamProxy(
         proxyManifest(call, streamInfo, trackId)
     }
 
+    private suspend fun isDownloaded(trackId: String) =
+        downloadedTracks.find(trackId, getTrackMetadata(trackId)) != null
+
     /**
      * Tells how a track will be delivered, without opening it: ExoPlayer has to pick its media source
      * before the first request, and the queue doesn't know until the stream is resolved.
@@ -236,6 +239,8 @@ internal class StreamProxy(
         val trackId = call.parameters["trackId"]?.trim().orEmpty()
         val protocol = when {
             trackId.isBlank() -> null
+            // SpottyFly: a download plays from its file, so no source is asked about it.
+            isDownloaded(trackId) -> StreamProtocol.PROGRESSIVE
             isCachingEnabled() && cacheManager.findCachedEntry(trackId) != null -> StreamProtocol.PROGRESSIVE
             else -> streamingUrlRepository.resolveStreamInfo(trackId)?.protocol
         }
@@ -277,7 +282,9 @@ internal class StreamProxy(
      */
     suspend fun handlePrefetchRequest(call: ApplicationCall) {
         val trackId = call.parameters["trackId"]?.trim().orEmpty()
-        if (trackId.isBlank() || !isCachingEnabled() || cacheManager.findCachedEntry(trackId) != null) {
+        if (trackId.isBlank() || !isCachingEnabled() || cacheManager.findCachedEntry(trackId) != null ||
+            isDownloaded(trackId)
+        ) {
             call.respond(HttpStatusCode.NoContent)
             return
         }

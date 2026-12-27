@@ -37,5 +37,8 @@ class SpottyFlyLibraryTest {
         assertEquals("other", spottyFlyAudioSource(true, null, "other", "listing"))
         assertEquals("other", spottyFlyAudioSource(false, "audio", "other", null))
         assertEquals("", spottyFlyAudioSource(false, null, null, null))
+        // A download with no note: where it is listed says nothing about where the sound came from.
+        assertEquals("", spottyFlyAudioSource(true, null, null, "listing"))
+        assertEquals("listing", spottyFlyAudioSource(false, null, null, "listing"))
     }
 }

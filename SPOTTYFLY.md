@@ -29,6 +29,8 @@ Never keep two of the same thing, unless each does something the other can't.
 - Backup: our own file without a password, and Android's backup limited to settings, plugins and lists.
 - Startup reads the settings file directly (`Database.settingsAtStartup`): waiting on DataStore sometimes hung.
 - Offline mode reports "no connection" to the whole app (`SpottyFlyNetworkMonitor`), so their recovery obeys it.
+- A downloaded song plays from its file without asking any source: the proxy's protocol and prefetch
+  requests (`isDownloaded`) and their `TrackPreloader` skip downloads. Check new pre-fetching for the same.
 
 ## What we have built
 
@@ -47,5 +49,7 @@ Never keep two of the same thing, unless each does something the other can't.
 - Streaming, skipping, radio.
 - With the Offline mode switch on, and in airplane mode: downloaded songs play, others are skipped, nothing hangs.
 - Back up, uninstall, restore.
+- A downloaded song starts at once when the phone is online but the server can't be reached.
+- A download's source mark is the source that fetched it, or nothing: never a guess.
 - A saved log has no passwords and no server names.
 - Plugins load: their definitions (`plugin_interfaces`) stay the same as Spotube's.

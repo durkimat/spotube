@@ -170,10 +170,11 @@ internal fun SpottyFlySongBadge(track: MetadataTrack) {
 /**
  * The source of the sound itself, which need not be the one that lists the song: what the
  * download was fetched from, else what last played it, else the source holding this very copy.
- * Blank, and so no mark, until one of those is known.
+ * That last is never assumed for a download: a library that lists a song (Spotify, say) need not be
+ * where its sound came from. Blank, and so no mark, until a source is known.
  */
 internal fun spottyFlyAudioSource(downloaded: Boolean, kept: String?, played: String?, owner: String?): String =
-    kept?.takeIf { downloaded && it.isNotBlank() } ?: played?.takeIf { it.isNotBlank() } ?: owner.orEmpty()
+    kept?.takeIf { downloaded && it.isNotBlank() } ?: played?.takeIf { it.isNotBlank() } ?: owner.takeUnless { downloaded }.orEmpty()
 
 @Composable
 internal fun audioSource(track: MetadataTrack): String {
