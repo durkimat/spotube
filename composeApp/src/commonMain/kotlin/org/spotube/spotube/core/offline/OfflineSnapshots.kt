@@ -19,7 +19,13 @@ package org.spotube.spotube.core.offline
 
 import okio.IOException
 import co.touchlab.kermit.Logger
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.currentCoroutineContext
+import kotlin.coroutines.ContinuationInterceptor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.sync.Mutex
@@ -50,8 +56,10 @@ class OfflineSnapshots(
     private val directory: Path,
     private val networkMonitor: NetworkMonitor,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
-    private val slowAfter: Duration = 8.seconds
+    private val slowAfter: Duration = 4.seconds
 ) {
+    /** SpottyFly: a slow request is left to finish here, so the saved copy still gets renewed. */
+    private val renewing = CoroutineScope(SupervisorJob())
     private val logger = Logger.withTag("OfflineSnapshots")
     private val json = Json { ignoreUnknownKeys = true }
     private val mutex = Mutex()
@@ -74,19 +82,27 @@ class OfflineSnapshots(
             logger.i { "Offline, using the saved copy of $key" }
             return saved
         }
-        return try {
-            withTimeoutOrNull(slowAfter) { load() }?.also { write(file, serializer, it) }
-                ?: saved.also { logger.i { "Too slow, using the saved copy of $key" } }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logger.w(e) { "Request failed, using the saved copy of $key" }
-            saved
+        // Only the request is timed, not the saving of its answer.
+        val loaded = CompletableDeferred<Result<T>>()
+        val asked = renewing.launch(currentCoroutineContext()[ContinuationInterceptor] ?: Dispatchers.Default) {
+            val result = runCatching { load() }
+                .onFailure { logger.w(it) { "Request failed for $key" } }
+            loaded.complete(result)
+            result.onSuccess { write(file, serializer, it) }
         }
+        val answer = withTimeoutOrNull(slowAfter) { loaded.await() }
+        if (answer == null) logger.i { "Too slow, using the saved copy of $key" } else asked.join()
+        return answer?.getOrNull() ?: saved
     }
 
     /** Forgets everything saved for [pluginId], e.g. when its account signs out. */
-    suspend fun clear(pluginId: String) = locked {
+    suspend fun clear(pluginId: String) {
+        // Nothing still on its way may put a copy back.
+        renewing.coroutineContext.cancelChildren()
+        remove(pluginId)
+    }
+
+    private suspend fun remove(pluginId: String) = locked {
         runCatching { fileSystem.deleteRecursively(pluginDirectory(pluginId)) }
             .onFailure { logger.w(it) { "Couldn't clear saved copies for $pluginId" } }
         Unit

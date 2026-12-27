@@ -41,6 +41,8 @@ private val TileColours = listOf(
 internal fun SpottyFlyBrowse(modifier: Modifier = Modifier) {
     val repository: HomeScreenRepository = koinInject()
     var genres by remember { mutableStateOf<List<MetadataBrowseGenre>>(emptyList()) }
+    var asking by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var sections by remember { mutableStateOf<List<MetadataBrowseSection>>(emptyList()) }
 
@@ -52,7 +54,12 @@ internal fun SpottyFlyBrowse(modifier: Modifier = Modifier) {
         Logger.withTag("SpottyFly").d(e) { "Couldn't load categories" }
         null
     }
-    LaunchedEffect(Unit) { genres = attempt { repository.genres() }.orEmpty().filter { spottyFlyPlayable(it.name) } }
+    LaunchedEffect(Unit) {
+        val answer = attempt { repository.genres().orEmpty() }
+        failed = answer == null
+        genres = answer.orEmpty().filter { spottyFlyPlayable(it.name) }
+        asking = false
+    }
     LaunchedEffect(openId) {
         sections = emptyList()
         val id = openId ?: return@LaunchedEffect
@@ -97,10 +104,10 @@ internal fun SpottyFlyBrowse(modifier: Modifier = Modifier) {
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-        } else {
+        } else if (!asking) {
             item {
                 Words(
-                    stringResource(Res.string.spottyfly_no_plugin), 14, Modifier.padding(16.dp),
+                    stringResource(if (failed) Res.string.spottyfly_browse_failed else Res.string.spottyfly_no_plugin), 14, Modifier.padding(16.dp),
                     color = MillenniumTheme.colors.muted, lines = 3,
                 )
             }

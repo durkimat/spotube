@@ -386,6 +386,11 @@ class ArtistViewModel(
         tracks.forEach { track -> downloadManager.enqueue(track) }
     }
 
+    /** Only fills in the heart icons, so the page doesn't wait for it, or fail without it. */
+    private fun fillHearts(tracks: List<MetadataTrack>) {
+        viewModelScope.launch { runCatching { savedTracksRepository.isSavedTracks(tracks.map { it.id }) } }
+    }
+
     private fun loadOverview() {
         _state.value = ArtistScreenState.Loading
         viewModelScope.launch {
@@ -393,7 +398,7 @@ class ArtistViewModel(
                 repository.artistOverview(artistId)
             }.onSuccess { overview ->
                 if (overview != null) {
-                    savedTracksRepository.isSavedTracks(overview.top10Tracks.map { it.id })
+                    fillHearts(overview.top10Tracks)
                     _state.value = ArtistScreenState.Loaded(
                         artist = overview.artist,
                         isArtistSaved = libraryRepository.savedArtistIdsFlow.value.contains(artistId),

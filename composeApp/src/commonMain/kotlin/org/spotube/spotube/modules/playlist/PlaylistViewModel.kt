@@ -193,6 +193,11 @@ class PlaylistViewModel(
             .launchIn(viewModelScope)
     }
 
+    /** Only fills in the heart icons, so the page doesn't wait for it, or fail without it. */
+    private fun fillHearts(tracks: List<MetadataTrack>) {
+        viewModelScope.launch { runCatching { savedTracksRepository.isSavedTracks(tracks.map { it.id }) } }
+    }
+
     private suspend fun loadCurrentUser() {
         runCatching {
             _currentUserId.value = libraryRepository.currentUser()?.id
@@ -207,7 +212,7 @@ class PlaylistViewModel(
         val tracksResult = repository.getPlaylistTracks(playlistId)
 
         // Only fills in the heart icons; failing to (offline) mustn't hide the playlist.
-        tracksResult?.items?.let { runCatching { savedTracksRepository.isSavedTracks(it.map { item -> item.id }) } }
+        tracksResult?.items?.let { fillHearts(it) }
         _state.value = PlaylistScreenState.Data.Loaded(
             playlist = playlistInfo?.first,
             isSaved = playlistInfo?.second ?: false,
@@ -224,7 +229,7 @@ class PlaylistViewModel(
             _state.value = currentState.toLoadingMore()
             val result = repository.getPlaylistTracks(playlistId, currentState.nextPagination)
 
-            result?.items?.let { runCatching { savedTracksRepository.isSavedTracks(it.map { item -> item.id }) } }
+            result?.items?.let { fillHearts(it) }
             _state.value = PlaylistScreenState.Data.Loaded(
                 playlist = currentState.playlist,
                 isSaved = currentState.isSaved,

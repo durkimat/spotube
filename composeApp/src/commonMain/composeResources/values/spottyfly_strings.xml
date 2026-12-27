@@ -402,4 +402,5 @@
     <string name="spottyfly_books_refused">The server didn’t accept that username and password.</string>
     <string name="spottyfly_books_unreachable">Couldn’t reach an Audiobookshelf server at that address.</string>
     <string name="spottyfly_books_find">Find a title or author</string>
+    <string name="spottyfly_browse_failed">Couldn’t load the categories just now. Searching still finds what’s in your library.</string>
 </resources>

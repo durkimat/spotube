@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.modules.home
 
+import kotlinx.serialization.builtins.ListSerializer
+import org.spotube.spotube.core.offline.OfflineSnapshots
 import org.spotube.plugin_interfaces.plugin_apis.metadata.browse.MetadataBrowseGenre
 import org.spotube.plugin_interfaces.plugin_apis.metadata.browse.MetadataBrowseItem
 import org.spotube.plugin_interfaces.plugin_apis.metadata.browse.MetadataBrowseSection
@@ -39,8 +41,8 @@ private const val RECENT_BROWSE_PAGES = 64L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeScreenRepository(
-    private val pluginManager: PluginManager
-) {
+    private val pluginManager: PluginManager,
+    private val snapshots: OfflineSnapshots) {
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     val plugin
@@ -75,27 +77,41 @@ class HomeScreenRepository(
     }
 
     suspend fun featuredItems() = plugin?.let { plugin ->
-        featuredItemCache.get("featured_items") {
+        snapshots.fetch(
+                plugin.pluginId, "home-featured",
+                ListSerializer(MetadataBrowseItem.serializer())
+            ) {
+            featuredItemCache.get("featured_items") {
             pluginManager.withScope {
                 plugin.use {
                     metadataBrowseAPI.featured()
                 }
             }
         }
+            }
     }
 
     suspend fun genres() = plugin?.let { plugin ->
-        genresCache.get("genres") {
+        snapshots.fetch(
+                plugin.pluginId, "home-genres",
+                ListSerializer(MetadataBrowseGenre.serializer())
+            ) {
+            genresCache.get("genres") {
             pluginManager.withScope {
                 plugin.use {
                     metadataBrowseAPI.genres()
                 }
             }
         }
+            }
     }
 
     suspend fun list(genreId: String, paginationStrategy: PaginationStrategy? = null) =
         plugin?.let { plugin ->
+            snapshots.fetch(
+                plugin.pluginId, "home-list/$genreId/$paginationStrategy",
+                PaginationResult.serializer(MetadataBrowseSection.serializer())
+            ) {
             browseItemCache.get(
                 key = genreId to (paginationStrategy ?: PaginationStrategy.Offset(0, 20))
             ) {
@@ -105,6 +121,7 @@ class HomeScreenRepository(
                     }
                 }
             }
+            }
         }
 
     suspend fun sublist(
@@ -112,7 +129,11 @@ class HomeScreenRepository(
         parentId: String,
         paginationStrategy: PaginationStrategy? = null
     ) = plugin?.let { plugin ->
-        sublistItemCache.get(
+        snapshots.fetch(
+                plugin.pluginId, "home-sublist/$genreId/$parentId/$paginationStrategy",
+                PaginationResult.serializer(MetadataBrowseItem.serializer())
+            ) {
+            sublistItemCache.get(
             "$genreId/$parentId" to (paginationStrategy ?: PaginationStrategy.Offset(
                 0,
                 20
@@ -124,5 +145,6 @@ class HomeScreenRepository(
                 }
             }
         }
+            }
     }
 }

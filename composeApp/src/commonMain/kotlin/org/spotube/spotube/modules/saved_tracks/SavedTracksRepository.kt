@@ -22,6 +22,7 @@ import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.serializer
 import org.spotube.spotube.core.offline.OfflineSnapshots
+import kotlinx.serialization.builtins.ListSerializer
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.getAndUpdate
@@ -135,6 +136,7 @@ class SavedTracksRepository(
 
     /** The songs liked on the account in use, which SpottyFly shows apart from its favourites. */
     suspend fun accountLikes(): List<MetadataTrack> = collection?.current()?.liked ?: authPlugin?.let { plugin ->
+        snapshots.fetch(plugin.pluginId, "account-likes", ListSerializer(MetadataTrack.serializer())) {
         pluginManager.withScope {
             plugin.use {
                 var page = metadataTrackAPI.savedTracks(PaginationStrategy.Offset(0, 50))
@@ -145,6 +147,7 @@ class SavedTracksRepository(
                 }
                 all
             }
+        }
         }
     }.orEmpty()
 

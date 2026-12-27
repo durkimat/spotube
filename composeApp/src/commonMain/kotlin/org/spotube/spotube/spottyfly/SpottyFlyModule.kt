@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import kotlinx.coroutines.flow.collectLatest
 import org.spotube.spotube.spottyfly.cast.SpottyFlyCastFormat
 import org.spotube.spotube.spottyfly.cast.SpottyFlyCastChoices
 import org.spotube.spotube.modules.settings.sections.streamingFormatPresets
@@ -110,7 +111,21 @@ val spottyFlyModule = module {
     }
     single(createdAtStart = true) { spottyFlyCollection() }
     single { SpottyFlySwitch(get(), get(), get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Main), get()) }
-    single { SpottyFlyLyrics(get(), get(), get()) }
+    single(createdAtStart = true) {
+        val network = get<NetworkMonitor>()
+        val lyrics = SpottyFlyLyrics(
+            get(), get(), get(),
+            SpottyFlyLyricsStore("${get<Paths>().getApplicationDataDirPath()}/spottyfly/lyrics".toPath()),
+        ) { network.isOnline }
+        val index = get<SpottyFlyDownloadIndex>()
+        // Words are saved for downloaded songs as covers are.
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            combine(index.tracks, network.status) { tracks, status -> tracks to status }.collectLatest { (tracks, status) ->
+                if (status == NetworkStatus.Online) lyrics.keep(tracks)
+            }
+        }
+        lyrics
+    }
     single {
         val prefs = get<SpottyFlyPrefs>()
         val extras = get<SpottyFlyBackupServices>()

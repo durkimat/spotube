@@ -322,7 +322,7 @@ class SearchScreenViewModel(
                 val users = results.filterIsInstance<MetadataSearchResult.User>().map { it.data }
 
                 val trackSubset = tracks.take(TRACK_PAGE_SIZE)
-                savedTracksRepository.isSavedTracks(trackSubset.map { it.id })
+                fillHearts(trackSubset)
 
                 _state.value = _state.value.copy(
                     tracks = SearchPagedState(
@@ -399,7 +399,7 @@ class SearchScreenViewModel(
                 _state.value.tracks.items + page.items.map { it.data }
             }
 
-            savedTracksRepository.isSavedTracks(mergedItems.map { it.id })
+            fillHearts(mergedItems)
 
             _state.value = _state.value.copy(
                 tracks = SearchPagedState(
@@ -622,5 +622,10 @@ class SearchScreenViewModel(
                 .distinct()
                 .take(RECENT_SEARCHES_LIMIT)
         }.getOrDefault(emptyList())
+    }
+
+    /** Only fills in the heart icons, so the page doesn't wait for it, or fail without it. */
+    private fun fillHearts(tracks: List<MetadataTrack>) {
+        viewModelScope.launch { runCatching { savedTracksRepository.isSavedTracks(tracks.map { it.id }) } }
     }
 }

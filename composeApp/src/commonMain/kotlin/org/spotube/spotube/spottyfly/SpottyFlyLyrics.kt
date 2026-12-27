@@ -4,6 +4,13 @@
 
 package org.spotube.spotube.spottyfly
 
+import okio.SYSTEM
+import okio.Path
+import okio.FileSystem
+import okio.ByteString.Companion.encodeUtf8
+import kotlinx.serialization.json.Json
+import org.spotube.plugin_interfaces.plugin_apis.lyrics.LyricsResponse
+import kotlinx.coroutines.flow.first
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
@@ -77,17 +84,89 @@ class SpottyFlyLyrics(
     private val prefs: SpottyFlyPrefs,
     private val plugins: PluginManager,
     private val services: SpottyFlyBackupServices,
+    /** Where words are saved, so they can be read with no connection. */
+    private val saved: SpottyFlyLyricsStore,
+    private val online: () -> Boolean,
 ) {
     val order: StateFlow<List<SpottyFlySource>?> get() = prefs.lyricsSources
 
-    suspend fun fetch(track: MetadataTrack) = (plugins.state.value as? PluginManagerStates.Data)?.let { state ->
+    /** The words for [track]: the saved ones where nothing better can be had, or had quickly. */
+    suspend fun fetch(track: MetadataTrack): LyricsResponse? {
+        val key = key(track) ?: return null
+        val kept = saved.read(key)
+        // Timed words are as good as it gets, so they aren't asked for again.
+        if (kept != null && (rank(kept) == 2 || !online())) return kept
+        val found = try {
+            ask(track)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return kept ?: throw e
+        }
+        if (found == null || rank(found) == 0) return kept ?: found
+        saved.write(key, found)
+        return found
+    }
+
+    /** Fetches and saves the words of songs that are on the phone, asking about each only once. */
+    suspend fun keep(tracks: List<MetadataTrack>) {
+        plugins.state.first { it is PluginManagerStates.Data }
+        for (track in tracks) {
+            if (!online()) return
+            val key = key(track) ?: continue
+            if (saved.tried(key)) continue
+            try {
+                val found = ask(track)
+                if (found != null && rank(found) > 0) saved.write(key, found) else saved.none(key)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.withTag("SpottyFly").d(e) { "Couldn't save the words for a download" }
+            }
+        }
+    }
+
+    /** Different sources, or a different order, are a different answer. */
+    private fun key(track: MetadataTrack): String? = sources()?.let { ids -> "${track.id} $ids" }
+
+    private fun sources(): List<String>? = (plugins.state.value as? PluginManagerStates.Data)?.let { state ->
         // The selected plugin leads, as it does for music.
         val main = state.selectedPlugins[PluginAbility.LYRICS]?.id
-        val ids = listOfNotNull(main) + prefs.lyricsSources.value.orEmpty().filter { it.on && it.id != main }.map { it.id }
+        listOfNotNull(main) + prefs.lyricsSources.value.orEmpty().filter { it.on && it.id != main }.map { it.id }
+    }
+
+    private fun rank(words: LyricsResponse) =
+        if (!words.syncedLyrics.isNullOrEmpty()) 2 else if (!words.plainLyrics.isNullOrEmpty()) 1 else 0
+
+    private suspend fun ask(track: MetadataTrack): LyricsResponse? = (plugins.state.value as? PluginManagerStates.Data)?.let { state ->
         firstBest(
-            ids.mapNotNull { id -> state.plugins.firstOrNull { it.id == id && PluginAbility.LYRICS in it.abilities } },
+            sources().orEmpty().mapNotNull { id -> state.plugins.firstOrNull { it.id == id && PluginAbility.LYRICS in it.abilities } },
             best = 2,
-            rank = { if (!it.syncedLyrics.isNullOrEmpty()) 2 else if (!it.plainLyrics.isNullOrEmpty()) 1 else 0 },
+            rank = ::rank,
         ) { plugin -> services.one(plugin)?.use { lyricsAPI.getLyrics(track) } }
+    }
+}
+
+/** Saved words, a file for each song; an empty file notes that none were found. */
+class SpottyFlyLyricsStore(private val dir: Path, private val fileSystem: FileSystem = FileSystem.SYSTEM) {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private fun file(key: String) = dir / (key.encodeUtf8().sha256().hex() + ".json")
+
+    fun tried(key: String) = fileSystem.exists(file(key))
+
+    fun read(key: String): LyricsResponse? = runCatching {
+        json.decodeFromString(LyricsResponse.serializer(), fileSystem.read(file(key)) { readUtf8() })
+    }.getOrNull()
+
+    fun write(key: String, words: LyricsResponse) = put(key, json.encodeToString(LyricsResponse.serializer(), words))
+
+    fun none(key: String) = put(key, "")
+
+    private fun put(key: String, text: String) {
+        runCatching {
+            fileSystem.createDirectories(dir)
+            fileSystem.write(file(key)) { writeUtf8(text) }
+        }.onFailure { Logger.withTag("SpottyFly").w(it) { "Couldn't save the words" } }
     }
 }

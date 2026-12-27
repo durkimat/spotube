@@ -28,6 +28,7 @@ import org.spotube.spotube.core.network.connectivity.NetworkMonitor
 import org.spotube.spotube.core.network.connectivity.NetworkStatus
 import kotlin.random.Random
 import kotlin.test.AfterTest
+import kotlinx.coroutines.delay
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -69,6 +70,16 @@ class OfflineSnapshotsTest {
         fetch({ "first" })
 
         assertEquals("first", fetch({ awaitCancellation() }))
+    }
+
+    @Test
+    fun aSlowAnswerStillRenewsTheSavedCopy() = runTest {
+        fetch({ "first" })
+
+        assertEquals("first", fetch({ delay(20_000); "second" }))
+        delay(30_000)
+
+        assertEquals("second", fetch({ error("down") }))
     }
 
     @Test

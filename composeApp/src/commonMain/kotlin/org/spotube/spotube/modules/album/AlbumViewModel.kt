@@ -164,6 +164,11 @@ class AlbumViewModel(
             .launchIn(viewModelScope)
     }
 
+    /** Only fills in the heart icons, so the page doesn't wait for it, or fail without it. */
+    private fun fillHearts(tracks: List<MetadataTrack>) {
+        viewModelScope.launch { runCatching { savedTracksRepository.isSavedTracks(tracks.map { it.id }) } }
+    }
+
     private suspend fun loadCurrentUser() {
         runCatching {
             _currentUserId.value = libraryRepository.currentUser()?.id
@@ -176,9 +181,7 @@ class AlbumViewModel(
         _state.value = AlbumScreenState.Loading
         val albumInfo = repository.getAlbumInfo(albumId)
         val tracksResult = repository.getAlbumTracks(albumId)
-        tracksResult?.items?.let { items ->
-            runCatching { savedTracksRepository.isSavedTracks(items.map { item -> item.id }) }
-        }
+        tracksResult?.items?.let { fillHearts(it) }
         _state.value = AlbumScreenState.Data.Loaded(
             album = albumInfo?.first,
             isSaved = albumInfo?.second ?: false,
@@ -194,9 +197,7 @@ class AlbumViewModel(
         if (currentState is AlbumScreenState.Data.Loaded && currentState.nextPagination != null) {
             _state.value = currentState.toLoadingMore()
             val result = repository.getAlbumTracks(albumId, currentState.nextPagination)
-            result?.items?.let { items ->
-                runCatching { savedTracksRepository.isSavedTracks(items.map { item -> item.id }) }
-            }
+            result?.items?.let { fillHearts(it) }
             _state.value = AlbumScreenState.Data.Loaded(
                 album = currentState.album,
                 isSaved = currentState.isSaved,

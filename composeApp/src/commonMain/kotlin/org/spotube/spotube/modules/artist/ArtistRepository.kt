@@ -22,6 +22,8 @@ import org.spotube.spotube.spottyfly.library.pageOf
 import org.spotube.spotube.spottyfly.library.orLocal
 import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.builtins.ListSerializer
+import org.spotube.spotube.core.offline.OfflineSnapshots
 import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbum
 import org.spotube.plugin_interfaces.plugin_apis.metadata.artist.MetadataArtist
 import org.spotube.plugin_interfaces.plugin_apis.metadata.artist.MetadataArtistOverview
@@ -43,6 +45,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalCoroutinesApi::class)
 class ArtistRepository(
     private val pluginManager: PluginManager,
+    private val snapshots: OfflineSnapshots,
     private val collection: SpottyFlyCollection? = null,
 ) {
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
@@ -86,12 +89,17 @@ class ArtistRepository(
         local = collection?.current()?.let { library -> library.artist(artistId)?.let { overviewOf(library, it) } },
     ) {
         plugin?.let { plugin ->
+            snapshots.fetch(
+                plugin.pluginId, "artist/$artistId",
+                MetadataArtistOverview.serializer()
+            ) {
             overviewCache.get(artistId) {
                 pluginManager.withScope {
                     plugin.use {
                         metadataArtistAPI.artistOverview(artistId)
                     }
                 }
+            }
             }
         }
     }
@@ -102,13 +110,18 @@ class ArtistRepository(
         },
     ) {
         plugin?.let { plugin ->
-        topTracksCache.get(artistId) {
+        snapshots.fetch(
+                plugin.pluginId, "artist-top/$artistId",
+                ListSerializer(MetadataTrack.serializer())
+            ) {
+            topTracksCache.get(artistId) {
             pluginManager.withScope {
                 plugin.use {
                     metadataArtistAPI.getArtistTop10Tracks(artistId)
                 }
             }
         }
+            }
     }
     }
 
@@ -121,7 +134,11 @@ class ArtistRepository(
         },
     ) {
         plugin?.let { plugin ->
-        albumsCache.get(
+        snapshots.fetch(
+                plugin.pluginId, "artist-albums/$artistId/$paginationStrategy",
+                PaginationResult.serializer(MetadataAlbum.Detailed.serializer())
+            ) {
+            albumsCache.get(
             artistId to (paginationStrategy ?: PaginationStrategy.Offset(0, 20))
         ) {
             pluginManager.withScope {
@@ -130,6 +147,7 @@ class ArtistRepository(
                 }
             }
         }
+            }
     }
     }
 
@@ -137,7 +155,11 @@ class ArtistRepository(
         artistId: String,
         paginationStrategy: PaginationStrategy? = null
     ) = plugin?.let { plugin ->
-        relatedArtistsCache.get(
+        snapshots.fetch(
+                plugin.pluginId, "artist-related/$artistId/$paginationStrategy",
+                PaginationResult.serializer(MetadataArtist.Basic.serializer())
+            ) {
+            relatedArtistsCache.get(
             artistId to (paginationStrategy ?: PaginationStrategy.Offset(0, 20))
         ) {
             pluginManager.withScope {
@@ -146,13 +168,18 @@ class ArtistRepository(
                 }
             }
         }
+            }
     }
 
     suspend fun featuredPlaylists(
         artistId: String,
         paginationStrategy: PaginationStrategy? = null
     ) = plugin?.let { plugin ->
-        featuredPlaylistsCache.get(
+        snapshots.fetch(
+                plugin.pluginId, "artist-playlists/$artistId/$paginationStrategy",
+                PaginationResult.serializer(MetadataPlaylist.serializer())
+            ) {
+            featuredPlaylistsCache.get(
             artistId to (paginationStrategy ?: PaginationStrategy.Offset(0, 20))
         ) {
             pluginManager.withScope {
@@ -161,5 +188,6 @@ class ArtistRepository(
                 }
             }
         }
+            }
     }
 }
