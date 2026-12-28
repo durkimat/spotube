@@ -126,26 +126,24 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
                         13, color = colors.muted,
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
+                SpottyFlyActions {
+                    SpottyFlyAction(
                         stringResource(if (button.playing) Res.string.player_pause_content_description else Res.string.spottyfly_play),
-                        false,
-                        button.onClick,
+                        if (button.playing) SpottyFlyIcons.Pause else SpottyFlyIcons.Play,
+                        onClick = button.onClick,
                     )
-                    FilterChip(stringResource(Res.string.spottyfly_shuffle), false) { play(0, shuffle = true) }
-                    FilterChip(
+                    SpottyFlyAction(stringResource(Res.string.spottyfly_shuffle), SpottyFlyIcons.Shuffle) { play(0, shuffle = true) }
+                    SpottyFlyAction(
                         stringResource(if (downloading) Res.string.spottyfly_download_remove else Res.string.spottyfly_download_all),
-                        downloading,
+                        if (downloading) SpottyFlyIcons.Trash else SpottyFlyIcons.Download,
                     ) {
                         if (downloading) downloader.launchTurnOff(list)
                         else if (tracks.isNotEmpty()) {
                             scope.launch { downloader.turnOn(list, tracks, playlist.name, cover.orEmpty()) }
                         }
                     }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(stringResource(Res.string.spottyfly_add_songs), false) { navigation.navigateTo(Routes.Search) }
-                    FilterChip(stringResource(Res.string.spottyfly_edit), false) { editing = true }
+                    SpottyFlyAction(stringResource(Res.string.spottyfly_add_songs), SpottyFlyIcons.Add) { navigation.navigateTo(Routes.Search) }
+                    SpottyFlyAction(stringResource(Res.string.spottyfly_edit), SpottyFlyIcons.Edit) { editing = true }
                 }
                 if (songs.isEmpty()) Words(
                     stringResource(Res.string.spottyfly_own_empty), 14, color = colors.muted, lines = 4,

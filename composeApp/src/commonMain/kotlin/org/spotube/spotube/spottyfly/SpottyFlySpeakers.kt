@@ -54,6 +54,11 @@ interface SpottyFlyPhonePlayer {
     /** Changes when a different song is chosen, and is true while the phone is making sound. */
     val current: Flow<Pair<Any?, Boolean>>
     suspend fun pause()
+    suspend fun play() {}
+
+    /** How far into the current song it is. */
+    fun positionMs(): Long = 0
+    suspend fun seek(positionMs: Long) {}
 
     /** Moves the queue on, or back. */
     suspend fun skip(forward: Boolean) {}
@@ -142,11 +147,13 @@ class SpottyFlySpeakers(
     suspend fun playOn(speaker: String) {
         stopFollowing()
         val previous = state_.value.active
+        // Carry on from where the song has got to, whether that is on the phone or another speaker.
+        val from = if (previous == null) phone.positionMs() else placeOn(previous)?.positionMs ?: 0
         if (previous != null && previous != speaker) stopSpeaker(previous)
         state_.update {
             it.copy(active = speaker, problem = SpottyFlySpeakerProblem.None, missing = 0, castFailed = false)
         }
-        send(speaker)
+        send(speaker, from)
         // Nothing got there, so don't keep taking the phone's songs away.
         if (state_.value.castFailed ||
             state_.value.problem !in listOf(SpottyFlySpeakerProblem.None, SpottyFlySpeakerProblem.NothingFound)
@@ -202,13 +209,37 @@ class SpottyFlySpeakers(
 
     fun launchPlayOn(speaker: String) = scope.launch { playOn(speaker) }
 
-    /** Stops the speaker; the phone is left paused, ready for its own play button. */
+    /** Stops the speaker and carries on here from the same place, playing if the speaker was. */
     suspend fun backToPhone() {
         val speaker = state_.value.active ?: return
         stopFollowing()
+        val place = placeOn(speaker)
         state_.update { it.copy(active = null) }
         stopSpeaker(speaker)
         publish()
+        if (place == null) return
+        if (place.positionMs > 0 && phone.upcoming().firstOrNull()?.live != true) phone.seek(place.positionMs)
+        if (place.playing) phone.play()
+    }
+
+    private data class Place(val positionMs: Long, val playing: Boolean)
+
+    /** How far [speaker] has got with the phone's current song; null if that can't be told. */
+    private suspend fun placeOn(speaker: String): Place? {
+        if (isDirect(speaker)) {
+            val now = direct?.playback?.value ?: return null
+            return Place(now.positionMs, now.playing || now.loading)
+        }
+        return try {
+            val song = phone.upcoming().firstOrNull() ?: return null
+            // Music Assistant works through its own list, so it may be on a later song than the phone is.
+            assistant.place(speaker)?.takeIf { it.isAt(song) }?.let { Place(it.positionMs, it.playing) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.withTag("SpottyFly").w(e) { "Music Assistant didn't say where it had got to" }
+            null
+        }
     }
 
     suspend fun playPause() = onActive { if (isDirect(it)) direct!!.playPause() else assistant.playPause(it) }
@@ -268,9 +299,13 @@ class SpottyFlySpeakers(
         }
     }
 
-    private suspend fun send(speaker: String) = sending.withLock {
+    /** Sends what is queued, the first song starting [from] milliseconds in. */
+    private suspend fun send(speaker: String, from: Long = 0) = sending.withLock {
         rest?.cancel()
-        val songs = phone.upcoming().take(MAX_SONGS)
+        var songs = phone.upcoming().take(MAX_SONGS)
+        // A live station has no place to start from, and a song the phone hasn't loaded keeps its own.
+        val first = songs.firstOrNull()
+        if (from > 0 && first != null && !first.live) songs = listOf(first.copy(startMs = from)) + songs.drop(1)
         if (songs.isEmpty()) return@withLock
         state_.update { it.copy(busy = true, missing = 0, castFailed = false) }
         if (isDirect(speaker)) {
@@ -305,6 +340,7 @@ class SpottyFlySpeakers(
                 while (!started && index < songs.size && index < SEARCH_FOR_FIRST) {
                     started = playOne(speaker, songs[index], replace = true)
                     if (!started) state_.update { it.copy(missing = it.missing + 1) }
+                    else if (songs[index].startMs > 0) seekTo(speaker, songs[index].startMs)
                     index++
                 }
                 if (!started) {
@@ -326,6 +362,15 @@ class SpottyFlySpeakers(
             state_.update { it.copy(busy = false) }
         }
         refresh()
+    }
+
+    private suspend fun seekTo(speaker: String, positionMs: Long) = try {
+        assistant.seek(speaker, positionMs)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The song is playing, only from its start.
+        Logger.withTag("SpottyFly").w(e) { "Music Assistant wouldn't go to where this was left" }
     }
 
     private suspend fun playOne(speaker: String, song: SpottyFlySong, replace: Boolean): Boolean {

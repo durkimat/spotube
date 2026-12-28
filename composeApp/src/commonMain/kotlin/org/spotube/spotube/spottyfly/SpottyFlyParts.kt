@@ -4,6 +4,10 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -68,8 +72,13 @@ internal fun Cover(
 ) {
     Box(modifier.clip(shape).background(MillenniumTheme.colors.raised), contentAlignment = Alignment.Center) {
         val empty = model == null || model == ""
-        AppIcon(Iconsax.IconsaxMusic, null, Modifier.fillMaxSize(0.4f), tint = MillenniumTheme.colors.muted)
-        if (!empty) AsyncImage(model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onError = { onError() })
+        // The note stands in until the picture is there, and goes: a logo with no background would show it.
+        var shown by remember(model) { mutableStateOf(false) }
+        if (!shown) AppIcon(Iconsax.IconsaxMusic, null, Modifier.fillMaxSize(0.4f), tint = MillenniumTheme.colors.muted)
+        if (!empty) AsyncImage(
+            model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+            onSuccess = { shown = true }, onError = { onError() },
+        )
     }
 }
 

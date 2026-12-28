@@ -114,13 +114,15 @@ actual class AudioPlayer actual constructor(context: Any) : AudioPlayerInterface
      * the decoded audio ([EqualizerAudioProcessor]) because some devices ignore the output volume.
      */
     private fun outputVolume(): Float =
-        (userVolume * if (isDucked) DUCK_VOLUME_MULTIPLIER else 1f).coerceIn(0f, 1f)
+        (userVolume * duckGain * if (isDucked) DUCK_VOLUME_MULTIPLIER else 1f).coerceIn(0f, 1f)
 
     private fun applyVolume() {
         appliedVolume = outputVolume()
         exoPlayer.volume = appliedVolume
     }
     private var isDucked: Boolean = false
+    /** SpottyFly: under the noise of tuning to another station. */
+    private var duckGain = 1f
     private var pausedByTransientFocusLoss: Boolean = false
     private var audioFocusRequest: AudioFocusRequest? = null
 
@@ -737,6 +739,13 @@ actual class AudioPlayer actual constructor(context: Any) : AudioPlayerInterface
                     exoPlayer.play()
                 }
             }
+        }
+    }
+
+    override suspend fun setDuck(gain: Float) {
+        withContext(Dispatchers.Main) {
+            duckGain = gain.coerceIn(0f, 1f)
+            applyVolume()
         }
     }
 

@@ -71,7 +71,7 @@ internal fun SpottyFlyForYouShelf(forYou: SpottyFlyForYou) {
     if (saved.listener == null && saved.dismissed) return
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Words(stringResource(Res.string.spottyfly_for_you), 22, Modifier.weight(1f), FontWeight.ExtraBold)
+            Words(stringResource(Res.string.spottyfly_for_you), 18, Modifier.weight(1f), FontWeight.ExtraBold)
             Pill(stringResource(Res.string.spottyfly_for_you_options)) { settings = true }
         }
         val note = when {

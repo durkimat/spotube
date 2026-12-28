@@ -85,6 +85,9 @@ interface AudioPlayerInterface {
     val movedByItself: Boolean get() = false
 
     suspend fun setVolume(volume: Float)
+
+    /** SpottyFly: turns this player down under another sound, without touching the listener's volume. */
+    suspend fun setDuck(gain: Float) {}
     suspend fun setPlaybackSpeed(speed: Float)
 
     /**

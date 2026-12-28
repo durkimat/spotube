@@ -33,6 +33,22 @@ replace the old line.
 - A liked song is a heart. No unexplained symbols such as a bare "+".
 - All words come from string resources (ours are in `spottyfly_strings.xml`), in plain English. Default country: UK.
 
+## The same on every screen
+
+Library is the style to copy: it is the one that was worked on until it was right. Build new screens from the pieces
+in `SpottyFlyPage.kt`, not from new ones.
+
+- One header: picture (or back), the title, then icons (`SpottyFlyTopBar`), at the same height everywhere, Settings
+  included.
+- Main tabs are large and solid (`SpottyFlyTabs`); choices within a tab are small and outlined (`SpottyFlySubChip` in
+  `SpottyFlyFilters`). Both stay put under the header while the list scrolls beneath.
+- Search is a magnifier in the header that opens a field under it, not a box that is always there.
+- Something that does a job (play all, add songs, remove download) is a button with an icon (`SpottyFlyAction`), so it
+  is never mistaken for a tab that is selected.
+- One size of section heading (`SpottyFlySectionTitle`).
+- Rows have 64 dp pictures, stations included, and their marks are icons, never text characters.
+- Controls are in the theme colour: sliders, and the chosen one of a set of buttons.
+
 ## Navigation and layout
 
 - Bottom bar: Home, Radio, Library, Search, with Search on the right. No "Create" tab; creating lives in Library.
@@ -40,6 +56,7 @@ replace the old line.
   way, and must not stutter. The collapsed row expands on a tap, and no invisible touch area is left behind.
 - The now playing preview grows into the player, with the artwork travelling with it.
 - No now playing bar over Settings.
+- The queue opens at the song playing.
 - Music source settings live on the Plugins page, with collapsible sections. Don't repeat them in the side menu.
 - A source's settings hold only what sets it up. What it is doing (requests, progress) belongs in Library.
 - Every source is shown the same way: logo, place under Recommended and Installed, details page, badge, and rows in
@@ -99,6 +116,9 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
 - A radio song goes to ListenBrainz only when the listener likes it, adds it to a playlist or downloads it: once per
   hearing, dated when heard. Never just for being heard, which would misrepresent their taste.
 - A live station has no length, so no progress bar anywhere.
+- Changing station sounds like turning an old radio's dial, as in films: a second and a half at the least, with the
+  old station fading out under it and the new one fading up from it. It is made by the app, not a recording, can be
+  switched off under Settings > Playback, and plays only when the sound is coming from the phone.
 - The small player shows the station's picture, else the recognised song's artwork, else the music note.
 - The tuning dial is labelled: "Favourites", or "Popular stations" until there are some.
 - The radio player fits on one screen: its picture shrinks so that no control needs scrolling to.
@@ -161,6 +181,8 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
 - Phone volume buttons control the speaker, with fine steps at low volume and a quiet start.
 - Lyrics work for every way of playing, including casting and local files.
 - Switching source while casting must not play on the phone in between.
+- Moving between the phone and a speaker, or from one speaker to another, carries on from the same place. Coming
+  back to the phone, it goes on playing if the speaker was.
 
 ## Setup, backup and updates
 

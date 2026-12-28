@@ -107,7 +107,7 @@ internal fun SpottyFlyBrowse(modifier: Modifier = Modifier) {
             items(sections) { Shelf(it.title, it.items) }
         } else if (genres.isNotEmpty()) {
             item {
-                Words(stringResource(Res.string.spottyfly_browse_all), 16, Modifier.padding(horizontal = 16.dp), FontWeight.Bold)
+                Words(stringResource(Res.string.spottyfly_browse_all), 18, Modifier.padding(horizontal = 16.dp), FontWeight.ExtraBold)
                 Words(
                     stringResource(Res.string.spottyfly_home_hint), 12, Modifier.padding(horizontal = 16.dp),
                     color = MillenniumTheme.colors.muted, lines = 2,

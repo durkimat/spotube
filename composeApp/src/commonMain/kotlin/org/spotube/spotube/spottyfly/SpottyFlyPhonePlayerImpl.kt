@@ -12,6 +12,7 @@ import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
 import org.spotube.spotube.core.audioplayer.PlayerState
 import org.spotube.spotube.core.audioplayer.QueueEntry
 import org.spotube.spotube.core.server.ActiveProxyPort
+import kotlin.time.Duration.Companion.milliseconds
 
 internal class AppPhonePlayer(
     private val queue: AudioPlayerQueue,
@@ -64,4 +65,9 @@ internal class AppPhonePlayer(
     }
 
     override suspend fun pause() = withContext(Dispatchers.Main) { player.pause() }
+    override suspend fun play() = withContext(Dispatchers.Main) { player.play() }
+    override fun positionMs(): Long = player.positionFlow.value.inWholeMilliseconds
+    override suspend fun seek(positionMs: Long) = withContext(Dispatchers.Main) {
+        player.seekTo(positionMs.milliseconds)
+    }
 }

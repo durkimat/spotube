@@ -84,6 +84,10 @@ private class FakeRenderer : SpottyFlyRenderer {
     val loaded = mutableListOf<String>()
     var now = SpottyFlyReceiverState.Playing
     var stopped = false
+    var at = 0L
+    val sought = mutableListOf<Long>()
+    override suspend fun seek(positionMs: Long) { sought += positionMs; at = positionMs }
+    override suspend fun position() = SpottyFlyReceiverPosition(at, 200_000)
     override suspend fun load(url: String, contentType: String, title: String, artist: String, artwork: String?) {
         loaded += url
         now = SpottyFlyReceiverState.Playing
@@ -542,6 +546,46 @@ class SpottyFlyCastTest {
         assertNull(speakers.remote.value)
         assertTrue(renderer.stopped)
         assertEquals(false, awake.last())
+        scope.cancel()
+    }
+
+    @Test
+    fun `the song carries on from the same place, to the player and back`() = server { base, _ ->
+        val renderer = FakeRenderer()
+        val platform = object : SpottyFlyCastPlatform {
+            override val finders = listOf(object : SpottyFlyReceiverFinder {
+                override val prefix = "fake:"
+                override suspend fun find() = emptyList<SpottyFlyReceiver>()
+                override suspend fun open(id: String) = renderer
+            })
+
+            override suspend fun localFile(location: String): String? = null
+            override fun keepAwake(on: Boolean) = Unit
+        }
+        var phoneAt = 42_000L
+        var resumed = false
+        val phone = object : SpottyFlyPhonePlayer {
+            override val current = MutableStateFlow<Pair<Any?, Boolean>>("One" to true)
+            override fun upcoming() = listOf(SpottyFlySong("One", listOf("Band"), null, source = "$base/stream/a"))
+            override suspend fun pause() { current.value = "One" to false }
+            override suspend fun play() { resumed = true }
+            override fun positionMs() = phoneAt
+            override suspend fun seek(positionMs: Long) { phoneAt = positionMs }
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val direct = SpottyFlyDirectSpeakers(platform, SpottyFlyCastRelay(client), scope, pollMillis = 20)
+        val speakers = SpottyFlySpeakers(
+            SpottyFlyMusicAssistant(client) { "" to "" }, phone, scope, settleMillis = 20,
+            direct = direct, assistantReady = { false },
+        )
+        speakers.playOn("fake:tv")
+        withTimeout(3_000) { while (renderer.sought.isEmpty()) delay(10) }
+        assertEquals(listOf(42_000L), renderer.sought)
+        renderer.at = 90_000
+        withTimeout(3_000) { while (speakers.remote.value?.positionMs != 90_000L) delay(10) }
+        speakers.backToPhone()
+        assertEquals(90_000L, phoneAt)
+        assertTrue(resumed)
         scope.cancel()
     }
 

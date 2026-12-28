@@ -109,7 +109,7 @@ internal fun SpottyFlyStationHeart(entry: QueueEntry.LocalTrack) {
     SpottyFlyLikeButton(
         liked = liked,
         enabled = true,
-        description = stringResource(if (liked) Res.string.spottyfly_menu_unlike else Res.string.spottyfly_menu_like),
+        description = stringResource(if (liked) Res.string.spottyfly_station_remove else Res.string.spottyfly_station_save),
     ) { broadcast.toggle(stationOf(entry)) }
 }
 
@@ -136,7 +136,7 @@ internal fun ColumnScope.SpottyFlyRadioControls(
 ) {
     val colors = MillenniumTheme.colors
     val broadcast: SpottyFlyBroadcast = koinInject()
-    val queue: AudioPlayerQueue = koinInject()
+    val tuner: SpottyFlyTuner = koinInject()
     val keeps: SpottyFlyRadioKeeps = koinInject()
     val downloads: DownloadManager = koinInject()
     val request: SpottyFlyHistoryRequest = koinInject()
@@ -215,7 +215,7 @@ internal fun ColumnScope.SpottyFlyRadioControls(
         val stations = saved.stations
         val at = stations.indexOfFirst { it.url == current.url }
         val next = if (at < 0) stations.firstOrNull() else stations[(at + by).mod(stations.size)]
-        if (next != null) scope.launch { queue.load(listOf(radioEntry(next)), autoPlay = true) }
+        if (next != null) tuner.tune(radioEntry(next))
     }
     val others = !isJamGuest && saved.stations.any { it.url != current.url }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

@@ -174,6 +174,17 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
         _offline.value = value
     }
 
+    private val noTuningFlag = dir / "no_tuning_noise"
+    private val _tuningNoise = MutableStateFlow(!fileSystem.exists(noTuningFlag))
+
+    /** Whether changing station sounds like turning an old radio's dial. */
+    val tuningNoise: StateFlow<Boolean> = _tuningNoise.asStateFlow()
+
+    fun setTuningNoise(value: Boolean) {
+        setFlag(noTuningFlag, !value)
+        _tuningNoise.value = value
+    }
+
     private val noInfoFlag = dir / "no_online_info"
     private val _onlineInfo = MutableStateFlow(!fileSystem.exists(noInfoFlag))
 

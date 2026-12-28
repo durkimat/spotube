@@ -31,6 +31,7 @@ import org.spotube.spotube.core.ui.theming.AppIcon
 import org.spotube.spotube.resources.iconsax.Iconsax
 import org.spotube.spotube.resources.iconsax.ArrowLeft3
 import org.spotube.spotube.resources.iconsax.IconsaxMirrorScreenRegular
+import org.spotube.spotube.spottyfly.SpottyFlyTopBar
 import org.spotube.spotube.spottyfly.RoundButton
 import org.spotube.spotube.spottyfly.SpottyFlyBack
 import org.spotube.spotube.spottyfly.SpottyFlyBadgeSheet
@@ -67,10 +68,7 @@ internal fun Modifier.spottyFlyCard(): Modifier = clip(BlockShape).background(Mi
 /** The back button and large title at the top of one of SpottyFly's settings pages. */
 @Composable
 internal fun SpottyFlyPageHeader(title: String, modifier: Modifier = Modifier, onBack: () -> Unit) {
-    Row(modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundButton(Iconsax.ArrowLeft3, stringResource(Res.string.spottyfly_back), onClick = onBack)
-        Words(title, 22, Modifier.padding(start = 8.dp), weight = FontWeight.ExtraBold)
-    }
+    SpottyFlyTopBar(title, modifier, onBack)
 }
 
 @Composable
@@ -114,10 +112,7 @@ internal fun SettingsMenu(
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
         if (tab == null) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                Words(
-                    stringResource(Res.string.settings_screen_title), 30,
-                    Modifier.padding(start = 24.dp, top = 20.dp, bottom = 12.dp), weight = FontWeight.ExtraBold,
-                )
+                SpottyFlyTopBar(stringResource(Res.string.settings_screen_title))
                 blocks.forEach { block ->
                     val remote: @Composable () -> Unit = {
                         MenuRow(

@@ -79,7 +79,8 @@ internal fun CalmFloatingPlayer(
 ) {
     val colors = MillenniumTheme.colors
     val merge = LocalBarMerge.current
-    val folded by remember(merge) { derivedStateOf { merge() > 0.5f } }
+    // The heart goes as soon as the capsule starts to narrow, to leave the title its room.
+    val folded by remember(merge) { derivedStateOf { merge() > 0.1f } }
     val expand = onExpand ?: LocalExpandPlayer.current
     val status = spottyFlyStatus(state)
     // The height the shell expects; the capsule sits at the top of it, leaving a gap above the tabs.
@@ -87,7 +88,8 @@ internal fun CalmFloatingPlayer(
         Box(
             Modifier
                 .layout { measurable, constraints ->
-                    val side = lerp(CapsuleMargin, 80.dp, merge()).roundToPx().coerceAtLeast(0)
+                    // Narrow first, then down: half way folded it would otherwise lie under the two buttons.
+                    val side = lerp(CapsuleMargin, 80.dp, (merge() * 5f).coerceIn(0f, 1f)).roundToPx()
                     val placed = measurable.measure(constraints.offset(horizontal = -2 * side))
                     layout(constraints.maxWidth, placed.height) { placed.place(side, 0) }
                 }
@@ -104,7 +106,7 @@ internal fun CalmFloatingPlayer(
                 val entry = state.currentQueueEntry
                 if (entry is QueueEntry.LocalTrack && isLiveRadio(entry)) SpottyFlyRadioCover(entry, picture, Capsule)
                 else Cover(state.coverModel, picture, Capsule)
-                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                Column(Modifier.weight(1f).padding(horizontal = if (folded) 4.dp else 10.dp)) {
                     Words(state.title, 14, weight = FontWeight.Bold)
                     val speaker = speakerLine()
                     if (status != null) SpottyFlyStatusLine(status, state, 12)

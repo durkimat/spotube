@@ -12,6 +12,8 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.content.TextContent
+import kotlin.time.Clock
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.*
 
 data class SpottyFlySpeaker(
@@ -109,6 +111,25 @@ class SpottyFlyMusicAssistant(
         }
     }
 
+    suspend fun seek(speaker: String, positionMs: Long) {
+        call("players/cmd/seek") {
+            put("player_id", speaker)
+            put("position", (positionMs / 1000).toInt())
+        }
+    }
+
+    /** What [speaker]'s list is on, and how far into it. */
+    suspend fun place(speaker: String, nowSeconds: Double = Clock.System.now().toEpochMilliseconds() / 1000.0): SpottyFlyAssistantPlace? {
+        val queue = call("player_queues/get") { put("queue_id", speaker) } as? JsonObject ?: return null
+        val name = (queue["current_item"] as? JsonObject)?.string("name") ?: return null
+        val playing = queue.string("state") == "playing"
+        var seconds = queue.number("elapsed_time") ?: return null
+        // The time is as of when it was last noted.
+        val noted = queue.number("elapsed_time_last_updated")
+        if (playing && noted != null) seconds += (nowSeconds - noted).coerceIn(0.0, 30.0)
+        return SpottyFlyAssistantPlace(name, (seconds * 1000).toLong(), playing)
+    }
+
     suspend fun playPause(speaker: String) = command("play_pause", speaker)
     suspend fun next(speaker: String) = command("next", speaker)
     suspend fun previous(speaker: String) = command("previous", speaker)
@@ -126,9 +147,18 @@ class SpottyFlyMusicAssistant(
     }
 
     private fun JsonObject.string(key: String) = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    private fun JsonObject.number(key: String) = (this[key] as? JsonPrimitive)?.doubleOrNull
     private fun JsonObject.flag(key: String) = (this[key] as? JsonPrimitive)?.booleanOrNull
 
     private fun simplified(name: String) = name.lowercase().filter { it.isLetterOrDigit() }
+}
+
+data class SpottyFlyAssistantPlace(val name: String, val positionMs: Long, val playing: Boolean) {
+    /** Music Assistant names a song "Artist - Title". */
+    fun isAt(song: SpottyFlySong): Boolean {
+        fun plain(text: String) = text.lowercase().filter { it.isLetterOrDigit() }
+        return plain(song.title).let { it.isNotEmpty() && plain(name).endsWith(it) }
+    }
 }
 
 /** Accepts "192.168.1.5", "homeassistant.local:8095" or a whole web address. */

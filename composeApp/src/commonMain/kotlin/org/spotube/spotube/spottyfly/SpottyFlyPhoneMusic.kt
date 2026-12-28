@@ -65,7 +65,7 @@ internal fun SpottyFlyPhoneMusicSheet(viewModel: LibraryLocalTracksViewModel = k
             if (!permission.isGranted) FilterChip(
                 stringResource(Res.string.library_local_grant_access), true, permission.requestPermission,
             )
-            FilterChip(stringResource(Res.string.library_local_add_folder), true) { picker.launch() }
+            SpottyFlyAction(stringResource(Res.string.library_local_add_folder), SpottyFlyIcons.Add) { picker.launch() }
         }
     }
 }
@@ -89,8 +89,8 @@ internal fun SpottyFlyTransferPage(libraryState: LibraryState = koinInject()) {
             Words(stringResource(Res.string.spottyfly_import_export), 20, weight = FontWeight.ExtraBold)
         }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
-            FilterChip(stringResource(Res.string.spottyfly_import), true, libraryState::requestImportPlaylist)
-            FilterChip(stringResource(Res.string.spottyfly_export), false, libraryState::requestBulkExportPlaylists)
+            SpottyFlyAction(stringResource(Res.string.spottyfly_import), SpottyFlyIcons.Add, onClick = libraryState::requestImportPlaylist)
+            SpottyFlyAction(stringResource(Res.string.spottyfly_export), SpottyFlyIcons.Share, onClick = libraryState::requestBulkExportPlaylists)
         }
         Words(
             stringResource(Res.string.spottyfly_import_export_about), 14, Modifier.padding(16.dp),

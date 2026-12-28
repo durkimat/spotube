@@ -87,6 +87,15 @@ internal fun LazyListScope.spottyFlyPlaybackSection() {
                     checked = info,
                     onCheckedChange = prefs::setOnlineInfo,
                 )
+            }, {
+                val prefs: SpottyFlyPrefs = koinInject()
+                val noise by prefs.tuningNoise.collectAsState()
+                SwitchSettingCard(
+                    title = stringResource(Res.string.spottyfly_tuning_noise),
+                    subtitle = stringResource(Res.string.spottyfly_tuning_noise_about),
+                    checked = noise,
+                    onCheckedChange = prefs::setTuningNoise,
+                )
             })
     )
 }

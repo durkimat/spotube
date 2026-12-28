@@ -227,6 +227,12 @@ class PlayerQueueContentViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = QueueContentUiState())
 
+    /** SpottyFly: where the song playing is in the queue, or -1. */
+    fun playingIndex(): Int {
+        val current = audioPlayerQueue.currentQueueEntryFlow.value ?: return -1
+        return audioPlayerQueue.queueFlow.value.indexOfFirst { it.matchesCurrent(current) }
+    }
+
     fun onQueueVisibleRangeChanged(lastVisibleIndex: Int) {
         audioPlayerQueue.requestMoreIfNeeded(lastVisibleIndex)
     }

@@ -19,6 +19,10 @@ package org.spotube.spotube.modules.settings.sections
 
 import org.spotube.spotube.modules.settings.spottyFlyCard
 import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.spottyfly.RoundButton
+import org.spotube.spotube.spottyfly.SpottyFlyIcons
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.spottyfly.RoundButton
 import org.spotube.spotube.spottyfly.SettingSlider
 import org.spotube.spotube.core.ui.theming.appPanelBrush
 import androidx.compose.foundation.Image
@@ -119,6 +123,7 @@ internal fun ThemesPanel() {
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
+        val spottyFly = LocalSpottyFly.current != null
         SettingsSectionLabel(
             title = Res.string.settings_themes_title,
             trailing = {
@@ -130,6 +135,16 @@ internal fun ThemesPanel() {
                 }
                 status?.let {
                     Text(stringResource(it), style = AppTheme.typography.labelSmall, color = AppTheme.colors.onSurfaceVariant)
+                }
+                // SpottyFly's own icon buttons, as at the head of the Library: these two icons are drawn in two
+                // tones, which left one boxed in grey and the other half faded.
+                if (spottyFly) {
+                    RoundButton(
+                        SpottyFlyIcons.SkipForward, stringResource(Res.string.settings_themes_check_updates),
+                        enabled = !state.checkingUpdates, onClick = viewModel::checkUpdates,
+                    )
+                    RoundButton(SpottyFlyIcons.Create, stringResource(Res.string.settings_themes_install)) { picker.launch() }
+                    return@SettingsSectionLabel
                 }
                 MillenniumIconButton(
                     icon = Iconsax.IconsaxRefreshRight,

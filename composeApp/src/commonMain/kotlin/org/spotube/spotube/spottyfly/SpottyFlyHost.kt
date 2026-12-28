@@ -253,16 +253,8 @@ internal fun SpottyFlyMenuAvatar() {
 /** The row above Search and Library. */
 @Composable
 internal fun SpottyFlyHeader(title: String? = null) {
-    val ui = LocalSpottyFly.current ?: return
-    Row(
-        Modifier.fillMaxWidth().background(MillenniumTheme.colors.background).statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        SpottyFlyMenuAvatar()
-        if (title != null) Words(title, 22, weight = FontWeight.ExtraBold)
-    }
+    if (LocalSpottyFly.current == null) return
+    SpottyFlyTopBar(title, Modifier.background(MillenniumTheme.colors.background).statusBarsPadding())
 }
 
 @Composable

@@ -185,11 +185,14 @@ internal fun SpottyFlyCollectionHeader(
                     )
                 }
             }
-            if (onAddSongs != null) FilterChip(stringResource(Res.string.spottyfly_add_songs), false, onAddSongs)
+            if (onAddSongs != null) SpottyFlyAction(stringResource(Res.string.spottyfly_add_songs), SpottyFlyIcons.Add, onClick = onAddSongs)
             if (list != null && list.kind != SpottyFlyListKind.LikedSongs && tracks.isNotEmpty()) {
                 val copier = rememberCopier()
                 var copied by remember(list) { mutableStateOf(false) }
-                FilterChip(stringResource(if (copied) Res.string.spottyfly_copied else Res.string.spottyfly_save_copy), copied) {
+                SpottyFlyAction(
+                    stringResource(if (copied) Res.string.spottyfly_copied else Res.string.spottyfly_save_copy),
+                    if (copied) SpottyFlyIcons.Check else SpottyFlyIcons.Add,
+                ) {
                     if (!copied) {
                         copied = true
                         scope.launch {

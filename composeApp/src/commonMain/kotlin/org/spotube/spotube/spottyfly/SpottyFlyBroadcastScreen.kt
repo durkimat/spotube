@@ -27,6 +27,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,22 +76,40 @@ private val genres = listOf("pop", "rock", "dance", "classical", "jazz", "countr
 @Composable
 internal fun SpottyFlyBroadcastScreen() {
     var tab by rememberSaveable { mutableStateOf(Tab.Radio) }
+    // Each of the three has its own search, opened from the top row as Library's is.
+    val field = key(tab) { rememberTextFieldState() }
+    var searching by remember(tab) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(MillenniumTheme.colors.background).statusBarsPadding()) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            SpottyFlyMenuAvatar()
-            Spacer(Modifier.width(12.dp))
-            Words(stringResource(Res.string.spottyfly_broadcast), 22, weight = FontWeight.ExtraBold)
+        SpottyFlyTopBar(stringResource(Res.string.spottyfly_broadcast)) {
+            if (searching) RoundButton(SpottyFlyIcons.Close, stringResource(Res.string.spottyfly_close)) {
+                field.clearText()
+                searching = false
+            } else RoundButton(SpottyFlyIcons.Find, stringResource(Res.string.spottyfly_find)) { searching = true }
         }
-        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(stringResource(Res.string.spottyfly_broadcast_radio), tab == Tab.Radio) { tab = Tab.Radio }
-            FilterChip(stringResource(Res.string.spottyfly_broadcast_podcasts), tab == Tab.Podcasts) { tab = Tab.Podcasts }
-            FilterChip(stringResource(Res.string.spottyfly_broadcast_books), tab == Tab.Books) { tab = Tab.Books }
+        if (searching) {
+            val hint = when (tab) {
+                Tab.Radio -> Res.string.spottyfly_broadcast_search_stations
+                Tab.Podcasts -> Res.string.spottyfly_broadcast_search_podcasts
+                Tab.Books -> Res.string.spottyfly_broadcast_search_books
+            }
+            ClearableField(field, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { fieldModifier ->
+                MillenniumTextField(
+                    state = field,
+                    placeholder = stringResource(hint),
+                    modifier = fieldModifier,
+                    contentPadding = ClearableFieldPadding,
+                )
+            }
         }
-        Spacer(Modifier.height(8.dp))
+        SpottyFlyTabs {
+            item { FilterChip(stringResource(Res.string.spottyfly_broadcast_radio), tab == Tab.Radio) { tab = Tab.Radio } }
+            item { FilterChip(stringResource(Res.string.spottyfly_broadcast_podcasts), tab == Tab.Podcasts) { tab = Tab.Podcasts } }
+            item { FilterChip(stringResource(Res.string.spottyfly_broadcast_books), tab == Tab.Books) { tab = Tab.Books } }
+        }
         when (tab) {
-            Tab.Radio -> RadioTab()
-            Tab.Podcasts -> PodcastTab()
-            Tab.Books -> BookTab()
+            Tab.Radio -> RadioTab(field)
+            Tab.Podcasts -> PodcastTab(field)
+            Tab.Books -> BookTab(field)
         }
     }
 }
@@ -151,13 +172,6 @@ private val bookCategories = listOf(
 )
 
 /** Puts [entries] in the player and starts at [at]. */
-@Composable
-private fun rememberPlay(): (List<QueueEntry>, Int) -> Unit {
-    val queue: AudioPlayerQueue = koinInject()
-    val scope = rememberCoroutineScope()
-    return remember(queue) { { entries, at -> scope.launch { queue.load(entries, autoPlay = true, startPosition = at) } } }
-}
-
 internal fun radioEntry(station: Station) =
     entry(station.name, station.about.ifEmpty { NO_ABOUT }, LIVE_RADIO, station.url, art = station.art)
 
@@ -175,15 +189,13 @@ internal fun entry(title: String, by: String, from: String, url: String, seconds
 
 @OptIn(FlowPreview::class)
 @Composable
-private fun RadioTab(broadcast: SpottyFlyBroadcast = koinInject()) {
+private fun RadioTab(field: TextFieldState, broadcast: SpottyFlyBroadcast = koinInject(), tuner: SpottyFlyTuner = koinInject()) {
     val saved by broadcast.saved.collectAsState()
-    val play = rememberPlay()
     val queue: AudioPlayerQueue = koinInject()
     val playing by queue.currentQueueEntryFlow.collectAsState()
     var country by remember { mutableStateOf("GB") }
     var genre by remember { mutableStateOf("") }
-    val field = rememberTextFieldState()
-    var term by remember { mutableStateOf("") }
+    var term by remember(field) { mutableStateOf("") }
     LaunchedEffect(field) { snapshotFlow { field.text.toString().trim() }.debounce(600).collect { term = it } }
     var found by remember { mutableStateOf<Answer<Station>>(Answer.Asking) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -196,10 +208,18 @@ private fun RadioTab(broadcast: SpottyFlyBroadcast = koinInject()) {
     }
     val shown = (found as? Answer.Got)?.items.orEmpty()
     LaunchedEffect(shown) { broadcast.learnArt(shown) }
-    fun tune(station: Station) = play(listOf(radioEntry(station)), 0)
+    fun tune(station: Station) = tuner.tune(radioEntry(station))
     // The dial holds your own stations, or the popular ones until you have some.
     val dial = saved.stations.ifEmpty { shown.take(20) }
 
+    SpottyFlyFilters {
+        items(listOf("GB", "IE", "US", "AU", "CA", "FR", "DE", "ES", "IT", "NL")) { code ->
+            SpottyFlySubChip(code, country == code && genre.isEmpty()) { country = code; genre = "" }
+        }
+        items(genres) { name ->
+            SpottyFlySubChip(name, genre == name) { genre = if (genre == name) "" else name }
+        }
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 24.dp)) {
         item {
             // The dial says whose stations it holds: it isn't obvious otherwise.
@@ -207,29 +227,18 @@ private fun RadioTab(broadcast: SpottyFlyBroadcast = koinInject()) {
             else Res.string.spottyfly_broadcast_dial_favourites
             TunerDial(dial, stringResource(label), playing?.url) { tune(it) }
         }
-        item {
-            MillenniumTextField(
-                state = field,
-                placeholder = stringResource(Res.string.spottyfly_broadcast_search_stations),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
-        item {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(listOf("GB", "IE", "US", "AU", "CA", "FR", "DE", "ES", "IT", "NL")) { code ->
-                    FilterChip(code, country == code && genre.isEmpty()) { country = code; genre = "" }
-                }
-                items(genres) { name ->
-                    FilterChip(name, genre == name) { genre = if (genre == name) "" else name }
-                }
-            }
-        }
         status(found, stringNone = Res.string.spottyfly_broadcast_none) { attempt++ }
         items(shown) { station ->
             val kept = saved.stations.any { it.url == station.url }
             Line(
                 station.name, station.about, current = playing?.url == station.url,
-                trailing = if (kept) "♥" else "♡", onTrailing = { broadcast.toggle(station) },
+                art = station.art,
+                mark = RowMark(
+                    if (kept) SpottyFlyIcons.Liked else SpottyFlyIcons.Like,
+                    description = stringResource(if (kept) Res.string.spottyfly_station_remove else Res.string.spottyfly_station_save),
+                    lit = kept,
+                ),
+                onMark = { broadcast.toggle(station) },
             ) { tune(station) }
         }
     }
@@ -320,7 +329,7 @@ private fun TunerDial(stations: List<Station>, label: String, playing: String?, 
 }
 
 @Composable
-private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
+private fun PodcastTab(field: TextFieldState, broadcast: SpottyFlyBroadcast = koinInject()) {
     val saved by broadcast.saved.collectAsState()
     val resume = rememberResume(broadcast)
     val queue: AudioPlayerQueue = koinInject()
@@ -340,8 +349,7 @@ private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
     // An episode picked from "Continue listening", to be played once its podcast's list has arrived.
     var wanted by remember { mutableStateOf<String?>(null) }
     fun originOf(show: Show) = Origin(false, show.feed, show.title, show.author, show.art)
-    val field = rememberTextFieldState()
-    var term by remember { mutableStateOf("") }
+    var term by remember(field) { mutableStateOf("") }
     LaunchedEffect(field) { snapshotFlow { field.text.toString().trim() }.map { it }.distinctUntilChanged().collect { term = it } }
     var found by remember { mutableStateOf<Answer<Show>>(Answer.Got(emptyList())) }
     LaunchedEffect(term) {
@@ -368,15 +376,11 @@ private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
     }
     SpottyFlyBack(show != null) { open = null }
 
+    if (show == null && term.length < 3) SpottyFlyFilters {
+        items(podcastTopics) { (label, value) -> SpottyFlySubChip(label, topic == value) { topic = value } }
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 24.dp)) {
         if (show == null) {
-            item {
-                MillenniumTextField(
-                    state = field,
-                    placeholder = stringResource(Res.string.spottyfly_broadcast_search_podcasts),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
             if (term.length < 3) {
                 keptRows(kept.filter { it.origin.book == false }, saved, onRemove = saving::remove) { list, at ->
                     val origin = list.first().origin
@@ -389,7 +393,7 @@ private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
                 }
                 val going = resumes(saved, books = false)
                 if (going.isNotEmpty()) {
-                    item { Heading(stringResource(Res.string.spottyfly_broadcast_continue)) }
+                    item { SpottyFlySectionTitle(stringResource(Res.string.spottyfly_broadcast_continue)) }
                     items(going.take(5)) { (origin, place) ->
                         Line(place.name, "${origin.title}  •  ${left(place)}", art = origin.art) {
                             wanted = place.url
@@ -398,10 +402,9 @@ private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
                     }
                 }
                 if (saved.shows.isNotEmpty()) {
-                    item { Heading(stringResource(Res.string.spottyfly_broadcast_following)) }
+                    item { SpottyFlySectionTitle(stringResource(Res.string.spottyfly_broadcast_following)) }
                     items(saved.shows) { Line(it.title, it.author, art = it.art) { open = it } }
                 }
-                item { Chips(podcastTopics, topic) { topic = it } }
                 status(popular, stringNone = Res.string.spottyfly_broadcast_none) { popularAttempt++ }
                 items((popular as? Answer.Got)?.items.orEmpty()) { Line(it.title, it.author, art = it.art) { open = it } }
             } else {
@@ -411,14 +414,14 @@ private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
         } else {
             val followed = saved.shows.any { it.feed == show.feed }
             item {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(stringResource(Res.string.spottyfly_broadcast_back), false) { open = null }
-                    FilterChip(
+                SpottyFlyActions(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    SpottyFlyAction(stringResource(Res.string.spottyfly_broadcast_back), SpottyFlyIcons.Back) { open = null }
+                    SpottyFlyAction(
                         stringResource(if (followed) Res.string.spottyfly_broadcast_following else Res.string.spottyfly_broadcast_follow),
-                        followed,
+                        if (followed) SpottyFlyIcons.Check else SpottyFlyIcons.Add,
                     ) { broadcast.toggle(show) }
                 }
-                Words(show.title, 17, Modifier.padding(horizontal = 16.dp), weight = FontWeight.Bold, lines = 2)
+                SpottyFlySectionTitle(show.title)
             }
             status(episodes, stringNone = Res.string.spottyfly_broadcast_none) { attempt++ }
             val list = (episodes as? Answer.Got)?.items.orEmpty()
@@ -429,8 +432,8 @@ private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
                     episode.title,
                     listOfNotNull(episode.date.ifEmpty { null }, length).joinToString("  •  "),
                     current = playingUrl == episode.url,
-                    trailing = keepMark(kept.any { it.url == episode.url }, fetching[episode.url]),
-                    onTrailing = {
+                    mark = keepMark(kept.any { it.url == episode.url }, fetching[episode.url]),
+                    onMark = {
                         if (kept.any { it.url == episode.url }) saving.remove(setOf(episode.url))
                         else saving.keep(originOf(show), episode, index)
                     },
@@ -441,7 +444,11 @@ private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
 }
 
 @Composable
-private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject(), shelf: SpottyFlyAudiobookshelf = koinInject()) {
+private fun BookTab(
+    field: TextFieldState,
+    broadcast: SpottyFlyBroadcast = koinInject(),
+    shelf: SpottyFlyAudiobookshelf = koinInject(),
+) {
     val account by shelf.account.collectAsState()
     val navigation: NavigationCommands = koinInject()
     var own by rememberSaveable { mutableStateOf(account.signedIn) }
@@ -470,8 +477,7 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject(), shelf: SpottyF
     val fetching by saving.fetching.collectAsState()
     val playingUrl = playing?.url?.let(saving::webAddress)
     var open by remember { mutableStateOf<Book?>(null) }
-    val field = rememberTextFieldState()
-    var term by remember { mutableStateOf("") }
+    var term by remember(field) { mutableStateOf("") }
     LaunchedEffect(field) { snapshotFlow { field.text.toString().trim() }.distinctUntilChanged().collect { term = it } }
     var found by remember { mutableStateOf<Answer<Book>>(Answer.Got(emptyList())) }
     LaunchedEffect(term) {
@@ -499,6 +505,15 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject(), shelf: SpottyF
     }
     SpottyFlyBack(book != null) { open = null }
 
+    if (book == null) {
+        SpottyFlyFilters {
+            item { SpottyFlySubChip(stringResource(Res.string.spottyfly_books_free), !own) { own = false } }
+            item { SpottyFlySubChip(stringResource(Res.string.spottyfly_books_shelf), own) { own = true } }
+        }
+        if (!own && term.length < 3) SpottyFlyFilters {
+            items(bookCategories) { (label, value) -> SpottyFlySubChip(label, category == value) { category = value } }
+        }
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 24.dp)) {
         // What is saved on the phone, and what was part way through, wherever it came from.
         fun goingOn() {
@@ -513,7 +528,7 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject(), shelf: SpottyF
             }
             val going = resumes(saved, books = true)
             if (going.isNotEmpty()) {
-                item { Heading(stringResource(Res.string.spottyfly_broadcast_continue)) }
+                item { SpottyFlySectionTitle(stringResource(Res.string.spottyfly_broadcast_continue)) }
                 items(going.take(5)) { (origin, place) ->
                     Line(origin.title, "${place.name}  •  ${left(place)}", art = origin.art) {
                         wanted = place.url
@@ -523,40 +538,31 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject(), shelf: SpottyF
             }
         }
         if (book == null) {
-            item {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(stringResource(Res.string.spottyfly_books_free), !own) { own = false }
-                    FilterChip(stringResource(Res.string.spottyfly_books_shelf), own) { own = true }
-                }
-            }
             if (own && !account.signedIn) {
                 item {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Words(stringResource(Res.string.spottyfly_books_shelf_not_set_up), 13, color = MillenniumTheme.colors.muted, lines = 3)
-                        FilterChip(stringResource(Res.string.spottyfly_books_shelf_set_up), true) {
+                        SpottyFlyAction(stringResource(Res.string.spottyfly_books_shelf_set_up), SpottyFlyIcons.Add) {
                             navigation.navigateTo(Routes.Plugins)
                         }
                     }
                 }
                 goingOn()
             } else {
-                item {
-                    MillenniumTextField(
-                        state = field,
-                        placeholder = stringResource(if (own) Res.string.spottyfly_books_find else Res.string.spottyfly_broadcast_search_books),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                    if (!own) Words(stringResource(Res.string.spottyfly_broadcast_books_about), 12, Modifier.padding(horizontal = 16.dp), color = MillenniumTheme.colors.muted, lines = 3)
+                if (!own) item {
+                    Words(stringResource(Res.string.spottyfly_broadcast_books_about), 12, Modifier.padding(horizontal = 16.dp), color = MillenniumTheme.colors.muted, lines = 3)
                 }
                 if (own) {
                     if (term.isEmpty()) goingOn()
                     item {
                         Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                             SpottyFlySourceBadge(SHELF_SOURCE_ID, size = 22.dp)
-                            Heading(stringResource(Res.string.spottyfly_books_library))
+                            SpottyFlySectionTitle(stringResource(Res.string.spottyfly_books_library))
                         }
                     }
-                    status(library, stringNone = Res.string.spottyfly_broadcast_none) { libraryAttempt++ }
+                    status(library, stringNone = Res.string.spottyfly_broadcast_none, failed = Res.string.spottyfly_books_shelf_failed) {
+                        libraryAttempt++
+                    }
                     val books = (library as? Answer.Got)?.items.orEmpty()
                         .filter { it.title.contains(term, ignoreCase = true) || it.author.contains(term, ignoreCase = true) }
                     items(books) {
@@ -569,23 +575,21 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject(), shelf: SpottyF
                     }
                 } else {
                     goingOn()
-                    item { Chips(bookCategories, category) { category = it } }
                     status(popular, stringNone = Res.string.spottyfly_broadcast_none) { popularAttempt++ }
                     items((popular as? Answer.Got)?.items.orEmpty()) { Line(it.title, it.author, art = it.art) { open = it } }
                 }
             }
         } else {
             item {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    FilterChip(stringResource(Res.string.spottyfly_broadcast_back), false) { open = null }
-                }
-                Words(book.title, 17, Modifier.padding(horizontal = 16.dp), weight = FontWeight.Bold, lines = 2)
                 val all = (chapters as? Answer.Got)?.items.orEmpty()
-                if (all.any { chapter -> kept.none { it.url == chapter.url } }) Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    FilterChip(stringResource(Res.string.spottyfly_broadcast_save_all), false) {
-                        all.forEachIndexed { index, chapter -> saving.keep(originOf(book), chapter, index) }
-                    }
+                SpottyFlyActions(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    SpottyFlyAction(stringResource(Res.string.spottyfly_broadcast_back), SpottyFlyIcons.Back) { open = null }
+                    if (all.any { chapter -> kept.none { it.url == chapter.url } })
+                        SpottyFlyAction(stringResource(Res.string.spottyfly_broadcast_save_all), SpottyFlyIcons.Download) {
+                            all.forEachIndexed { index, chapter -> saving.keep(originOf(book), chapter, index) }
+                        }
                 }
+                SpottyFlySectionTitle(book.title)
             }
             status(chapters, stringNone = Res.string.spottyfly_broadcast_none) { attempt++ }
             val list = (chapters as? Answer.Got)?.items.orEmpty()
@@ -593,8 +597,8 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject(), shelf: SpottyF
                 val place = saved.places.firstOrNull { it.url == chapter.url }
                 Line(
                     chapter.title, place?.let(::left) ?: "${chapter.seconds / 60} min", current = playingUrl == chapter.url,
-                    trailing = keepMark(kept.any { it.url == chapter.url }, fetching[chapter.url]),
-                    onTrailing = {
+                    mark = keepMark(kept.any { it.url == chapter.url }, fetching[chapter.url]),
+                    onMark = {
                         if (kept.any { it.url == chapter.url }) saving.remove(setOf(chapter.url))
                         else saving.keep(originOf(book), chapter, index)
                     },
@@ -604,12 +608,20 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject(), shelf: SpottyF
     }
 }
 
-/** The mark at the end of a line: save it, how far the saving has got, or saved (tap to remove). */
-private fun keepMark(kept: Boolean, fetching: Fetching?): String = when {
-    kept -> "✓"
-    fetching == null -> "↓"
-    fetching.failed -> "!"
-    else -> fetching.percent?.let { "$it%" } ?: "…"
+/** The button at the end of a line: an icon, or a few characters while something is being fetched. */
+private class RowMark(val icon: ImageVector?, val text: String = "", val description: String, val lit: Boolean = true)
+
+/** Save it, how far the saving has got, or saved (tap to remove). */
+@Composable
+private fun keepMark(kept: Boolean, fetching: Fetching?): RowMark {
+    val save = stringResource(Res.string.spottyfly_menu_download)
+    val remove = stringResource(Res.string.spottyfly_download_remove)
+    return when {
+        kept -> RowMark(SpottyFlyIcons.Check, description = remove)
+        fetching == null -> RowMark(SpottyFlyIcons.Download, description = save, lit = false)
+        fetching.failed -> RowMark(null, "!", save)
+        else -> RowMark(null, fetching.percent?.let { "$it%" } ?: "…", save)
+    }
 }
 
 /** The saved podcasts or books, each played from the first one not finished. */
@@ -620,13 +632,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.keptRows(
     play: (List<Kept>, Int) -> Unit,
 ) {
     if (kept.isEmpty()) return
-    item { Heading(stringResource(Res.string.spottyfly_broadcast_saved)) }
+    item { SpottyFlySectionTitle(stringResource(Res.string.spottyfly_broadcast_saved)) }
     items(kept.groupBy { it.origin.id }.values.toList()) { group ->
         val list = group.sortedBy { it.order }
         val origin = list.first().origin
         Line(
             origin.title, "${list.size} saved  •  ${sizeText(list.sumOf { it.bytes })}", art = origin.art,
-            trailing = "✕", onTrailing = { onRemove(list.map { it.url }.toSet()) },
+            mark = RowMark(SpottyFlyIcons.Close, description = stringResource(Res.string.spottyfly_download_remove), lit = false),
+            onMark = { onRemove(list.map { it.url }.toSet()) },
         ) {
             val at = list.indexOfFirst { item -> saved.places.firstOrNull { it.url == item.url }?.finished != true }
             play(list, at.coerceAtLeast(0))
@@ -637,11 +650,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.keptRows(
 private fun <T> androidx.compose.foundation.lazy.LazyListScope.status(
     answer: Answer<T>,
     stringNone: org.jetbrains.compose.resources.StringResource,
+    failed: org.jetbrains.compose.resources.StringResource = Res.string.spottyfly_broadcast_failed,
     retry: () -> Unit,
 ) {
     val text = when {
         answer is Answer.Asking -> Res.string.spottyfly_broadcast_looking
-        answer is Answer.Failed -> Res.string.spottyfly_broadcast_failed
+        answer is Answer.Failed -> failed
         answer is Answer.Got && answer.items.isEmpty() -> stringNone
         else -> return
     }
@@ -659,42 +673,30 @@ private fun Line(
     title: String,
     detail: String,
     current: Boolean = false,
-    trailing: String? = null,
-    /** A cover's address; null for a line that has none. */
+    mark: RowMark? = null,
+    /** A cover's address, empty for one with no picture; null for a line that never has one. */
     art: String? = null,
-    onTrailing: () -> Unit = {},
+    onMark: () -> Unit = {},
     onClick: () -> Unit,
 ) {
     val colors = MillenniumTheme.colors
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = rowSpace(8.dp)),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = rowSpace(6.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (art != null) {
-            Cover(art, Modifier.size(52.dp))
+            Cover(art, Modifier.size(64.dp))
             Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {
-            Words(title, 15, color = if (current) colors.accent else colors.text, weight = FontWeight.Medium, lines = 2)
-            if (detail.isNotEmpty()) Words(detail, 12, color = colors.muted)
+            Words(title, 16, color = if (current) colors.accent else colors.text, weight = FontWeight.Medium, lines = 2)
+            if (detail.isNotEmpty()) Words(detail, 13, color = colors.muted, lines = 2)
         }
-        if (trailing != null) Box(Modifier.clickable(onClick = onTrailing).padding(12.dp)) {
-            Words(trailing, 20, color = colors.accent)
+        if (mark?.icon != null) RoundButton(
+            mark.icon, mark.description, iconSize = 22.dp,
+            tint = if (mark.lit) colors.accent else colors.muted, onClick = onMark,
+        ) else if (mark != null) Box(Modifier.clickable(onClick = onMark).padding(12.dp)) {
+            Words(mark.text, 16, color = colors.accent)
         }
-    }
-}
-
-@Composable
-private fun Heading(text: String) =
-    Words(text, 17, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), weight = FontWeight.Bold)
-
-@Composable
-private fun <T> Chips(choices: List<Pair<String, T?>>, chosen: T?, choose: (T?) -> Unit) {
-    LazyRow(
-        Modifier.padding(vertical = 8.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(choices) { (label, value) -> FilterChip(label, chosen == value) { choose(value) } }
     }
 }

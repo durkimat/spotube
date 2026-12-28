@@ -198,13 +198,7 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
     val query = if (toolbar.searchMode) toolbar.searchState.text.toString() else ""
 
     Column(Modifier.fillMaxSize().background(MillenniumTheme.colors.background).statusBarsPadding()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SpottyFlyMenuAvatar()
-            Words(stringResource(Res.string.spottyfly_tab_library), 22, Modifier.weight(1f), FontWeight.ExtraBold)
+        SpottyFlyTopBar(stringResource(Res.string.spottyfly_tab_library)) {
             if (toolbar.searchMode) {
                 RoundButton(SpottyFlyIcons.Close, stringResource(Res.string.spottyfly_close), onClick = libraryState::closeSearch)
             } else {
@@ -227,39 +221,24 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
                 )
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // The last buttons would otherwise be half off the screen.
-            val whats = rememberLazyListState()
-            LaunchedEffect(what) {
-                if (what == SpottyFlyWhat.History || what == SpottyFlyWhat.Folders) whats.animateScrollToItem(what.ordinal)
+        // The last choices would otherwise be half off the screen.
+        val whats = rememberLazyListState()
+        LaunchedEffect(what) {
+            if (what == SpottyFlyWhat.History || what == SpottyFlyWhat.Folders) whats.animateScrollToItem(what.ordinal)
+        }
+        SpottyFlyTabs(state = whats) {
+            items(
+                SpottyFlyWhat.entries.filter {
+                    // Folders are a way of looking at the phone's files, so only offered there.
+                    it != SpottyFlyWhat.Folders || what == it || where == SpottyFlyWhere.Phone
+                },
+                key = { it.name },
+            ) { target ->
+                FilterChip(stringResource(target.label()), what == target) { show(target) }
             }
-            LazyRow(
-                state = whats,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(
-                    SpottyFlyWhat.entries.filter {
-                        // Folders are a way of looking at the phone's files, so only offered there.
-                        it != SpottyFlyWhat.Folders || what == it || where == SpottyFlyWhere.Phone
-                    },
-                    key = { it.name },
-                ) { target ->
-                    FilterChip(stringResource(target.label()), what == target) { show(target) }
-                }
-            }
-            if (what != SpottyFlyWhat.Songs && what != SpottyFlyWhat.History && what != SpottyFlyWhat.Folders) RoundButton(
-                if (grid) SpottyFlyIcons.Rows else SpottyFlyIcons.Grid,
-                stringResource(if (grid) Res.string.spottyfly_view_list else Res.string.spottyfly_view_grid),
-                Modifier.padding(end = 8.dp), iconSize = 20.dp,
-            ) { prefs.setLibraryGrid(!grid) }
         }
         if (what == SpottyFlyWhat.History) {
-            LazyRow(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            SpottyFlyFilters {
                 items(HistoryFilter.entries, key = { it.name }) { target ->
                     SpottyFlySubChip(stringResource(target.label()), filter == target) {
                         filter = target
@@ -269,10 +248,7 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
             }
             SpottyFlyHistoryRows(filter, station, query) { station = null }
         } else {
-        LazyRow(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        SpottyFlyFilters {
             items(wheres, key = { it.name }) { target ->
                 val name = stringResource(target.label())
                 SpottyFlySubChip(
@@ -417,7 +393,7 @@ internal fun SpottyFlyOfflineNotice(modifier: Modifier = Modifier, prefs: Spotty
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Words(stringResource(Res.string.spottyfly_offline_on), 13, Modifier.weight(1f), color = MillenniumTheme.colors.muted, lines = 3)
-        FilterChip(stringResource(Res.string.spottyfly_go_online), false) { prefs.setOffline(false) }
+        SpottyFlyAction(stringResource(Res.string.spottyfly_go_online), SpottyFlyIcons.Play) { prefs.setOffline(false) }
     }
 }
 
@@ -801,8 +777,8 @@ private fun ColumnScope.Songs(
     if (entries.isNotEmpty()) Row(
         Modifier.padding(start = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FilterChip(stringResource(Res.string.spottyfly_play_all), false) { play(0) }
-        FilterChip(stringResource(Res.string.spottyfly_shuffle), false) {
+        SpottyFlyAction(stringResource(Res.string.spottyfly_play_all), SpottyFlyIcons.Play) { play(0) }
+        SpottyFlyAction(stringResource(Res.string.spottyfly_shuffle), SpottyFlyIcons.Shuffle) {
             scope.launch {
                 queue.load(entries = entries.shuffled(), autoPlay = true, startPosition = 0, collectionEntry = null)
             }
@@ -903,8 +879,8 @@ private fun ColumnScope.HolyArrsRows(
     if (what == SpottyFlyWhat.Songs && songs.isNotEmpty()) Row(
         Modifier.padding(start = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FilterChip(stringResource(Res.string.spottyfly_play_all), false) { play(songs, 0) }
-        FilterChip(stringResource(Res.string.spottyfly_shuffle), false) { play(songs.shuffled(), 0) }
+        SpottyFlyAction(stringResource(Res.string.spottyfly_play_all), SpottyFlyIcons.Play) { play(songs, 0) }
+        SpottyFlyAction(stringResource(Res.string.spottyfly_shuffle), SpottyFlyIcons.Shuffle) { play(songs.shuffled(), 0) }
     }
     CompositionLocalProvider(LocalPull provides {
         holyArrs.nudge()
@@ -1000,7 +976,15 @@ private fun Entries(
             stringResource(Res.string.spottyfly_nothing_here), 14, Modifier.padding(16.dp), color = MillenniumTheme.colors.muted,
         )
     }
-    if (!asList || listed.isNotEmpty()) SpottyFlySortChip(arrangement.sort, shelves::setSort)
+    if (!asList || listed.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+        SpottyFlySortChip(arrangement.sort, shelves::setSort)
+        Spacer(Modifier.weight(1f))
+        if (!asList && rows.none { it.play != null || it.state?.retry != null }) RoundButton(
+            if (wantsGrid) SpottyFlyIcons.Rows else SpottyFlyIcons.Grid,
+            stringResource(if (wantsGrid) Res.string.spottyfly_view_list else Res.string.spottyfly_view_grid),
+            Modifier.padding(end = 8.dp), iconSize = 20.dp,
+        ) { prefs.setLibraryGrid(!wantsGrid) }
+    }
     SpottyFlyPullToRefresh(LocalPull.current ?: onRetry, Modifier.fillMaxSize()) {
     if (grid) {
         LazyVerticalGrid(
@@ -1019,7 +1003,7 @@ private fun Entries(
                     Words(row.title, 13, weight = FontWeight.Medium, lines = 2)
                     if (subtitle(row).isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                         SpottyFlySourceBadge(row.source, Modifier.padding(end = 4.dp), 12.dp)
-                        Words(subtitle(row), 11, color = MillenniumTheme.colors.muted)
+                        Words(subtitle(row), 11, color = MillenniumTheme.colors.muted, lines = 2)
                     }
                 }
             }
@@ -1112,10 +1096,10 @@ internal fun Downloaded(
                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (onBack != null) FilterChip(stringResource(Res.string.spottyfly_back), false, onBack)
+                if (onBack != null) SpottyFlyAction(stringResource(Res.string.spottyfly_back), SpottyFlyIcons.Back, onClick = onBack)
                 if (tracks.isNotEmpty()) {
-                    FilterChip(stringResource(Res.string.spottyfly_play_all), false) { play(tracks, 0) }
-                    FilterChip(stringResource(Res.string.spottyfly_shuffle), false) { play(tracks.shuffled(), 0) }
+                    SpottyFlyAction(stringResource(Res.string.spottyfly_play_all), SpottyFlyIcons.Play) { play(tracks, 0) }
+                    SpottyFlyAction(stringResource(Res.string.spottyfly_shuffle), SpottyFlyIcons.Shuffle) { play(tracks.shuffled(), 0) }
                 }
             }
         }

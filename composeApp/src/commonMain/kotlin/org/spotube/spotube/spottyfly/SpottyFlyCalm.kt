@@ -51,7 +51,7 @@ import org.spotube.millennium.theme.MillenniumTheme
 internal const val CALM_THEME_ID = "calm-glass"
 
 /** Raised whenever the bundled theme file changes, so that installed copies are replaced. */
-internal const val CALM_THEME_VERSION = 3
+internal const val CALM_THEME_VERSION = 4
 
 /** Where glass can go. Each has its own switch in the theme's settings, named [setting]. */
 internal enum class GlassArea(val setting: String) { Bars("glassBars"), TopBar("glassTopBar"), Menus("glassMenus"), SideMenu("glassSideMenu"), Player("glassPlayer") }

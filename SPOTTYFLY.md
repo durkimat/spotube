@@ -47,6 +47,11 @@ Never keep two of the same thing, unless each does something the other can't.
   and `SearchScreen` ("Search for this text").
 - Listening history (`SpottyFlyHistory.kt`, `SpottyFlyHistoryScreen.kt`) and "Liked on radio"
   (`SpottyFlyRadioKeeps.kt`). A radio song is scrobbled only when kept.
+- Tuning noise between stations (`SpottyFlyTuner.kt`; Android plays it, elsewhere it is silent). Hooks:
+  `AudioPlayerInterface.setDuck` (`AudioPlayer.kt`, `AudioPlayer.android.kt`), and `PlaybackSection`'s list.
+- One header, tabs, headings and action buttons for our screens (`SpottyFlyPage.kt`). Hook: `ThemesPanel` draws its
+  refresh and add buttons with our icons under SpottyFly.
+- The queue opens at the song playing (`PlayerQueueContent` and its view model).
 - Casting to speakers (AirPlay, DLNA, Cast, Music Assistant), widgets.
 - HolyArrs (`SpottyFlyHolyArrs*.kt`): the listener's own library is a music source that isn't a plugin (`SpottyFlySupplier`
   with no plugin), first until moved, and liked songs, saved albums and failed downloads are requested from it. Shown

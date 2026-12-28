@@ -88,6 +88,21 @@ val spottyFlyModule = module {
             unrelayed = get<SpottyFlyAudiobookshelf>()::chapterAddress,
         )
     }
+    single {
+        val prefs = get<SpottyFlyPrefs>()
+        val speakers = get<SpottyFlySpeakers>()
+        val player = get<AudioPlayerInterface>()
+        val queue = get<AudioPlayerQueue>()
+        SpottyFlyTuner(
+            state = player.playerStateFlow,
+            duck = player::setDuck,
+            load = { queue.load(listOf(it), autoPlay = true) },
+            current = { queue.currentQueueEntryFlow.value?.url },
+            enabled = { prefs.tuningNoise.value },
+            elsewhere = { speakers.state.value.activeSpeaker != null },
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+        )
+    }
     single { SpottyFlyPrefs("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
     single(createdAtStart = true) {
         val dir = "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()

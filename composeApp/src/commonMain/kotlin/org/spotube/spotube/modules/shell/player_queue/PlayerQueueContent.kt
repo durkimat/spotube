@@ -118,6 +118,15 @@ fun PlayerQueueContent(
     var selectedParticipant by remember { mutableStateOf<JamParticipant?>(null) }
 
     val lazyListState = rememberLazyListState()
+    // SpottyFly: open at the song playing, with the one before it showing above. Only on opening, so that
+    // the list never moves under the listener's finger afterwards.
+    var opened by remember { mutableStateOf(false) }
+    LaunchedEffect(displayItems.isNotEmpty()) {
+        if (opened || displayItems.isEmpty() || isFiltered) return@LaunchedEffect
+        opened = true
+        val playing = viewModel.playingIndex()
+        if (playing > 0) lazyListState.scrollToItem(playing - 1)
+    }
     LaunchedEffect(lazyListState, state.hasMore) {
         if (!state.hasMore) return@LaunchedEffect
         snapshotFlow { lazyListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }

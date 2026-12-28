@@ -247,7 +247,7 @@ private fun Recents(items: List<SpottyFlyItem>, navigation: NavigationCommands) 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val request: SpottyFlyHistoryRequest = koinInject()
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Words(stringResource(Res.string.spottyfly_recently_played), 22, Modifier.weight(1f), FontWeight.ExtraBold)
+            Words(stringResource(Res.string.spottyfly_recently_played), 18, Modifier.weight(1f), FontWeight.ExtraBold)
             Words(
                 stringResource(Res.string.spottyfly_see_all), 13,
                 Modifier.clickable {
@@ -307,7 +307,7 @@ internal fun Shelf(title: String, items: List<MetadataBrowseItem>) {
     val queue: AudioPlayerQueue = koinInject()
     val scope = rememberCoroutineScope()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Words(title, 22, Modifier.padding(horizontal = 16.dp), FontWeight.ExtraBold)
+        Words(title, 18, Modifier.padding(horizontal = 16.dp), FontWeight.ExtraBold)
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),

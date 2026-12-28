@@ -131,7 +131,7 @@ internal fun SpottyFlyHistoryRows(
     }
 
     if (station != null) Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
-        FilterChip("$station  ✕", true, onClearStation)
+        SpottyFlyAction(station, SpottyFlyIcons.Close, onClick = onClearStation)
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 16.dp)) {
         if (shown.isEmpty()) item {
