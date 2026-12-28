@@ -5,6 +5,10 @@
 package org.spotube.spotube.spottyfly
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import org.koin.mp.KoinPlatformTools
+import org.spotube.spotube.core.audioplayer.QueueEntry
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.draw.blur
@@ -73,10 +77,18 @@ internal fun SpottyFlyPlayerBody(
     onArtist: (String) -> Unit,
     lyrics: @Composable () -> Unit,
     onOpen: (Routes) -> Unit,
+    onEqualizer: () -> Unit = {},
 ) {
     val colors = MillenniumTheme.colors
     val glass = glassOn(GlassArea.Player)
     val behind = rememberHazeState()
+    // A book or podcast has its own controls.
+    val broadcast: SpottyFlyBroadcast? = remember { KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<SpottyFlyBroadcast>() }
+    val spoken = broadcast?.let {
+        val saved by it.saved.collectAsState()
+        val url = (state.currentQueueEntry as? QueueEntry.LocalTrack)?.url
+        remember(url, saved.origins) { url?.let(broadcast::originOf) }
+    }
     CompositionLocalProvider(LocalPlayerGlass provides behind.takeIf { glass }) {
     Box(Modifier.fillMaxSize()) {
         if (glass) PlayerBackdrop(state.coverModel, Modifier.fillMaxSize().hazeSource(behind))
@@ -93,17 +105,30 @@ internal fun SpottyFlyPlayerBody(
                     onClick = onCollapse,
                 )
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Words(stringResource(Res.string.player_now_playing), 11, color = colors.muted)
+                    Words(
+                        stringResource(
+                            when (spoken?.book) {
+                                true -> Res.string.spottyfly_spoken_book
+                                false -> Res.string.spottyfly_spoken_podcast
+                                null -> Res.string.player_now_playing
+                            }
+                        ),
+                        11, color = colors.muted,
+                    )
                     Words(state.album, 13, weight = FontWeight.Bold)
                 }
-                RoundButton(
+                if (spoken == null) RoundButton(
                     SpottyFlyIcons.Jam, stringResource(Res.string.jam_screen_title),
                     modifier = Modifier.playerGlass(RoundedCornerShape(22.dp)),
                 ) { onOpen(Routes.Jam) }
+                else Spacer(Modifier.size(44.dp))
             }
-            Box(Modifier.fillMaxWidth().aspectRatio(1f).artFlightEnd().spottyFlySwipeTracks(!isJamGuest, onNext, onPrevious)) {
+            // A swipe would skip a whole file of a book by accident.
+            Box(Modifier.fillMaxWidth().aspectRatio(1f).artFlightEnd().spottyFlySwipeTracks(!isJamGuest && spoken == null, onNext, onPrevious)) {
                 Cover(state.coverModel, Modifier.fillMaxSize(), RoundedCornerShape(8.dp))
             }
+            if (spoken != null) SpottyFlySpokenControls(spoken, state, isJamGuest, onPlayPause, onEqualizer)
+            else {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Words(state.title, 22, Modifier.weight(1f), weight = FontWeight.ExtraBold)
@@ -203,6 +228,7 @@ internal fun SpottyFlyPlayerBody(
             }
             lyrics()
             SpottyFlyPlayerInfo(!isJamGuest, onQueue, onOpen)
+            }
             Spacer(Modifier.height(24.dp))
         }
     }

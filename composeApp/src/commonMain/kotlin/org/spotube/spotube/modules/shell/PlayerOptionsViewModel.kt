@@ -79,6 +79,8 @@ data class PlayerOptionsUiState(
     val sleepAtEndOfSong: Boolean = false,
     val trackDetails: PlayerTrackDetails? = null)
 
+private const val FADE_MILLIS = 20_000L
+
 // Short enough to be unheard, long enough that the next song can't start first.
 private val END_OF_SONG_MARGIN = 400.milliseconds
 private val END_OF_SONG_CHECK = 150.milliseconds
@@ -90,11 +92,15 @@ class PlayerOptionsViewModel(
     private val streamingUrlRepository: StreamingUrlRepository,
     private val cacheManager: CacheManager,
     private val settingsRepository: SettingsRepository,
-    private val pluginManager: AudioPluginSource) : ViewModel() {
+    private val pluginManager: AudioPluginSource,
+    /** SpottyFly: shaking for more time, and fading out. */
+    private val sleepExtras: org.spotube.spotube.spottyfly.SpottyFlySleepExtras) : ViewModel() {
     private val _uiState = MutableStateFlow(PlayerOptionsUiState())
     val uiState: StateFlow<PlayerOptionsUiState> = _uiState.asStateFlow()
 
     private var sleepTimerJob: Job? = null
+    // The volume before a fade began, to put back.
+    private var faded: Float? = null
     private var trackDetailsJob: Job? = null
 
     fun showMoreOptionsMenu() {
@@ -144,28 +150,52 @@ class PlayerOptionsViewModel(
             ?.takeIf { it in 1..600 } ?: return
         val durationMs = minutes * MILLIS_PER_MINUTE
 
-        sleepTimerJob?.cancel()
+        stopSleepTimer()
         _uiState.update { it.copy(sleepAtEndOfSong = false) }
         sleepTimerJob = viewModelScope.launch {
             var remainingMs = durationMs
             while (remainingMs > 0L) {
                 _uiState.update { it.copy(sleepTimerRemainingMs = remainingMs) }
+                fade(remainingMs)
                 val tickMs = minOf(remainingMs, MILLIS_PER_SECOND)
                 delay(tickMs.milliseconds)
                 remainingMs -= tickMs
             }
             runCatching { audioPlayer.pause() }
+            unfade()
             _uiState.update { it.copy(sleepTimerRemainingMs = null, isSleepTimerDialogOpen = false) }
         }
     }
 
-    /** Pauses as the song playing now finishes, rather than after a set time. */
-    fun sleepAtEndOfSong() {
+    /** Turns the sound down over the last seconds, if wanted. */
+    private suspend fun fade(leftMs: Long) {
+        if (!sleepExtras.fade || leftMs > FADE_MILLIS) return unfade()
+        val full = faded ?: audioPlayer.volumeFlow.value.also { faded = it }
+        runCatching { audioPlayer.setVolume(full * (leftMs.toFloat() / FADE_MILLIS).coerceIn(0.1f, 1f)) }
+    }
+
+    private suspend fun unfade() {
+        val full = faded ?: return
+        faded = null
+        runCatching { audioPlayer.setVolume(full) }
+    }
+
+    private fun stopSleepTimer() {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        if (faded != null) viewModelScope.launch { unfade() }
+    }
+
+    /**
+     * Pauses as the song playing now finishes, rather than after a set time, or at [endMs] into it:
+     * the end of a chapter.
+     */
+    fun sleepAtEndOfSong(endMs: Long? = null) {
         fun playing() = audioPlayerQueue.currentQueueEntryFlow.value?.let {
             (it as? QueueEntry.StreamingTrack)?.track?.id ?: it.url
         }
         val song = playing() ?: return
-        sleepTimerJob?.cancel()
+        stopSleepTimer()
         _uiState.update { it.copy(sleepAtEndOfSong = true, sleepTimerRemainingMs = null) }
         sleepTimerJob = viewModelScope.launch {
             while (true) {
@@ -175,8 +205,9 @@ class PlayerOptionsViewModel(
                     break
                 }
                 val length = audioPlayer.durationFlow.value
-                val left = length - audioPlayer.positionFlow.value
+                val left = (endMs?.milliseconds ?: length) - audioPlayer.positionFlow.value
                 if (length > Duration.ZERO) {
+                    fade(left.inWholeMilliseconds.coerceAtLeast(0L))
                     _uiState.update { it.copy(sleepTimerRemainingMs = left.inWholeMilliseconds.coerceAtLeast(0L)) }
                     if (left <= END_OF_SONG_MARGIN) {
                         runCatching { audioPlayer.pause() }
@@ -185,6 +216,7 @@ class PlayerOptionsViewModel(
                 }
                 delay(END_OF_SONG_CHECK)
             }
+            unfade()
             _uiState.update {
                 it.copy(sleepAtEndOfSong = false, sleepTimerRemainingMs = null, isSleepTimerDialogOpen = false)
             }
@@ -192,8 +224,7 @@ class PlayerOptionsViewModel(
     }
 
     fun cancelSleepTimer() {
-        sleepTimerJob?.cancel()
-        sleepTimerJob = null
+        stopSleepTimer()
         _uiState.update { it.copy(sleepTimerRemainingMs = null, sleepAtEndOfSong = false) }
     }
 

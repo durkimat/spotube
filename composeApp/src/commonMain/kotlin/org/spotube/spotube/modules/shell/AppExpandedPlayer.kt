@@ -497,6 +497,7 @@ fun AppExpandedPlayer(
             onArtist = { navigationCommands.navigateTo(Routes.Artist(it)); onCollapse() },
             lyrics = { LyricsPreviewCard(Modifier.fillMaxWidth(), onExpandLyrics) },
             onOpen = { navigationCommands.navigateTo(it); onCollapse() },
+            onEqualizer = playerOptionsViewModel::showEqualizer,
         ) else Column(
             modifier = Modifier
                 .fillMaxSize()

@@ -312,13 +312,29 @@ internal fun parseShelfBooks(answer: JsonElement, cover: (String) -> String): Li
 
 internal fun parseShelfTracks(item: JsonElement, address: String, book: String): List<Episode> {
     val tracks = (item["media"]["tracks"] as? JsonArray).orEmpty()
+    // The server counts chapters from the start of the book, whichever file they fall in.
+    val chapters = (item["media"]["chapters"] as? JsonArray).orEmpty().map {
+        Triple(it["title"].text(), (it["start"].number() * 1000).toLong(), (it["end"].number() * 1000).toLong())
+    }
+    var before = 0L
     return tracks.mapNotNull { track ->
         val ino = track["ino"].text()
         if (ino.isEmpty()) return@mapNotNull null
         val name = track["title"].text().substringBeforeLast('.').ifEmpty { book }
-        Episode(if (tracks.size == 1) book else name, address + ino, track["duration"].number().toLong())
+        val length = (track["duration"].number() * 1000).toLong()
+        val start = track["startOffset"]?.number()?.let { (it * 1000).toLong() } ?: before
+        before = start + length
+        val marks = chapters.mapNotNull { (title, from, to) ->
+            val a = maxOf(from, start)
+            val b = minOf(to, start + length)
+            // A second or two over a file's edge is the files and the chapters not quite agreeing.
+            if (b - a < SLIVER_MILLIS) null else Mark(title.ifEmpty { name }, a - start, b - start)
+        }
+        Episode(if (tracks.size == 1) book else name, address + ino, track["duration"].number().toLong(), marks = marks)
     }
 }
+
+private const val SLIVER_MILLIS = 3_000L
 
 private operator fun JsonElement?.get(name: String): JsonElement? = (this as? JsonObject)?.get(name)
 

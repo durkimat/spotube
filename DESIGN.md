@@ -77,6 +77,19 @@ replace the old line.
   in a ring, on black).
 - The listener's own things carry the SpottyFly note; files on the phone carry a phone mark.
 
+## Audiobooks and podcasts
+
+Agreed in three stages: listening controls and chapters; syncing progress and podcasts with the listener's
+Audiobookshelf server; then bookmarks, listening stats, automatic episode downloads and marking finished.
+
+- They get their own player in the same style as the music one: skip back and forward by seconds, chapters (also
+  inside one large file), time left, speed, sleep timer and a ··· sheet. No shuffle, like, lyrics or queue.
+- It is Calm Glass like the rest, with the theme colour marking what matters: play, time left, a changed speed,
+  a running sleep timer and the current chapter.
+- Speed is remembered for each book and podcast. Music always plays at normal speed.
+- Coming back rewinds a little, more after a longer break. This can be switched off.
+- The sleep timer has no shake to add time: the owner decided against it.
+
 ## Sources and library
 
 - The app joins several sources. The listener sets their order; a later one is used when an earlier one can't
@@ -98,7 +111,8 @@ replace the old line.
   don't require downloading.
 - Songs are songs, albums are albums, playlists are playlists: a single saved song must not create a mostly empty
   album.
-- One profile per app.
+- One profile per app. Until the listener chooses a picture, theirs is the SpottyFly note in soft tints of the chosen
+  accent colour: it is where the app's identity shows inside the app.
 - Recommendations come from ListenBrainz ("For you"), so they reflect the listener, not a shared account.
 
 ## Downloads and offline

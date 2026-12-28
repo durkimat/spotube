@@ -136,6 +136,10 @@ val spottyFlyModule = module {
     single(createdAtStart = true) {
         SpottyFlyPlaceKeeper(get(), get(), get(), get<SpottyFlySpeakers>().remote, CoroutineScope(SupervisorJob() + Dispatchers.Main)).also { it.start() }
     }
+    single(createdAtStart = true) {
+        SpottyFlyListeningService(get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Main)).also { it.start() }
+    }
+    single<SpottyFlySleepExtras> { SpottyFlyPhoneSleepExtras(get()) }
     single(createdAtStart = true) { spottyFlyCollection() }
     single { SpottyFlySwitch(get(), get(), get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Main), get()) }
     single(createdAtStart = true) {

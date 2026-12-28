@@ -24,6 +24,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlin.time.Clock
 import okio.FileSystem
 import okio.Path
 
@@ -36,7 +37,26 @@ internal data class Station(val name: String, val about: String, val url: String
 internal data class Show(val title: String, val author: String, val feed: String, val art: String = "")
 
 /** One thing to listen to: a podcast episode or a chapter of a book. */
-internal data class Episode(val title: String, val url: String, val seconds: Long, val date: String = "")
+internal data class Episode(
+    val title: String, val url: String, val seconds: Long, val date: String = "",
+    /** The chapters inside it, where it holds more than the one its name says. */
+    val marks: List<Mark> = emptyList(),
+)
+
+/** A chapter inside one file. */
+@Serializable
+internal data class Mark(val title: String, val startMs: Long, val endMs: Long)
+
+/** How the listener likes books and podcasts played. */
+@Serializable
+internal data class Listening(
+    val rewind: Boolean = true,
+    val backSeconds: Int = 15,
+    val forwardSeconds: Int = 30,
+    val fade: Boolean = true,
+    /** By book or podcast; one that isn't here plays at normal speed. */
+    val speeds: Map<String, Float> = emptyMap(),
+)
 
 internal data class Book(val id: String, val title: String, val author: String, val length: String, val art: String = "")
 
@@ -51,6 +71,8 @@ internal data class Origin(
     val art: String = "",
     /** The addresses of its episodes or chapters, in the order listed. */
     val urls: List<String> = emptyList(),
+    /** The chapters inside each file that has them, by its address. */
+    val marks: Map<String, List<Mark>> = emptyMap(),
 )
 
 /** How far into one episode or chapter the listening got. */
@@ -60,6 +82,8 @@ internal data class Place(
     val name: String,
     val positionMs: Long,
     val durationMs: Long,
+    /** When it was noted; none for places noted before this was kept. */
+    val at: Long = 0,
 ) {
     /** Near enough the end that it isn't worth going back to. */
     val finished get() = durationMs > 0 && positionMs >= durationMs - FINISHED_WITHIN_MS
@@ -79,6 +103,7 @@ internal data class Saved(
     /** Both newest first. */
     val origins: List<Origin> = emptyList(),
     val places: List<Place> = emptyList(),
+    val listening: Listening = Listening(),
 )
 
 private const val AGENT = "SpottyFly/1.0"
@@ -115,11 +140,41 @@ internal class SpottyFlyBroadcast(
 
     /** Something from [origin] is about to be played. */
     fun playing(origin: Origin) = keep(
-        _saved.value.let { s -> s.copy(origins = (listOf(origin) + s.origins.filter { it.id != origin.id }).take(MAX_ORIGINS)) }
+        _saved.value.let { s ->
+            // One played from the phone's own copy doesn't say what chapters are in it.
+            val marks = origin.marks.ifEmpty { s.origins.firstOrNull { it.id == origin.id }?.marks.orEmpty() }
+            s.copy(origins = (listOf(origin.copy(marks = marks)) + s.origins.filter { it.id != origin.id }).take(MAX_ORIGINS))
+        }
     )
 
+    /** The book or podcast [address] is part of, or null for anything else. */
+    fun originOf(address: String): Origin? = webAddress(address).let { url -> _saved.value.origins.firstOrNull { url in it.urls } }
+
+    fun address(of: String): String = webAddress(of)
+
+    fun listening(change: (Listening) -> Listening) = keep(_saved.value.copy(listening = change(_saved.value.listening)))
+
+    // Where the next file to start should start from, when the listener chose a spot in it.
+    private var aim: Pair<String, Long>? = null
+
+    fun aim(address: String, positionMs: Long) {
+        aim = webAddress(address) to positionMs
+    }
+
+    fun takeAim(address: String): Long? = aim?.takeIf { it.first == webAddress(address) }?.second?.also { aim = null }
+
+    /** The listener says they are done with the file at [address], which is [durationMs] long. */
+    fun finished(address: String, name: String, durationMs: Long) =
+        reached(address, name, durationMs.coerceAtLeast(1), durationMs.coerceAtLeast(1))
+
+    /** Forgets how far into these the listening got. */
+    fun startOver(addresses: List<String>) {
+        val urls = addresses.map(webAddress).toSet()
+        keep(_saved.value.copy(places = _saved.value.places.filter { it.url !in urls }))
+    }
+
     /** The player has reached [positionMs] of the episode or chapter at [url]. Anything else is ignored. */
-    fun reached(address: String, name: String, positionMs: Long, durationMs: Long) {
+    fun reached(address: String, name: String, positionMs: Long, durationMs: Long, at: Long = Clock.System.now().toEpochMilliseconds()) {
         val url = webAddress(address)
         val held = _saved.value
         val origin = held.origins.firstOrNull { url in it.urls } ?: return
@@ -127,7 +182,7 @@ internal class SpottyFlyBroadcast(
             held.copy(
                 // Most recently heard first, so that it leads "Continue listening".
                 origins = listOf(origin) + held.origins.filter { it.id != origin.id },
-                places = (listOf(Place(url, name, positionMs, durationMs)) + held.places.filter { it.url != url }).take(MAX_PLACES),
+                places = (listOf(Place(url, name, positionMs, durationMs, at)) + held.places.filter { it.url != url }).take(MAX_PLACES),
             )
         )
     }

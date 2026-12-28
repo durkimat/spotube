@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.layout.ContentScale
@@ -64,15 +65,18 @@ import spotube.composeapp.generated.resources.*
 private const val WING = "M0 0 C 24 -30 78 -58 122 -52 C 158 -46 162 -10 132 6 C 96 26 34 16 0 0 Z"
 
 /** SpottyFly's own note with wings: the same drawing as the launcher icon's one-colour layer. */
-private val OwnMark: ImageVector by lazy {
-    val ink = SolidColor(Color.White)
+private val OwnMark: ImageVector by lazy { ownMark(Color.White, Color.White.copy(alpha = 0.6f), Color.White.copy(alpha = 0.6f)) }
+
+/** [frame] is how much of the 512 square drawing is shown; under about 440 the wing tips are cut off. */
+private fun ownMark(note: Color, leftWing: Color, rightWing: Color, frame: Float = 320f): ImageVector {
+    val ink = SolidColor(note)
     // Framed on the drawing itself, without the margin a launcher icon needs.
-    ImageVector.Builder("SpottyFly", 24.dp, 24.dp, 320f, 320f).apply {
-        addGroup(translationX = -96f, translationY = -144f)
+    return ImageVector.Builder("SpottyFly", 24.dp, 24.dp, frame, frame).apply {
+        addGroup(translationX = frame / 2 - 256f, translationY = frame / 2 - 304f)
         addGroup(rotate = 8f, pivotX = 256f, pivotY = 312f)
-        for ((x, turn) in listOf(196f to 24f, 316f to -24f)) {
+        for ((x, turn, wing) in listOf(Triple(196f, 24f, leftWing), Triple(316f, -24f, rightWing))) {
             addGroup(rotate = turn, scaleX = if (x < 256f) -1.05f else 1.05f, scaleY = 1.05f, translationX = x, translationY = 290f)
-            addPath(addPathNodes(WING), fill = ink, fillAlpha = 0.6f)
+            addPath(addPathNodes(WING), fill = SolidColor(wing))
             clearGroup()
         }
         addPath(addPathNodes("M299 108 a12 12 0 0 1 24 0 L323 296 a12 12 0 0 1 -24 0 Z"), fill = ink)
@@ -81,6 +85,18 @@ private val OwnMark: ImageVector by lazy {
         clearGroup()
         clearGroup()
     }.build()
+}
+
+/** The app's icon in soft tints of the chosen accent colour, filling a round [modifier]. */
+@Composable
+internal fun SpottyFlyTintedMark(modifier: Modifier = Modifier) {
+    val accent = MillenniumTheme.colors.accent
+    val mark = remember(accent) {
+        ownMark(lerp(accent, Color.Black, 0.4f), lerp(accent, Color.White, 0.3f), accent, frame = 450f)
+    }
+    Box(modifier.background(lerp(accent, Color.White, 0.82f)), contentAlignment = Alignment.Center) {
+        Image(mark, null, Modifier.fillMaxSize(0.96f))
+    }
 }
 
 /** Stands for a file on this phone, which no source holds. */

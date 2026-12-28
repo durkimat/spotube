@@ -39,6 +39,9 @@ Never keep two of the same thing, unless each does something the other can't.
 - Home, Search categories, "For you" mixes from ListenBrainz.
 - Radio, podcasts and audiobooks (Audiobookshelf). Audiobookshelf is set up on the Plugins page as
   `AUDIOBOOKSHELF_PLUGIN` (never in `BUILT_IN_PLUGINS`), listed under Audiobooks (`SpottyFlyShelfScreen.kt`).
+- Spoken listening (`SpottyFlySpoken.kt`, `SpottyFlySpokenPlayer.kt`): chapters, skips, speed per book, rewind on
+  resume, sleep to the end of a chapter, fade out. Hooks: the sleep timer in `PlayerOptionsViewModel`
+  (`SpottyFlySleepExtras`) and `SpottyFlyPlayerBody`.
 - Casting to speakers (AirPlay, DLNA, Cast, Music Assistant), widgets.
 - HolyArrs (`SpottyFlyHolyArrs*.kt`): the listener's own library is a music source that isn't a plugin (`SpottyFlySupplier`
   with no plugin), first until moved, and liked songs, saved albums and failed downloads are requested from it. Shown
@@ -59,6 +62,8 @@ Never keep two of the same thing, unless each does something the other can't.
 - Upgrading over the last build keeps theme, playlists, downloads and history.
 - The app gets past its opening screen on many cold starts in a row.
 - Streaming, skipping, radio.
+- A book or episode is taken up where it was left, also after reopening the app, and the music after it plays at
+  normal speed.
 - A list page's play button pauses and resumes its own queue, also after a restart and while casting. Spotube's
   `CollectionPlaybackHelper` returns early for the queued list; ours resumes there (`resumeQueued`).
 - With the Offline mode switch on, and in airplane mode: downloaded songs play, others are skipped, nothing hangs.

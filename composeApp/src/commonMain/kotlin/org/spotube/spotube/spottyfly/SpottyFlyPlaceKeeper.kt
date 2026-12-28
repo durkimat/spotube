@@ -67,13 +67,20 @@ internal class SpottyFlyPlaceKeeper(
     }
 
     private suspend fun takeUp(url: String) {
-        // Read now: what is noted once it is playing may be the start.
-        val kept = broadcast.place(url)?.takeIf { !it.finished && it.positionMs > EARLY_MS } ?: return
+        // A spot the listener chose wins over the place kept, which is read now: what is noted once it is
+        // playing may be the start.
+        val chosen = broadcast.takeAim(url)
+        val target = chosen
+            ?: broadcast.place(url)?.takeIf { !it.finished && it.positionMs > EARLY_MS }
+                ?.let { rewound(it, broadcast.saved.value.listening.rewind) }
+            ?: return
         combine(player.durationFlow, player.playerStateFlow) { length, state ->
-            length.inWholeMilliseconds > kept.positionMs && state == PlayerState.PLAYING
+            // Gone to even while paused (after reopening the app, say), so the screen shows where the book is.
+            val ready = state == PlayerState.PLAYING || state == PlayerState.PAUSED || state == PlayerState.READY
+            length.inWholeMilliseconds > target && ready
         }.first { it }
-        if (abs(player.positionFlow.value.inWholeMilliseconds - kept.positionMs) > CLOSE_MS) {
-            player.seekTo(kept.positionMs.milliseconds)
+        if (chosen != null || abs(player.positionFlow.value.inWholeMilliseconds - target) > CLOSE_MS) {
+            player.seekTo(target.milliseconds)
         }
     }
 

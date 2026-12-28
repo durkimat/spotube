@@ -126,7 +126,7 @@ fun PlayerOptionDialogs(viewModel: PlayerOptionsViewModel) {
             remainingMs = uiState.sleepTimerRemainingMs,
             onMinutesChange = viewModel::updateSleepTimerMinutes,
             onStart = viewModel::startSleepTimer,
-            onEndOfSong = viewModel::sleepAtEndOfSong,
+            onEndOfSong = { viewModel.sleepAtEndOfSong() },
             onCancelTimer = viewModel::cancelSleepTimer,
             onDismiss = viewModel::dismissSleepTimerDialog)
     }

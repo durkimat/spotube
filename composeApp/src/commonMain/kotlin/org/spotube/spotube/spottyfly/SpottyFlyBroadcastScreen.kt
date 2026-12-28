@@ -102,9 +102,13 @@ private fun rememberResume(broadcast: SpottyFlyBroadcast): (Origin, List<Episode
     val scope = rememberCoroutineScope()
     return remember(queue, player) {
         { origin, list, at ->
-            val from = broadcast.place(list[at].url)?.takeIf { !it.finished }?.positionMs ?: 0
+            val kept = broadcast.place(list[at].url)?.takeIf { !it.finished }
+            val from = kept?.let { rewound(it, broadcast.saved.value.listening.rewind) } ?: 0
             val urls = list.map { it.url }
-            broadcast.playing(origin.copy(urls = if (origin.urls.containsAll(urls)) origin.urls else urls))
+            broadcast.playing(origin.copy(
+                urls = if (origin.urls.containsAll(urls)) origin.urls else urls,
+                marks = list.filter { it.marks.isNotEmpty() }.associate { it.url to it.marks },
+            ))
             scope.launch {
                 queue.load(list.map { entry(it.title, origin.by, origin.title, saving.playAddress(it.url), it.seconds, origin.art) }, autoPlay = true, startPosition = at)
                 if (from > 0) {
