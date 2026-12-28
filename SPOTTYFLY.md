@@ -49,6 +49,8 @@ Never keep two of the same thing, unless each does something the other can't.
 
 ## Must keep working
 
+- A song heard with no connection is scrobbled once back online, with the time it was heard
+  (`SpottyFlyListens`, which `ScrobbleManager` hands each listen to).
 - Upgrading over the last build keeps theme, playlists, downloads and history.
 - The app gets past its opening screen on many cold starts in a row.
 - Streaming, skipping, radio.

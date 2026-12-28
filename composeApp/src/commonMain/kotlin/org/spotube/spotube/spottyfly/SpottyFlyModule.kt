@@ -113,6 +113,16 @@ val spottyFlyModule = module {
         ).also { it.start() }
     }
     single { SpottyFlyBackupServices(get()) }
+    single(createdAtStart = true) {
+        val network = get<NetworkMonitor>()
+        SpottyFlyListens(
+            "${get<Paths>().getApplicationDataDirPath()}/spottyfly/unsent_listens.json".toPath(),
+            online = { network.isOnline },
+            status = network.status,
+            plugin = get<org.spotube.spotube.modules.plugin.ScrobblePluginSource>().selectedScrobblePlugin,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        ).also { it.start() }
+    }
     single {
         val database = get<Database>()
         SpottyFlyForYou(

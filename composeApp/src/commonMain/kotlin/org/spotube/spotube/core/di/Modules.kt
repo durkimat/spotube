@@ -507,7 +507,7 @@ val sharedModules = module {
     }
 
     // Scrobbling
-    single { ScrobbleManager(get(), get(), get()) } withOptions { createdAtStart() }
+    single { ScrobbleManager(get(), get(), get(), later = getOrNull()) } withOptions { createdAtStart() }
 
     factory { (tag: String?) ->
         if (tag != null) {

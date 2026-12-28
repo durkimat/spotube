@@ -52,7 +52,9 @@ class ScrobbleManager(
     private val audioPlayer: AudioPlayerInterface,
     private val audioPlayerQueue: AudioPlayerQueue,
     private val scrobblePluginSource: ScrobblePluginSource,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)) : KoinComponent {
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    /** SpottyFly: keeps listens until the service takes them. */
+    private val later: org.spotube.spotube.spottyfly.SpottyFlyListens? = null) : KoinComponent {
 
     private val logger by injectLogger<ScrobbleManager>()
 
@@ -142,6 +144,8 @@ class ScrobbleManager(
 
     private suspend fun submitScrobble(track: ScrobbleTrack) {
         val plugin = scrobblePluginSource.selectedScrobblePlugin.value ?: return
+        // SpottyFly: saved first, so one that can't be sent now goes later.
+        later?.let { return it.add(plugin.pluginId, track) }
         try {
             plugin.use { scrobbleAPI.scrobble(track) }
             logger.d { "Scrobbled \"${track.trackName}\" by ${track.artistName} via ${plugin.pluginId}" }
