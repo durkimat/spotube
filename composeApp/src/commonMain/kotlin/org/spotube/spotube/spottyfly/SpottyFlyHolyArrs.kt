@@ -31,12 +31,14 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.head
 import io.ktor.server.routing.routing
 import io.ktor.utils.io.copyTo
+import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -160,6 +162,9 @@ internal class SpottyFlyHolyArrs(
     private class Shelf(val albums: List<HolyAlbum>, val at: Long, val tracks: MutableMap<Int, List<HolyTrack>> = HashMap())
     private val shelves = HashMap<Int, Shelf>()
     private val shelving = Mutex()
+
+    /** What the files HolyArrs leaves unnamed turned out to be, by artist and file number. */
+    private val sniffed = MutableStateFlow<Map<String, String>>(emptyMap())
 
     private var port = preferredPort
     private var serving = false
@@ -365,7 +370,7 @@ internal class SpottyFlyHolyArrs(
             header(API_KEY, account.apiKey)
             timeout { requestTimeoutMillis = LOCAL_MILLIS }
         }.execute { response ->
-            val type = audioType(response)
+            val type = audioType(response) ?: if (response.status.isSuccess()) sniff(artist, file, response, song) else null
             if (!response.status.isSuccess() || type == null) {
                 log.i { "[Resolve ${song.id}] HolyArrs file $file can't be played: ${response.status.value} ${response.contentType()}" }
                 return@execute null
@@ -383,6 +388,38 @@ internal class SpottyFlyHolyArrs(
     } catch (e: Exception) {
         lost(e)
         null
+    }
+
+    /** The kind of a file that neither its type nor its name gives away, told by how it begins. */
+    private suspend fun sniff(artist: Int, file: Int, head: HttpResponse, song: MetadataTrack): String? {
+        if (head.contentType()?.match(ContentType.Application.OctetStream) != true) return null
+        sniffed.value["$artist/$file"]?.let { return it }
+        val account = _account.value
+        val start = client.prepareRequest("${account.server}/api/v1/titles/$artist/files/$file/save") {
+            header(API_KEY, account.apiKey)
+            header(HttpHeaders.Range, "bytes=0-${SNIFF_BYTES - 1}")
+            timeout { requestTimeoutMillis = LOCAL_MILLIS }
+        }.execute { response ->
+            val bytes = ByteArray(SNIFF_BYTES)
+            // Never more than these, whether or not the range was honoured.
+            val body = response.bodyAsChannel()
+            var read = 0
+            while (response.status.isSuccess() && read < bytes.size) {
+                val more = body.readAvailable(bytes, read, bytes.size - read)
+                if (more < 0) break
+                read += more
+            }
+            bytes.copyOf(read)
+        }
+        val type = sniffedType(start)
+        if (type == null) {
+            val named = head.headers[HttpHeaders.ContentDisposition]
+            log.i {
+                "[Resolve ${song.id}] HolyArrs file $file is of an unknown kind: name ends '${named?.let(::ending) ?: "(none sent)"}', " +
+                    "begins ${start.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }}"
+            }
+        } else sniffed.update { it + ("$artist/$file" to type) }
+        return type
     }
 
     // ---- Asking for what it doesn't hold
@@ -689,7 +726,8 @@ internal class SpottyFlyHolyArrs(
                 response.headers[name]?.let { call.response.header(name, it) }
             }
             // Some kinds of music file come unnamed, and a download would turn those away.
-            val type = audioType(response)?.let(ContentType::parse) ?: response.contentType()
+            val type = (audioType(response) ?: sniffed.value["$artist/$file"])?.let(ContentType::parse)
+                ?: response.contentType()
             if (how == HttpMethod.Head) {
                 response.contentLength()?.let { call.response.header(HttpHeaders.ContentLength, it.toString()) }
                 type?.let { call.response.header(HttpHeaders.ContentType, it.toString()) }
@@ -739,6 +777,7 @@ internal class SpottyFlyHolyArrs(
         const val LOCAL_MILLIS = 6_000L
         /** All a song may be held up for, on its way to being played. */
         const val FIND_MILLIS = 3_000L
+        const val SNIFF_BYTES = 16
         const val SHELF_MILLIS = 10 * 60_000L
         const val BUSY_MILLIS = 60_000L
         const val IDLE_MILLIS = 5 * 60_000L
@@ -767,13 +806,34 @@ private fun audioType(response: HttpResponse): String? {
     if (type.startsWith("audio/")) return plainType(type)
     if (type != "application/octet-stream") return null
     val named = response.headers[HttpHeaders.ContentDisposition].orEmpty()
-    return when (named.trimEnd(' ', '"', ';').substringAfterLast('.').lowercase()) {
+    return when (ending(named)) {
         "ogg", "oga", "opus" -> "audio/ogg"
         "wav" -> "audio/wav"
         "aac" -> "audio/aac"
         "flac" -> "audio/flac"
         "mp3" -> "audio/mpeg"
         "m4a" -> "audio/mp4"
+        else -> null
+    }
+}
+
+private fun ending(disposition: String) =
+    disposition.trimEnd(' ', '"', ';').substringAfterLast('.', "").lowercase().take(8)
+
+/** What a file that begins like [start] is, for the kinds this phone can play. */
+internal fun sniffedType(start: ByteArray): String? {
+    fun at(from: Int, mark: String) =
+        start.size >= from + mark.length && mark.indices.all { start[from + it] == mark[it].code.toByte() }
+    fun byte(at: Int) = start.getOrNull(at)?.toInt()?.and(0xff) ?: -1
+    return when {
+        at(0, "fLaC") -> "audio/flac"
+        at(0, "OggS") -> "audio/ogg"
+        at(0, "RIFF") && at(8, "WAVE") -> "audio/wav"
+        at(4, "ftyp") -> "audio/mp4"
+        at(0, "ID3") -> "audio/mpeg"
+        // A frame of AAC, or one of MP3, with no tag in front.
+        byte(0) == 0xff && byte(1) and 0xf6 == 0xf0 -> "audio/aac"
+        byte(0) == 0xff && byte(1) and 0xe6 == 0xe2 -> "audio/mpeg"
         else -> null
     }
 }

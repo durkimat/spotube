@@ -48,7 +48,7 @@ Never keep two of the same thing, unless each does something the other can't.
   only when switched on under Library sources (`placeHolyArrs`, `libraryOrder`). Requests: Library > Albums > Requested. Ids
   there start with `holyarrs:` and must never be sent to a service (`ofHolyArrs`, checked in the repositories).
   A song picked from its list whose cached copy came from elsewhere is fetched again once HolyArrs can supply it
-  (`isCachedElsewhere`). HolyArrs names only FLAC, MP3 and M4A; other kinds are told by their file names.
+  (`isCachedElsewhere`). HolyArrs names only FLAC, MP3 and M4A; other kinds are told by their file names, or failing that by their first bytes (`sniffedType`).
 - Lyrics sources and saved lyrics, equaliser, sleep timer.
 - Full backup and restore.
 

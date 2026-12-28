@@ -258,6 +258,28 @@ class SpottyFlyHolyArrsTest {
     }
 
     @Test
+    fun `a file whose name gives nothing away is told by how it begins`() = run { holyArrs ->
+        library.kind = ContentType.Application.OctetStream
+        library.named = "attachment; filename=\"01 Tune\""
+        assertNull(holyArrs.find(song("Tune", "First", 200_000)))
+        "fLaC".encodeToByteArray().copyInto(library.sound)
+        val found = assertNotNull(holyArrs.find(song("Tune", "First", 200_000)))
+        assertEquals("flac", found.copy.codec)
+        assertEquals("audio/flac", client.get(found.url).headers["Content-Type"])
+    }
+
+    @Test
+    fun `files are known by their first bytes`() {
+        fun of(vararg bytes: Int) = sniffedType(ByteArray(bytes.size) { bytes[it].toByte() })
+        assertEquals("audio/mpeg", of(0xff, 0xfb, 0x90, 0))
+        assertEquals("audio/aac", of(0xff, 0xf1, 0x50, 0))
+        assertEquals("audio/mp4", sniffedType("\u0000\u0000\u0000 ftypM4A ".encodeToByteArray()))
+        // Windows Media, which this phone can't play.
+        assertNull(of(0x30, 0x26, 0xb2, 0x75))
+        assertNull(of())
+    }
+
+    @Test
     fun `ids given to its songs say where they are`() {
         assertEquals(null, holyPlace("holyarrs:album:3"))
         assertEquals(null, holyPlace("4uLU6hMCjMI75M1A2tKUQC"))
