@@ -23,6 +23,7 @@ import dev.chrisbanes.haze.hazeSource
 import org.spotube.spotube.spottyfly.GlassArea
 import org.spotube.spotube.spottyfly.glassOn
 import org.spotube.spotube.spottyfly.SpottyFlyPageBar
+import org.spotube.spotube.spottyfly.rememberCollectionPlayButton
 import org.spotube.spotube.spottyfly.spottyFlyOffline
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.spottyfly.SpottyFlyCollectionHeader
@@ -78,7 +79,8 @@ fun CollectionView(
     onPlay: () -> Unit,
     onShufflePlay: () -> Unit,
     onAddToQueue: () -> Unit,
-    isPlaying: Boolean = false,
+    /** SpottyFly: whether the queue came from this list, playing or not. */
+    isCurrent: Boolean = false,
     isFollowing: Boolean = false,
     isFollowLoading: Boolean = false,
     isPlayLoading: Boolean = false,
@@ -116,6 +118,8 @@ fun CollectionView(
     footerContent: (@Composable () -> Unit)? = null,
     trailingContent: @Composable () -> Unit = {}) {
     val listState = rememberLazyListState()
+    // SpottyFly: the play button pauses and resumes what it started.
+    val button = rememberCollectionPlayButton(isCurrent, onPlay)
     val isCollapsed by remember {
         derivedStateOf {
             listState.firstVisibleItemIndex > 0 ||
@@ -141,12 +145,12 @@ fun CollectionView(
             actions = if (isCollapsed && !isJamGuest) {
                 {
                     MillenniumIconButton(
-                        onClick = onPlay,
+                        onClick = button.onClick,
                         loading = isPlayLoading,
                         style = MillenniumIconButtonStyle.Quiet) {
                         AppIcon(
-                            imageVector = if (isPlaying) Iconsax.IconsaxPauseCircle else Iconsax.IconsaxPlayCircle2,
-                            contentDescription = if (isPlaying) stringResource(Res.string.player_pause_content_description) else stringResource(Res.string.player_play_content_description))
+                            imageVector = if (button.playing) Iconsax.IconsaxPauseCircle else Iconsax.IconsaxPlayCircle2,
+                            contentDescription = if (button.playing) stringResource(Res.string.player_pause_content_description) else stringResource(Res.string.player_play_content_description))
                     }
                 }
             } else {
@@ -178,10 +182,10 @@ fun CollectionView(
                                 ownerName = ownerName.ifBlank { stringResource(Res.string.common_unknown) },
                                 ownerImageURL = ownerImageURL,
                                 onOwnerClick = onOwnerClick,
-                                onPlay = onPlay,
+                                onPlay = button.onClick,
                                 onShufflePlay = onShufflePlay,
                                 onAddToQueue = onAddToQueue,
-                                isPlaying = isPlaying,
+                                isPlaying = button.playing,
                                 isFollowing = isFollowing,
                                 isFollowLoading = isFollowLoading,
                                 isPlayLoading = isPlayLoading,
@@ -197,7 +201,7 @@ fun CollectionView(
                     } else if (LocalSpottyFly.current != null) {
                         SpottyFlyCollectionHeader(
                             title, description, imageURL, imageResource, ownerName, ownerImageURL, onOwnerClick,
-                            onPlay, onShufflePlay, onAddToQueue, isPlaying, isFollowing, isFollowLoading,
+                            button.onClick, onShufflePlay, onAddToQueue, button.playing, isFollowing, isFollowLoading,
                             onFollowClick, showFollowButton, onEdit, isJamGuest,
                             tracks, onAddSongs)
                     } else {
@@ -209,10 +213,10 @@ fun CollectionView(
                             ownerName = ownerName,
                             ownerImageURL = ownerImageURL,
                             onOwnerClick = onOwnerClick,
-                            onPlay = onPlay,
+                            onPlay = button.onClick,
                             onShufflePlay = onShufflePlay,
                             onAddToQueue = onAddToQueue,
-                            isPlaying = isPlaying,
+                            isPlaying = button.playing,
                             isFollowing = isFollowing,
                             isFollowLoading = isFollowLoading,
                             isPlayLoading = isPlayLoading,
@@ -254,8 +258,8 @@ fun CollectionView(
         if (spottyFly) SpottyFlyPageBar(
             title = title.takeIf { isCollapsed }.orEmpty(),
             solid = isCollapsed,
-            playing = isPlaying,
-            onPlay = onPlay.takeIf { isCollapsed && !isJamGuest },
+            playing = button.playing,
+            onPlay = button.onClick.takeIf { isCollapsed && !isJamGuest },
             behind = behindBar,
         )
         trailingContent()

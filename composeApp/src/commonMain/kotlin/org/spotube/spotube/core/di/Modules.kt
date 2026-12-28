@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.core.di
 
+import org.spotube.spotube.spottyfly.resumeQueued
 import kotlin.time.Duration.Companion.seconds
 import org.spotube.spotube.core.network.connectivity.NetworkMonitor
 import org.spotube.spotube.core.offline.OfflineSnapshots
@@ -412,7 +413,8 @@ val sharedModules = module {
             artistRepository = get(),
             audioPlayerQueue = get(),
             blacklistRepository = get(),
-            trackPreloader = get())
+            trackPreloader = get(),
+            resume = resumeQueued(get(), getOrNull()))
     }
     singleOf(::MatchedTracksRepository) { bind<TrackSourceRepository>() }
     single {

@@ -99,6 +99,9 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
         }
     }
 
+    val queued by queue.currentCollectionEntryFlow.collectAsState()
+    val button = rememberCollectionPlayButton((queued as? QueueCollectionEntry.Playlist)?.id == id) { play(0) }
+
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 16.dp)) {
         item {
             SpottyFlyPageBar(playlist?.name.orEmpty(), solid = true, playing = false, onPlay = null)
@@ -116,7 +119,11 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(stringResource(Res.string.spottyfly_play), false) { play(0) }
+                    FilterChip(
+                        stringResource(if (button.playing) Res.string.player_pause_content_description else Res.string.spottyfly_play),
+                        false,
+                        button.onClick,
+                    )
                     FilterChip(stringResource(Res.string.spottyfly_shuffle), false) { play(0, shuffle = true) }
                     FilterChip(
                         stringResource(if (downloading) Res.string.spottyfly_download_remove else Res.string.spottyfly_download_all),

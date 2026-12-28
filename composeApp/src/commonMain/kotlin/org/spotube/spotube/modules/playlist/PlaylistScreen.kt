@@ -121,8 +121,6 @@ fun PlaylistScreen(
     val spottyFly = LocalSpottyFly.current != null
     val isOwner = !spottyFly && currentUserId != null && playlist?.owner?.id == currentUserId
     val artworkUrl = playlist?.thumbnails?.firstOrNull()?.url.orEmpty()
-    val isPlaying = currentCollectionEntry?.id == playlistId &&
-        playerState == PlayerState.PLAYING
 
     val errorMessage = (state as? PlaylistScreenState.Error)?.message
     val isLoading = state is PlaylistScreenState.Loading && (dataState == null || dataState.tracks.isEmpty())
@@ -163,7 +161,7 @@ fun PlaylistScreen(
         onPlay = viewModel::playPlaylist,
         onShufflePlay = viewModel::shufflePlayPlaylist,
         onAddToQueue = viewModel::addPlaylistToQueue,
-        isPlaying = isPlaying,
+        isCurrent = currentCollectionEntry?.id == playlistId,
         isFollowing = savedPlaylistIds.contains(playlistId),
         isFollowLoading = dataState?.isSaving == true,
         onFollowClick = viewModel::toggleSavedPlaylist,

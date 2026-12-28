@@ -113,6 +113,8 @@ replace the old line.
 
 ## Playing and casting
 
+- A list page's play button plays, pauses and resumes what it started. A request to play from anywhere else
+  may resume, but never pauses.
 - A new song choice must replace the old one, and the screen must never claim to play something it isn't.
 - Cast to AirPlay, DLNA, Google Cast and Music Assistant. Ask each device what formats it takes, transcode where
   needed, start at the best quality and step down quietly on errors.

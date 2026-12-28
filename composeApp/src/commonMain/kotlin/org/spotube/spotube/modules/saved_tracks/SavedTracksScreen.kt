@@ -59,8 +59,6 @@ fun SavedTracksScreen(
     val showAddToPlaylistPicker by viewModel.showAddToPlaylistPicker.collectAsStateWithLifecycle()
 
     val dataState = state as? SavedTracksScreenState.Data
-    val isPlaying = currentCollectionEntry is QueueCollectionEntry.SavedTracks &&
-        playerState == PlayerState.PLAYING
 
     val errorMessage = (state as? SavedTracksScreenState.Error)?.message
     val isLoading = state is SavedTracksScreenState.Loading && (dataState == null || dataState.tracks.isEmpty())
@@ -79,7 +77,7 @@ fun SavedTracksScreen(
         onPlay = viewModel::playSavedTracks,
         onShufflePlay = viewModel::shufflePlaySavedTracks,
         onAddToQueue = viewModel::addSavedTracksToQueue,
-        isPlaying = isPlaying,
+        isCurrent = currentCollectionEntry is QueueCollectionEntry.SavedTracks,
         isFollowing = false,
         onFollowClick = {},
         showFollowButton = false,

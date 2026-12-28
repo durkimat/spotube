@@ -57,6 +57,8 @@ Never keep two of the same thing, unless each does something the other can't.
 - Upgrading over the last build keeps theme, playlists, downloads and history.
 - The app gets past its opening screen on many cold starts in a row.
 - Streaming, skipping, radio.
+- A list page's play button pauses and resumes its own queue, also after a restart and while casting. Spotube's
+  `CollectionPlaybackHelper` returns early for the queued list; ours resumes there (`resumeQueued`).
 - With the Offline mode switch on, and in airplane mode: downloaded songs play, others are skipped, nothing hangs.
 - Back up, uninstall, restore.
 - A downloaded song starts at once when the phone is online but the server can't be reached.

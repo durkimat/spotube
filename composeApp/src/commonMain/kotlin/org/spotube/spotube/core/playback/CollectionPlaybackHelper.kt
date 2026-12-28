@@ -39,9 +39,11 @@ class CollectionPlaybackHelper(
     private val artistRepository: ArtistRepository,
     private val audioPlayerQueue: AudioPlayerQueue,
     private val blacklistRepository: BlacklistRepository,
-    private val trackPreloader: TrackPreloader? = null) {
+    private val trackPreloader: TrackPreloader? = null,
+    /** SpottyFly: carries on with what is queued, if it is paused. It must never pause. */
+    private val resume: suspend () -> Unit = {}) {
     suspend fun playAlbum(albumId: String, shuffle: Boolean = false) {
-        if (!shuffle && audioPlayerQueue.isAlbumPlaying(albumId)) return
+        if (!shuffle && audioPlayerQueue.isAlbumPlaying(albumId)) return resume()
         playPaginatedCollection(
             collectionEntry = QueueCollectionEntry.Album(albumId),
             shuffle = shuffle,
@@ -67,7 +69,7 @@ class CollectionPlaybackHelper(
     }
 
     suspend fun playPlaylist(playlistId: String, shuffle: Boolean = false) {
-        if (!shuffle && audioPlayerQueue.isPlaylistPlaying(playlistId)) return
+        if (!shuffle && audioPlayerQueue.isPlaylistPlaying(playlistId)) return resume()
         playPaginatedCollection(
             collectionEntry = QueueCollectionEntry.Playlist(playlistId),
             shuffle = shuffle,
@@ -93,7 +95,7 @@ class CollectionPlaybackHelper(
     }
 
     suspend fun playSavedTracks(shuffle: Boolean = false) {
-        if (!shuffle && audioPlayerQueue.isSavedTracksPlaying()) return
+        if (!shuffle && audioPlayerQueue.isSavedTracksPlaying()) return resume()
         playPaginatedCollection(
             collectionEntry = QueueCollectionEntry.SavedTracks,
             shuffle = shuffle,

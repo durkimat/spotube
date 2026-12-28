@@ -71,8 +71,6 @@ fun AlbumScreen(
     val ownerImageURL = album?.artists?.firstOrNull()?.thumbnails?.firstOrNull()?.url
     val firstArtistId = album?.artists?.firstOrNull()?.id
     val artworkUrl = album?.thumbnails?.firstOrNull()?.url.orEmpty()
-    val isAlbumPlaying = currentCollectionEntry?.id == albumId &&
-        playerState == PlayerState.PLAYING
 
     val errorMessage = (state as? AlbumScreenState.Error)?.message
     val isLoading = state is AlbumScreenState.Loading && (dataState == null || dataState.tracks.isEmpty())
@@ -104,7 +102,7 @@ fun AlbumScreen(
         onPlay = viewModel::playAlbum,
         onShufflePlay = viewModel::shufflePlayAlbum,
         onAddToQueue = viewModel::addAlbumToQueue,
-        isPlaying = isAlbumPlaying,
+        isCurrent = currentCollectionEntry?.id == albumId,
         isFollowing = savedAlbumIds.contains(albumId),
         isFollowLoading = dataState?.isSaving == true,
         onFollowClick = viewModel::toggleSavedAlbum,
