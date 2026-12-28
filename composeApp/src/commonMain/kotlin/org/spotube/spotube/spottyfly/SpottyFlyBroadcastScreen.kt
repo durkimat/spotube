@@ -201,7 +201,12 @@ private fun RadioTab(broadcast: SpottyFlyBroadcast = koinInject()) {
     val dial = saved.stations.ifEmpty { shown.take(20) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 24.dp)) {
-        item { TunerDial(dial, playing?.url) { tune(it) } }
+        item {
+            // The dial says whose stations it holds: it isn't obvious otherwise.
+            val label = if (saved.stations.isEmpty()) Res.string.spottyfly_broadcast_dial_popular
+            else Res.string.spottyfly_broadcast_dial_favourites
+            TunerDial(dial, stringResource(label), playing?.url) { tune(it) }
+        }
         item {
             MillenniumTextField(
                 state = field,
@@ -236,7 +241,7 @@ private fun RadioTab(broadcast: SpottyFlyBroadcast = koinInject()) {
  */
 @OptIn(FlowPreview::class)
 @Composable
-private fun TunerDial(stations: List<Station>, playing: String?, onTune: (Station) -> Unit) {
+private fun TunerDial(stations: List<Station>, label: String, playing: String?, onTune: (Station) -> Unit) {
     if (stations.isEmpty()) return
     val colors = MillenniumTheme.colors
     val state = rememberLazyListState()
@@ -308,6 +313,7 @@ private fun TunerDial(stations: List<Station>, playing: String?, onTune: (Statio
                 }
             }
         }
+        Words(label, 11, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), color = colors.muted, weight = FontWeight.Bold)
         // The needle.
         Box(Modifier.align(Alignment.TopCenter).padding(top = 6.dp).width(3.dp).height(40.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFFF453A)))
     }

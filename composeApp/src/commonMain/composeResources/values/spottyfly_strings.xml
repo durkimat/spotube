@@ -16,6 +16,8 @@
     <string name="spottyfly_broadcast_radio">Live radio</string>
     <string name="spottyfly_broadcast_podcasts">Podcasts</string>
     <string name="spottyfly_broadcast_books">Audiobooks</string>
+    <string name="spottyfly_broadcast_dial_favourites">Favourites</string>
+    <string name="spottyfly_broadcast_dial_popular">Popular stations</string>
     <string name="spottyfly_broadcast_search_stations">Search stations</string>
     <string name="spottyfly_broadcast_search_podcasts">Search podcasts</string>
     <string name="spottyfly_broadcast_search_books">Start of a book\u2019s title</string>

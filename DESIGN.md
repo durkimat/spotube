@@ -100,6 +100,7 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
   hearing, dated when heard. Never just for being heard, which would misrepresent their taste.
 - A live station has no length, so no progress bar anywhere.
 - The small player shows the station's picture, else the recognised song's artwork, else the music note.
+- The tuning dial is labelled: "Favourites", or "Popular stations" until there are some.
 - The radio player fits on one screen: its picture shrinks so that no control needs scrolling to.
 - A heart belongs to the name it sits beside. Beside a station's name (small player, top of the radio player) it
   keeps the station among your stations, as in the station list; beside a song it likes the song.
