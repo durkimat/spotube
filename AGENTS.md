@@ -1,5 +1,8 @@
 # AGENTS
 
+This is SpottyFly, a fork of Spotube. Before changing anything, read [DESIGN.md](DESIGN.md) (what the owner wants and
+why) and [SPOTTYFLY.md](SPOTTYFLY.md) (what we built and what must keep working).
+
 ## Repo shape (KMP + modules)
 - Gradle multi-module: `:composeApp` (main app), `:plugin_interfaces` (plugin API contracts), `:js_plugin_example` (Zipline JS plugin template).
 - `:composeApp` uses custom KMP source sets (`mobileMain`, `androidJvmMain`) with explicit `dependsOn`; Gradle prints "Default Kotlin Hierarchy Template Not Applied Correctly" warning. Treat as known/expected.
