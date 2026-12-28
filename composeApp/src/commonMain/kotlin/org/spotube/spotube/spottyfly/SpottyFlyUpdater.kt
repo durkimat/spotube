@@ -26,7 +26,7 @@ import okio.buffer
 import okio.use
 
 /** This build's number. Raise it for every release; the release is tagged "test-<number>". */
-const val SPOTTYFLY_BUILD = 56
+const val SPOTTYFLY_BUILD = 57
 
 internal const val SPOTTYFLY_RELEASES = "https://api.github.com/repos/durkimat/spottyfly-builds/releases/latest"
 

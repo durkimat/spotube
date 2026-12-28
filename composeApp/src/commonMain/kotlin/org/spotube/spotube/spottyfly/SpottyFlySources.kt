@@ -335,6 +335,12 @@ class SpottyFlySources(
         fileSystem.write(file) { writeUtf8(cached.entries.joinToString("\n") { "${it.key} ${it.value.name}" }) }
     }
 
+    /** Whether a cached copy from elsewhere may be dropped for [owned], the listener's own file. */
+    fun mayReplace(trackId: String, owned: SpottyFlyCopy): Boolean = mayRefetch() &&
+        kotlinx.atomicfu.locks.synchronized(lock) { choices[trackId] }.let { it == null || it == HOLYARRS_ID } &&
+        // With Data saver a large file waits for the others, so it is no reason to drop theirs.
+        spottyFlyOwnRank(owned, levelFor(false)).tier == 0
+
     /** True if the cached copy of this song was fetched at a lower level than now wanted. */
     fun isCachedBelow(trackId: String): Boolean {
         if (!mayRefetch()) return false

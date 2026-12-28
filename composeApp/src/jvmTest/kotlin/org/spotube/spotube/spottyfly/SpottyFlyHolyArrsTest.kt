@@ -96,6 +96,9 @@ class SpottyFlyHolyArrsTest {
         var limit = false
         var down = false
         val sound = ByteArray(1_000) { it.toByte() }
+        /** How a file is described; HolyArrs sends the kinds it has no name for as plain bytes. */
+        var kind = ContentType("audio", "flac")
+        var named: String? = null
 
         private suspend fun ApplicationCall.json(text: String) {
             if (down) return respond(HttpStatusCode.ServiceUnavailable)
@@ -145,16 +148,18 @@ class SpottyFlyHolyArrsTest {
                 val file: suspend (ApplicationCall) -> Unit = file@{ call ->
                     if (call.request.headers["X-Api-Key"] != "right") return@file call.respond(HttpStatusCode.Unauthorized)
                     val from = call.request.headers["Range"]?.removePrefix("bytes=")?.substringBefore('-')?.toInt() ?: 0
+                    named?.let { call.response.headers.append("Content-Disposition", it) }
                     call.respondBytes(
-                        sound.copyOfRange(from, sound.size), ContentType("audio", "flac"),
+                        sound.copyOfRange(from, sound.size), kind,
                         if (from > 0) HttpStatusCode.PartialContent else HttpStatusCode.OK,
                     )
                 }
                 get("/api/v1/titles/5/files/{id}/save") { file(call) }
                 head("/api/v1/titles/5/files/{id}/save") {
                     if (call.request.headers["X-Api-Key"] != "right") return@head call.respond(HttpStatusCode.Unauthorized)
+                    named?.let { call.response.headers.append("Content-Disposition", it) }
                     call.respond(object : OutgoingContent.NoContent() {
-                        override val contentType = ContentType("audio", "flac")
+                        override val contentType = kind
                         override val contentLength = sound.size.toLong()
                     })
                 }
@@ -194,6 +199,8 @@ class SpottyFlyHolyArrsTest {
         assertEquals("flac", found.copy.codec)
         assertEquals(HOLYARRS_ID, found.copy.pluginId)
         assertTrue(found.copy.lossless)
+        // What a cached copy is held against, to know whose it is.
+        assertEquals(1_000, found.bytes)
         assertTrue("right" !in found.url)
         assertEquals(1_000, client.get(found.url).bodyAsBytes().size)
         val part = client.get(found.url) { header("Range", "bytes=900-") }
@@ -234,6 +241,20 @@ class SpottyFlyHolyArrsTest {
         shelf.sync(force = true)
         assertEquals(2, shelf.current()!!.albums.size)
         assertEquals(2, SpottyFlyCollection(dir / "shelf", { listOf(HOLYARRS_ID) }, { null }, scope).current()!!.albums.size)
+    }
+
+    @Test
+    fun `a file HolyArrs has no type for is told by its name`() = run { holyArrs ->
+        library.kind = ContentType.Application.OctetStream
+        library.named = "attachment; filename=\"01 Tune.ogg\""
+        val found = assertNotNull(holyArrs.find(song("Tune", "First", 200_000)))
+        assertEquals("ogg", found.container)
+        assertEquals("audio/ogg", client.get(found.url).headers["Content-Type"])
+        // A name with other letters than plain ones is written another way.
+        library.named = "attachment; filename*=utf-8''01%20T%C3%BCne.opus"
+        assertEquals("ogg", assertNotNull(holyArrs.find(song("Tune", "First", 200_000))).container)
+        library.named = "attachment; filename=\"01 Tune.wma\""
+        assertNull(holyArrs.find(song("Tune", "First", 200_000)))
     }
 
     @Test

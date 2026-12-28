@@ -130,8 +130,11 @@ internal class StreamProxy(
 
         // SpottyFly: fetch again if better is now wanted, but never swap files part way through one.
         val range = call.request.headers[HttpHeaders.Range]
-        if ((range == null || range.startsWith("bytes=0-")) && streamingUrlRepository.isCachedBelowWanted(trackId)) {
-            cacheManager.invalidateCacheEntry(trackId)
+        if (range == null || range.startsWith("bytes=0-")) {
+            val cached = cacheManager.findCachedEntry(trackId)?.second
+            if (streamingUrlRepository.isCachedBelowWanted(trackId) ||
+                cached != null && streamingUrlRepository.isCachedElsewhere(trackId, cached.sizeBytes)
+            ) cacheManager.invalidateCacheEntry(trackId)
         }
 
         if (isCachingEnabled()) {

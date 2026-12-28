@@ -47,6 +47,8 @@ Never keep two of the same thing, unless each does something the other can't.
   Its library is shown in Library > HolyArrs from `SpottyFlyCollection.shelf`, and joined to the listener's own
   only when switched on under Library sources (`placeHolyArrs`, `libraryOrder`). Requests: Library > Albums > Requested. Ids
   there start with `holyarrs:` and must never be sent to a service (`ofHolyArrs`, checked in the repositories).
+  A song picked from its list whose cached copy came from elsewhere is fetched again once HolyArrs can supply it
+  (`isCachedElsewhere`). HolyArrs names only FLAC, MP3 and M4A; other kinds are told by their file names.
 - Lyrics sources and saved lyrics, equaliser, sleep timer.
 - Full backup and restore.
 

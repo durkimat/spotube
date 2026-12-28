@@ -12,6 +12,7 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
@@ -113,7 +114,7 @@ internal data class HolyWish(
 )
 
 /** A song's file in the HolyArrs library, ready to be played. */
-class SpottyFlyOwnedSong(val url: String, val copy: SpottyFlyCopy, val container: String)
+class SpottyFlyOwnedSong(val url: String, val copy: SpottyFlyCopy, val container: String, val bytes: Long = 0)
 
 private const val HOLY_PORT = 14791
 
@@ -266,8 +267,11 @@ internal class SpottyFlyHolyArrs(
      * is known without asking, and nothing is asked while HolyArrs is out of reach.
      */
     suspend fun find(song: MetadataTrack): SpottyFlyOwnedSong? {
-        if (!_account.value.ready || !_reachable.value || !online()) return null
         val place = holyPlace(song.id)
+        if (!_account.value.ready || !_reachable.value || !online()) {
+            if (place != null) log.i { "[Resolve ${song.id}] HolyArrs not asked: out of reach" }
+            return null
+        }
         if (place == null && song.artists.none { holyArtist(it.name) in artists }) return null
         var answered = false
         val found = withTimeoutOrNull(FIND_MILLIS) {
@@ -281,6 +285,7 @@ internal class SpottyFlyHolyArrs(
         }
         // Too slow to play from: the songs after this one don't wait until it has been heard from again.
         if (!answered) {
+            log.i { "[Resolve ${song.id}] HolyArrs took too long to answer" }
             _reachable.value = false
             nudge()
         }
@@ -296,6 +301,7 @@ internal class SpottyFlyHolyArrs(
             val file = tracks(shelf, album).firstOrNull { it.at == place.at && it.name == song.title }?.fileId ?: continue
             opened(place.artist, file, song)?.let { return it }
         }
+        log.i { "[Resolve ${song.id}] HolyArrs has no playable file where this song was listed" }
         return null
     }
 
@@ -359,13 +365,17 @@ internal class SpottyFlyHolyArrs(
             header(API_KEY, account.apiKey)
             timeout { requestTimeoutMillis = LOCAL_MILLIS }
         }.execute { response ->
-            val type = response.contentType()?.let { "${it.contentType}/${it.contentSubtype}" }.orEmpty()
-            if (!response.status.isSuccess() || !type.startsWith("audio/")) return@execute null
+            val type = audioType(response)
+            if (!response.status.isSuccess() || type == null) {
+                log.i { "[Resolve ${song.id}] HolyArrs file $file can't be played: ${response.status.value} ${response.contentType()}" }
+                return@execute null
+            }
             serve()
-            val copy = spottyFlyFileCopy(plainType(type), response.contentLength() ?: 0L, song.durationMs)
+            val bytes = response.contentLength() ?: 0L
+            val copy = spottyFlyFileCopy(type, bytes, song.durationMs)
             SpottyFlyOwnedSong(
                 "http://127.0.0.1:$port/${account.key}/song/$artist/$file", copy.copy(pluginId = HOLYARRS_ID),
-                container(plainType(type)),
+                container(type), bytes,
             )
         }
     } catch (e: CancellationException) {
@@ -678,7 +688,8 @@ internal class SpottyFlyHolyArrs(
             for (name in listOf(HttpHeaders.ContentRange, HttpHeaders.AcceptRanges, HttpHeaders.ETag, HttpHeaders.LastModified)) {
                 response.headers[name]?.let { call.response.header(name, it) }
             }
-            val type = response.contentType()
+            // Some kinds of music file come unnamed, and a download would turn those away.
+            val type = audioType(response)?.let(ContentType::parse) ?: response.contentType()
             if (how == HttpMethod.Head) {
                 response.contentLength()?.let { call.response.header(HttpHeaders.ContentLength, it.toString()) }
                 type?.let { call.response.header(HttpHeaders.ContentType, it.toString()) }
@@ -745,6 +756,26 @@ private fun plainType(type: String) = when (type) {
     "audio/mp3" -> "audio/mpeg"
     "audio/x-m4a", "audio/m4a" -> "audio/mp4"
     else -> type
+}
+
+/**
+ * The kind of audio file [response] is, or null if it isn't one. HolyArrs only names FLAC, MP3 and
+ * M4A; the others it sends as plain bytes, so those are told by the file's name.
+ */
+private fun audioType(response: HttpResponse): String? {
+    val type = response.contentType()?.let { "${it.contentType}/${it.contentSubtype}" }.orEmpty()
+    if (type.startsWith("audio/")) return plainType(type)
+    if (type != "application/octet-stream") return null
+    val named = response.headers[HttpHeaders.ContentDisposition].orEmpty()
+    return when (named.trimEnd(' ', '"', ';').substringAfterLast('.').lowercase()) {
+        "ogg", "oga", "opus" -> "audio/ogg"
+        "wav" -> "audio/wav"
+        "aac" -> "audio/aac"
+        "flac" -> "audio/flac"
+        "mp3" -> "audio/mpeg"
+        "m4a" -> "audio/mp4"
+        else -> null
+    }
 }
 
 private fun container(type: String) = when (type) {

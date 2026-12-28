@@ -370,6 +370,19 @@ class StreamingUrlRepository(
     /** SpottyFly: the cached copy is poorer than what is now wanted and can be fetched again. */
     fun isCachedBelowWanted(trackId: String): Boolean = sources?.isCachedBelow(trackId) == true
 
+    /**
+     * SpottyFly: the song was picked from HolyArrs, HolyArrs can supply it, and the cached copy of
+     * [cachedBytes] isn't that file: it came from another source while HolyArrs couldn't.
+     */
+    suspend fun isCachedElsewhere(trackId: String, cachedBytes: Long): Boolean {
+        if (!org.spotube.spotube.spottyfly.ofHolyArrs(trackId)) return false
+        val track = audioPlayerQueue.queueFlow.value
+            .firstNotNullOfOrNull { (it as? QueueEntry.StreamingTrack)?.track?.takeIf { one -> one.id == trackId } }
+            ?: return false
+        val song = owned?.invoke(track) ?: return false
+        return song.bytes > 0 && song.bytes != cachedBytes && sources?.mayReplace(trackId, song.copy) == true
+    }
+
     private suspend fun resolveWith(
         audioPlugin: org.spotube.spotube.core.zipline.PluginService,
         track: MetadataTrack,
