@@ -4,15 +4,10 @@
 
 package org.spotube.spotube.spottyfly
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -20,130 +15,168 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.composeunstyled.Text
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
-import org.spotube.millennium.composables.MillenniumTextField
+import org.spotube.millennium.composables.MillenniumButton
+import org.spotube.millennium.composables.MillenniumButtonStyle
 import org.spotube.millennium.theme.MillenniumTheme
+import org.spotube.spotube.core.ui.theming.AppTheme
+import org.spotube.spotube.modules.plugin.components.PluginCallout
+import org.spotube.spotube.modules.plugin.components.PluginPanel
+import org.spotube.spotube.modules.settings.components.TextInputSettingCard
 import spotube.composeapp.generated.resources.*
 
-/** How things stand with HolyArrs, in a line. */
+/** Where HolyArrs is and the key to it, for its page among the plugins. */
 @Composable
-internal fun spottyFlyHolyArrsSummary(): String {
-    val holyArrs: SpottyFlyHolyArrs = koinInject()
+internal fun SpottyFlyHolyArrsFields(holyArrs: SpottyFlyHolyArrs = koinInject()) {
     val account by holyArrs.account.collectAsState()
     val reachable by holyArrs.reachable.collectAsState()
-    return stringResource(
-        when {
-            !account.ready -> Res.string.spottyfly_holyarrs_row
-            reachable -> Res.string.spottyfly_holyarrs_ok
-            else -> Res.string.spottyfly_holyarrs_away
-        },
-    )
-}
-
-/** Where HolyArrs is, whether it answers, and what it has been asked for. */
-@Composable
-internal fun SpottyFlyHolyArrsSheet(close: () -> Unit) {
-    val holyArrs: SpottyFlyHolyArrs = koinInject()
-    val account by holyArrs.account.collectAsState()
-    val wishes by holyArrs.wishes.collectAsState()
-    val server = rememberTextFieldState(holyArrs.account.value.server)
-    val apiKey = rememberTextFieldState()
     val scope = rememberCoroutineScope()
+    var server by remember { mutableStateOf(account.server) }
+    var key by remember { mutableStateOf("") }
     var testing by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<HolyCheck?>(null) }
-    var picked by remember { mutableStateOf<HolyWish?>(null) }
-    val muted = MillenniumTheme.colors.muted
+    var help by remember { mutableStateOf(false) }
+    // Left empty, the key already saved is the one used.
+    val usedKey = key.ifBlank { account.apiKey }
+    val changed = key.isNotBlank() || server != account.server
 
-    picked?.let { wish ->
-        SpottyFlySheet(wish.album, { picked = null }) {
-            Words(wish.artist + " • " + wishState(wish), 13, color = muted, lines = 3)
-            if (wish.stage != HolyStage.Arrived) DeviceRow(stringResource(Res.string.spottyfly_holyarrs_again), null) {
-                scope.launch { holyArrs.again(wish.id) }
-                picked = null
-            }
-            DeviceRow(
-                stringResource(Res.string.spottyfly_holyarrs_forget),
-                stringResource(Res.string.spottyfly_holyarrs_forget_about).takeIf { wish.stage == HolyStage.Waiting },
-            ) {
-                scope.launch { holyArrs.forget(wish.id) }
-                picked = null
-            }
-        }
-        return
+    val said = result?.let { checkText(it) } ?: when {
+        !account.ready || changed -> null
+        reachable -> stringResource(Res.string.spottyfly_holyarrs_ok)
+        else -> stringResource(Res.string.spottyfly_holyarrs_away)
     }
+    if (said != null) PluginCallout(said, isWarning = result == HolyCheck.Refused || result == HolyCheck.CannotSave)
 
-    SpottyFlySheet(HOLYARRS_NAME, close, typing = true) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Words(stringResource(Res.string.spottyfly_holyarrs_about), 12, color = muted, lines = 6)
-            MillenniumTextField(
-                state = server, placeholder = stringResource(Res.string.spottyfly_holyarrs_address), modifier = Modifier.fillMaxWidth(),
-            )
-            Password(
-                stringResource(if (account.ready) Res.string.spottyfly_holyarrs_key_saved else Res.string.spottyfly_holyarrs_key),
-                apiKey,
-            )
-            val said = result?.let { checkText(it) } ?: spottyFlyHolyArrsSummary().takeIf { account.ready }
-            said?.let { Words(it, 13, weight = FontWeight.Medium, lines = 4) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    stringResource(if (testing) Res.string.spottyfly_holyarrs_testing else Res.string.spottyfly_holyarrs_test), true,
-                ) {
-                    val address = server.text.toString()
-                    // Left empty, the key already saved is the one tried.
-                    val typed = apiKey.text.toString().ifBlank { account.apiKey }
-                    if (testing || address.isBlank() || typed.isBlank()) return@FilterChip
-                    testing = true
-                    result = null
-                    scope.launch {
-                        try {
-                            result = holyArrs.connect(address, typed)
-                            // Kept now, so there is no need to leave it lying in the box.
-                            if (result != HolyCheck.Refused) apiKey.clearText()
-                        } finally {
-                            testing = false
+    PluginPanel {
+        TextInputSettingCard(
+            title = stringResource(Res.string.spottyfly_holyarrs_address),
+            subtitle = server.ifBlank { stringResource(Res.string.spottyfly_holyarrs_address_help) },
+            value = server,
+            onValueSaved = {
+                server = it
+                result = null
+            },
+            placeholder = "192.168.1.10:6262",
+        )
+        TextInputSettingCard(
+            title = stringResource(Res.string.spottyfly_holyarrs_key),
+            subtitle = stringResource(
+                when {
+                    key.isNotBlank() -> Res.string.spottyfly_holyarrs_key_entered
+                    account.apiKey.isNotBlank() -> Res.string.spottyfly_holyarrs_key_saved
+                    else -> Res.string.spottyfly_holyarrs_key_help
+                }
+            ),
+            value = key,
+            onValueSaved = {
+                key = it
+                result = null
+            },
+        )
+        MillenniumButton(
+            onClick = {
+                testing = true
+                result = null
+                scope.launch {
+                    try {
+                        result = holyArrs.connect(server, usedKey)
+                        if (result != HolyCheck.Refused) {
+                            key = ""
+                            server = holyArrs.account.value.server
                         }
+                    } finally {
+                        testing = false
                     }
                 }
-                if (account.ready) FilterChip(stringResource(Res.string.spottyfly_holyarrs_disconnect), false) {
-                    holyArrs.disconnect()
-                    result = null
-                }
-            }
-            if (account.ready) {
-                Words(
-                    stringResource(Res.string.spottyfly_holyarrs_requests), 15, Modifier.padding(top = 6.dp), weight = FontWeight.Bold,
-                )
-                if (wishes.isEmpty()) Words(stringResource(Res.string.spottyfly_holyarrs_none), 13, color = muted, lines = 2)
-                // What needs the listener first, and what has come last.
-                wishes.sortedBy { listOf(HolyStage.Unmatched, HolyStage.Waiting, HolyStage.Queued, HolyStage.Arrived).indexOf(it.stage) }
-                    .take(SHOWN).forEach { wish ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { picked = wish },
-                            Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-                        ) {
-                            Cover(wish.image, Modifier.size(44.dp))
-                            Column(Modifier.weight(1f)) {
-                                Words(wish.album, 14, weight = FontWeight.Medium)
-                                Words(wish.artist, 12, color = muted)
-                                Words(wishState(wish), 12, color = muted, lines = 2)
-                            }
-                        }
-                    }
-            }
+            },
+            enabled = !testing && server.isNotBlank() && usedKey.isNotBlank(),
+            loading = testing,
+            style = if (account.ready && !changed) MillenniumButtonStyle.Secondary else MillenniumButtonStyle.Primary,
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+        ) {
+            Text(stringResource(
+                if (account.ready && !changed) Res.string.spottyfly_holyarrs_test else Res.string.spottyfly_holyarrs_connect,
+            ))
         }
     }
+
+    MillenniumButton(
+        onClick = { help = !help },
+        style = MillenniumButtonStyle.Secondary,
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(stringResource(if (help) Res.string.spottyfly_holyarrs_help_hide else Res.string.spottyfly_holyarrs_help)) }
+    if (help) PluginPanel {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Steps(
+                stringResource(Res.string.spottyfly_holyarrs_help_quick),
+                listOf(
+                    stringResource(Res.string.spottyfly_holyarrs_help_quick_1),
+                    stringResource(Res.string.spottyfly_holyarrs_help_quick_2),
+                    stringResource(Res.string.spottyfly_holyarrs_help_quick_3),
+                    stringResource(Res.string.spottyfly_holyarrs_help_quick_4),
+                ),
+                stringResource(Res.string.spottyfly_holyarrs_help_quick_note),
+            )
+            Steps(
+                stringResource(Res.string.spottyfly_holyarrs_help_safe),
+                listOf(
+                    stringResource(Res.string.spottyfly_holyarrs_help_safe_1),
+                    stringResource(Res.string.spottyfly_holyarrs_help_safe_2),
+                    stringResource(Res.string.spottyfly_holyarrs_help_safe_3),
+                    stringResource(Res.string.spottyfly_holyarrs_help_safe_4),
+                    stringResource(Res.string.spottyfly_holyarrs_help_safe_5),
+                ),
+                stringResource(Res.string.spottyfly_holyarrs_help_safe_note),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Steps(title: String, steps: List<String>, note: String) {
+    Text(title, style = AppTheme.typography.titleSmall)
+    steps.forEachIndexed { at, step -> Text("${at + 1}. $step", style = AppTheme.typography.bodySmall) }
+    Text(note, style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurfaceVariant)
 }
 
 private const val SHOWN = 100
 
+/** Requests in the order they are shown: those needing the listener first, and those that have come last. */
+internal fun spottyFlyRequested(wishes: List<HolyWish>): List<HolyWish> = wishes
+    .sortedBy { listOf(HolyStage.Unmatched, HolyStage.Waiting, HolyStage.Queued, HolyStage.Arrived).indexOf(it.stage) }
+    .take(SHOWN)
+
+/** What can be done about one request. */
 @Composable
-private fun wishState(wish: HolyWish): String = when (wish.stage) {
+internal fun SpottyFlyRequestSheet(wish: HolyWish, close: () -> Unit, holyArrs: SpottyFlyHolyArrs = koinInject()) {
+    val scope = rememberCoroutineScope()
+    SpottyFlySheet(wish.album, close) {
+        Words(wish.artist + " • " + requestText(wish), 13, color = MillenniumTheme.colors.muted, lines = 3)
+        if (wish.stage != HolyStage.Arrived) DeviceRow(stringResource(Res.string.spottyfly_holyarrs_again), null) {
+            scope.launch {
+                holyArrs.again(wish.id)
+                close()
+            }
+        }
+        DeviceRow(
+            stringResource(Res.string.spottyfly_holyarrs_forget),
+            stringResource(Res.string.spottyfly_holyarrs_forget_about).takeIf { wish.stage == HolyStage.Waiting },
+        ) {
+            scope.launch {
+                holyArrs.forget(wish.id)
+                close()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun requestText(wish: HolyWish): String = when (wish.stage) {
     HolyStage.Arrived -> stringResource(Res.string.spottyfly_holyarrs_arrived)
     HolyStage.Waiting ->
         if (wish.held > 0) stringResource(Res.string.spottyfly_holyarrs_partly, wish.held, wish.total)

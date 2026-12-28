@@ -150,15 +150,19 @@ internal fun SpottyFlyOrderedSources(
 private fun LibraryState(collection: SpottyFlyCollection = koinInject(), plugins: PluginManager = koinInject()) {
     val status by collection.status.collectAsState()
     val installed by plugins.metadataPlugins.collectAsState()
+    val shelf = collection.shelf?.status?.collectAsState()?.value
+    val saved by koinInject<SpottyFlyPrefs>().librarySources.collectAsState()
     val scope = rememberCoroutineScope()
+    val used = saved.orEmpty().any { it.id == HOLYARRS_ID && it.on }
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
-        installed.forEach { plugin ->
-            val source = status.sources[plugin.id] ?: return@forEach
+        (installed.map { it.name to status.sources[it.id] } +
+            (HOLYARRS_NAME to shelf?.sources?.get(HOLYARRS_ID).takeIf { used })).forEach { (name, source) ->
+            if (source == null) return@forEach
             Text(
-                if (source.syncedAt == null) stringResource(Res.string.spottyfly_library_unread, plugin.name)
+                if (source.syncedAt == null) stringResource(Res.string.spottyfly_library_unread, name)
                 else stringResource(
                     if (source.failed) Res.string.spottyfly_library_stale else Res.string.spottyfly_library_songs,
-                    plugin.name, source.songs,
+                    name, source.songs,
                 ),
                 style = AppTheme.typography.bodySmall,
                 color = AppTheme.colors.onSurfaceVariant,
@@ -166,7 +170,7 @@ private fun LibraryState(collection: SpottyFlyCollection = koinInject(), plugins
         }
         MillenniumButton(
             onClick = { scope.launch { collection.sync(force = true) } },
-            loading = status.syncing,
+            loading = status.syncing || (used && shelf?.syncing == true),
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         ) { Text(stringResource(Res.string.spottyfly_library_sync)) }
     }
@@ -194,15 +198,21 @@ private fun OrderedSources(ability: PluginAbility, open: Boolean, onToggle: () -
     val backups = if (ability == PluginAbility.AUDIO) musicBackups else emptyList()
     val main = (state as? PluginManagerStates.Data)?.selectedPlugins?.get(ability)?.id
 
+    val account by koinInject<SpottyFlyHolyArrs>().account.collectAsState()
+    val holyArrs = account.ready && !lyrics
+    fun nameOf(id: String) = if (id == HOLYARRS_ID) HOLYARRS_NAME else installed.firstOrNull { it.id == id }?.name
+
     val listed = saved ?: (listOfNotNull(main) + backups).map { SpottyFlySource(it, true) }
     val known = listed.filter { source -> installed.any { it.id == source.id } }.distinctBy { it.id }
     var rows = known + installed.filter { plugin -> known.none { it.id == plugin.id } }
         .map { SpottyFlySource(it.id, false) }
     // A source picked on the plugins page leads the list.
     rows.firstOrNull { it.id == main }?.let { rows = listOf(it.copy(on = true)) + (rows - it) }
+    // It isn't a plugin, so it may come before the one picked, which still leads the plugins.
+    if (holyArrs) rows = placeHolyArrs(rows, saved, first = !library).sortedByDescending { it.on }
 
     // With nothing selected (the first source was removed, say) the list's first one takes over.
-    val lead = rows.firstOrNull { it.on }?.id
+    val lead = rows.firstOrNull { it.on && it.id != HOLYARRS_ID }?.id
     LaunchedEffect(ability, main, lead) {
         if (main == null) installed.firstOrNull { it.id == lead }?.let {
             plugins.setSelectedPlugin(ability, it)
@@ -210,13 +220,14 @@ private fun OrderedSources(ability: PluginAbility, open: Boolean, onToggle: () -
     }
 
     fun save(value: List<SpottyFlySource>) {
-        if (value.none { it.on }) return
+        // One plugin always stays on: HolyArrs can't search or fill Home, or find what it doesn't hold.
+        val first = value.firstOrNull { it.on && it.id != HOLYARRS_ID }?.id
+        if (first == null && installed.isNotEmpty()) return
         when {
             library -> prefs.setLibrarySources(value)
             lyrics -> prefs.setLyricsSources(value)
             else -> prefs.setSources(value)
         }
-        val first = value.first { it.on }.id
         if (first != main) installed.firstOrNull { it.id == first }?.let {
             plugins.setSelectedPlugin(ability, it)
         }
@@ -229,7 +240,7 @@ private fun OrderedSources(ability: PluginAbility, open: Boolean, onToggle: () -
                 lyrics -> Res.string.spottyfly_lyrics_title
                 else -> Res.string.spottyfly_sources_title
             }),
-            summary = if (open) null else rows.filter { it.on }.mapNotNull { row -> installed.firstOrNull { it.id == row.id }?.name }.joinToString(", "),
+            summary = if (open) null else rows.filter { it.on }.mapNotNull { nameOf(it.id) }.joinToString(", "),
             open = open,
             onToggle = onToggle,
         )
@@ -244,14 +255,12 @@ private fun OrderedSources(ability: PluginAbility, open: Boolean, onToggle: () -
             style = AppTheme.typography.bodySmall,
             color = AppTheme.colors.onSurfaceVariant,
         )
-        if (ability == PluginAbility.AUDIO) {
-            val account by koinInject<SpottyFlyHolyArrs>().account.collectAsState()
-            if (account.ready) Text(
-                stringResource(Res.string.spottyfly_holyarrs_first),
-                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                style = AppTheme.typography.bodySmall,
-            )
-        }
+        if (holyArrs) Text(
+            stringResource(if (library) Res.string.spottyfly_library_help_holyarrs else Res.string.spottyfly_sources_help_holyarrs),
+            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            style = AppTheme.typography.bodySmall,
+            color = AppTheme.colors.onSurfaceVariant,
+        )
         SpottyFlyDragList(
             rows,
             key = { it.id },
@@ -259,7 +268,7 @@ private fun OrderedSources(ability: PluginAbility, open: Boolean, onToggle: () -
             onMoved = { moved -> save(moved.sortedByDescending { it.on }) },
         ) { source ->
             SwitchSettingCard(
-                title = installed.firstOrNull { it.id == source.id }?.name ?: source.id,
+                title = nameOf(source.id) ?: source.id,
                 subtitle = if (!source.on) stringResource(Res.string.spottyfly_sources_off)
                 else stringResource(Res.string.spottyfly_sources_position, rows.filter { it.on }.indexOf(source) + 1),
                 checked = source.on,

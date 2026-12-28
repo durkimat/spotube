@@ -39,10 +39,12 @@ Never keep two of the same thing, unless each does something the other can't.
 - Home, Search categories, "For you" mixes from ListenBrainz.
 - Radio, podcasts and audiobooks (Audiobookshelf).
 - Casting to speakers (AirPlay, DLNA, Cast, Music Assistant), widgets.
-- HolyArrs (`SpottyFlyHolyArrs*.kt`): the listener's own library is asked before every other source, and liked songs,
-  saved albums and failed downloads are requested from it. Hooks: `StreamingUrlRepository.fromOwned`,
+- HolyArrs (`SpottyFlyHolyArrs*.kt`): the listener's own library is a music source that isn't a plugin (`SpottyFlySupplier`
+  with no plugin), first until moved, and liked songs, saved albums and failed downloads are requested from it. Shown
+  among the plugins as `HOLYARRS_PLUGIN`; never add that to `BUILT_IN_PLUGINS`. Hooks: `StreamingUrlRepository.askOwned`,
   `LibraryRepository.albumsSavedNow`, and `awaited` in the downloader.
-  Its library is shown in Library > HolyArrs from `SpottyFlyCollection.shelf`, kept apart from the listener's own. Ids
+  Its library is shown in Library > HolyArrs from `SpottyFlyCollection.shelf`, and joined to the listener's own
+  only when switched on under Library sources (`placeHolyArrs`, `libraryOrder`). Requests: Library > Albums > Requested. Ids
   there start with `holyarrs:` and must never be sent to a service (`ofHolyArrs`, checked in the repositories).
 - Lyrics sources and saved lyrics, equaliser, sleep timer.
 - Full backup and restore.

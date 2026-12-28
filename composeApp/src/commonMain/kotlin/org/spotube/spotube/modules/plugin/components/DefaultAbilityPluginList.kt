@@ -181,6 +181,7 @@ internal fun DefaultAbilityPluginList(
     unfolded: Boolean = false) {
     val prefs: SpottyFlyPrefs = koinInject()
     val folds by prefs.folds.collectAsState()
+    val holyArrs by koinInject<org.spotube.spotube.spottyfly.SpottyFlyHolyArrs>().account.collectAsState()
     // SpottyFly: scrobbling reports what you play and supplies nothing, so it gets a panel of its
     // own, apart from the sources.
     val (scrobble, sources) = selections.partition { it.ability == PluginAbility.SCROBBLE }
@@ -190,7 +191,8 @@ internal fun DefaultAbilityPluginList(
                 group.forEachIndexed { index, selection ->
                     if (index > 0) PluginRowSeparator()
                     // SpottyFly: libraries are combined and music and lyrics sources back each other up, in order.
-                    if (selection.ability != PluginAbility.SCROBBLE && selection.plugins.isNotEmpty()) {
+                    if (selection.ability != PluginAbility.SCROBBLE &&
+                        (selection.plugins.isNotEmpty() || (selection.ability == PluginAbility.METADATA && holyArrs.ready))) {
                         val key = "sources_${selection.ability.name}"
                         SpottyFlyOrderedSources(
                             selection.ability, installed, onLogin,

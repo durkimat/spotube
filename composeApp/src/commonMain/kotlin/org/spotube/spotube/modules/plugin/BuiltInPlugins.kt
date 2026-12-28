@@ -19,6 +19,7 @@ package org.spotube.spotube.modules.plugin
 
 import org.jetbrains.compose.resources.DrawableResource
 import spotube.composeapp.generated.resources.Res
+import spotube.composeapp.generated.resources.plugin_logo_holyarrs
 import spotube.composeapp.generated.resources.plugin_logo_lrclib
 import spotube.composeapp.generated.resources.plugin_logo_newpipe
 
@@ -50,6 +51,23 @@ val LRCLIB_BUILT_IN_PLUGIN = PluginEntry(
     repository = "",
     bugs = "",
     license = "")
+/**
+ * SpottyFly: the listener's own HolyArrs, described as a plugin so that it is shown like one. It isn't
+ * run as one, so it is not in [BUILT_IN_PLUGINS]: see SpottyFlyHolyArrs.
+ */
+val HOLYARRS_PLUGIN = PluginEntry(
+    name = "HolyArrs",
+    version = "1.0.0",
+    apiVersion = PLUGIN_API_VERSION,
+    description = "Plays and lists the music in your own HolyArrs library, and asks HolyArrs for albums it doesn't have " +
+        "when you like a song, save an album or a download can't be found.",
+    author = "SpottyFly",
+    capabilities = listOf(PluginCapability.NETWORK_REQUESTS),
+    abilities = listOf(PluginAbility.METADATA, PluginAbility.AUDIO),
+    contact = "",
+    repository = "https://github.com/HolyArrs/HolyArrs",
+    bugs = "",
+    license = "AGPL-3.0")
 val BUILT_IN_PLUGINS = listOf(
     NEWPIPE_YOUTUBE_BUILT_IN_PLUGIN,
     LRCLIB_BUILT_IN_PLUGIN)
@@ -63,6 +81,7 @@ val BUILT_IN_PLUGINS = listOf(
 fun builtInPluginLogo(plugin: PluginEntry): DrawableResource? = when (plugin.id) {
     NEWPIPE_YOUTUBE_BUILT_IN_PLUGIN.id -> Res.drawable.plugin_logo_newpipe
     LRCLIB_BUILT_IN_PLUGIN.id -> Res.drawable.plugin_logo_lrclib
+    HOLYARRS_PLUGIN.id -> Res.drawable.plugin_logo_holyarrs
     else -> null
 }
 

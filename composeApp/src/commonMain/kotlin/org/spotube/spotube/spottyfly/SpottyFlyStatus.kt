@@ -106,7 +106,9 @@ internal fun spottyFlyStatus(state: PlayerUiState): SpottyFlyStatus? {
     val tried by sources.tried.collectAsState()
     val trackId = (state.currentQueueEntry as? QueueEntry.StreamingTrack)?.track?.id
     val asking = tried[trackId]?.lastOrNull { it.outcome == SpottyFlyOutcome.Asking }
-    val backup = asking?.takeIf { tried[trackId]?.firstOrNull()?.pluginId != it.pluginId }
+    // HolyArrs is asked about every song and quickly says no, so whoever comes after it isn't second best.
+    val first = tried[trackId]?.firstOrNull { it.pluginId != HOLYARRS_ID || it.outcome == SpottyFlyOutcome.Asking }
+    val backup = asking?.takeIf { first?.pluginId != it.pluginId }
     // A downloaded song plays from its file, so there is nothing to find. Noted with the song it
     // was asked about, so that the last song's answer is never taken for this one's.
     val files: DownloadedTracks = koinInject()

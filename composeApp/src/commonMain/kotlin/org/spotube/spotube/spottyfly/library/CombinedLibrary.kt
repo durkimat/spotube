@@ -9,7 +9,7 @@ import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbum
 import org.spotube.plugin_interfaces.plugin_apis.metadata.artist.MetadataArtist
 import org.spotube.plugin_interfaces.plugin_apis.metadata.playlist.MetadataPlaylist
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
-import org.spotube.spotube.spottyfly.HOLYARRS_ID
+import org.spotube.spotube.spottyfly.ofHolyArrs
 import kotlin.math.abs
 
 @Serializable
@@ -130,11 +130,17 @@ class CombinedLibrary(val sources: List<SourceLibrary>, keepIds: Set<String> = e
     }
 
     private fun <T> merge(items: List<T>, id: (T) -> String, key: (T) -> String?): List<List<T>> {
-        val byKey = LinkedHashMap<String, MutableList<T>>()
-        // HolyArrs knows its albums apart, even those of one artist with one name.
-        val apart = sources.singleOrNull()?.sourceId == HOLYARRS_ID
-        items.distinctBy(id).forEach { item -> byKey.getOrPut(key(item).takeUnless { apart } ?: "id:${id(item)}") { mutableListOf() } += item }
-        return byKey.values.toList()
+        val merged = mutableListOf<MutableList<T>>()
+        val byKey = HashMap<String, MutableList<MutableList<T>>>()
+        items.distinctBy(id).forEach { item ->
+            val alike = byKey.getOrPut(key(item) ?: "id:${id(item)}") { mutableListOf() }
+            // HolyArrs knows its albums apart, even those of one artist with one name.
+            val own = ofHolyArrs(id(item))
+            val into = alike.firstOrNull { copies -> !own || copies.none { ofHolyArrs(id(it)) } }
+                ?: mutableListOf<T>().also { alike += it; merged += it }
+            into += item
+        }
+        return merged
     }
 
     private fun shownFor(track: MetadataTrack) = groupById[track.id]?.shown ?: track
@@ -154,6 +160,20 @@ class CombinedLibrary(val sources: List<SourceLibrary>, keepIds: Set<String> = e
     /** The source holding this very copy of a song, if any does. */
     fun ownerOf(trackId: String): String? =
         groupById[trackId]?.copies?.firstOrNull { it.track.id == trackId }?.sourceId
+
+    private val listHolders: Map<String, String> by lazy {
+        buildMap {
+            sources.forEach { source ->
+                source.albums.forEach { put(it.album.id, source.sourceId) }
+                source.artists.forEach { put(it.id, source.sourceId) }
+            }
+        }
+    }
+
+    /** The source an album or artist shown under this id is from. */
+    fun holderOfList(id: String): String? = listHolders[id]
+
+    fun knows(id: String): Boolean = id in groupById || id in albumById || id in artistById
 
     /** The sources holding a song, best first. */
     fun sourcesOf(trackId: String): List<String> = groupById[trackId]?.copies?.map { it.sourceId }.orEmpty()

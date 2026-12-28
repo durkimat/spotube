@@ -41,6 +41,10 @@ replace the old line.
 - The now playing preview grows into the player, with the artwork travelling with it.
 - No now playing bar over Settings.
 - Music source settings live on the Plugins page, with collapsible sections. Don't repeat them in the side menu.
+- A source's settings hold only what sets it up. What it is doing (requests, progress) belongs in Library.
+- Every source is shown the same way: logo, place under Recommended and Installed, details page, badge, and rows in
+  the source lists. That goes for HolyArrs too, though it is built in and not a plugin.
+- Setting up a source that needs a key comes with instructions for getting one.
 - Categories live on Search; the listener chooses which also show on Home.
 - Radio, podcasts and audiobooks share one area, with a horizontal tuner-style selector.
 
@@ -81,7 +85,13 @@ replace the old line.
 - The app joins several sources. The listener sets their order; a later one is used when an earlier one can't
   provide the song, and one slow or broken source must never block the others.
 - A downloaded or owned copy is preferred to fetching again. The listener's own HolyArrs library, when set up, is
-  asked first.
+  asked first, until the listener drags it elsewhere. A song it has is used whatever its quality (with Data saver, a
+  large file only when nobody else has the song). A song it hasn't got plays from the others with no wait. One picked
+  from HolyArrs' own list tries there first wherever it is in the order.
+- HolyArrs is asked for an album only when the listener shows they want to keep it: a like, a saved album, or a
+  download (for a playlist, only the songs nobody else could supply). Never just because something was played.
+- HolyArrs' library is a household's, so it is only joined to the listener's own when they switch it on under
+  Library sources. It always has its own button in Library.
 - Where several sources have a song, the player lets the listener switch between them.
 - **Source marks** are small logos. On a list they say where a song is from; on sound they must be the source that
   actually supplied it. If that isn't known, show nothing. Never guess.

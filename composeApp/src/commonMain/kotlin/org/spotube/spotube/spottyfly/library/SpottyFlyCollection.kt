@@ -22,6 +22,7 @@ import okio.Path
 import org.spotube.plugin_interfaces.plugin_apis.metadata.common.PaginationResult
 import org.spotube.plugin_interfaces.plugin_apis.metadata.common.PaginationStrategy
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
+import org.spotube.spotube.spottyfly.HOLYARRS_ID
 import org.spotube.spotube.spottyfly.ofHolyArrs
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -47,7 +48,10 @@ class SpottyFlyCollection(
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val staleAfter: Duration = 6.hours,
-    /** What the listener's own HolyArrs holds. Kept apart: a whole household's music isn't one listener's library. */
+    /**
+     * What the listener's own HolyArrs holds. Kept apart, as a whole household's music needn't be one
+     * listener's library. Where they do want it in theirs, it is taken from here and not read twice.
+     */
     val shelf: SpottyFlyCollection? = null,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -66,6 +70,7 @@ class SpottyFlyCollection(
     init {
         scope.launch {
             try {
+                shelf?.loaded?.await()
                 lock.withLock {
                     load()
                     publish()
@@ -81,8 +86,9 @@ class SpottyFlyCollection(
         return _library.value
     }
 
-    /** The library something is in, going by its id: this one or [shelf]. */
-    suspend fun holding(id: String): CombinedLibrary? = if (ofHolyArrs(id)) shelf?.current() else current()
+    /** The library something is in: this one, or for what only HolyArrs has, [shelf]. */
+    suspend fun holding(id: String): CombinedLibrary? =
+        if (ofHolyArrs(id)) current()?.takeIf { it.knows(id) } ?: shelf?.current() else current()
 
     /** Call when the choice or order of sources changes. */
     suspend fun rebuild() {
@@ -96,8 +102,10 @@ class SpottyFlyCollection(
      */
     suspend fun sync(force: Boolean = false, onlyNew: Boolean = false) {
         loaded.await()
+        // The shelf keeps itself up to date, and is only hurried when the listener asks.
+        if (force && shelf != null && HOLYARRS_ID in order()) shelf.sync(force = true)
         syncing.withLock {
-            val due = order().filter { id ->
+            val due = order().filter { shelf == null || it != HOLYARRS_ID }.filter { id ->
                 val last = lock.withLock { snapshots[id]?.syncedAt }
                 force || last == null || (!onlyNew && now() - last >= staleAfter.inWholeMilliseconds)
             }
@@ -171,7 +179,9 @@ class SpottyFlyCollection(
     }
 
     private fun publish() {
-        val used = order().mapNotNull { snapshots[it] }
+        val used = order().mapNotNull {
+            if (shelf != null && it == HOLYARRS_ID) shelf.library.value?.sources?.firstOrNull() else snapshots[it]
+        }
         _library.value = if (used.isEmpty()) null else CombinedLibrary(used, keepIds())
         _status.update { status ->
             status.copy(sources = snapshots.mapValues { (_, library) ->

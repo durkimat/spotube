@@ -138,6 +138,7 @@ private fun Letter(letter: String, colour: Color, back: Color, size: Dp, modifie
 /** The logo of a source that comes with the app, which has none on disk. */
 @Composable
 private fun builtInLogo(sourceId: String): DrawableResource? {
+    if (sourceId == HOLYARRS_ID) return Res.drawable.plugin_logo_holyarrs
     val plugins: PluginManager = koinInject()
     val state by plugins.state.collectAsState()
     return (state as? PluginManagerStates.Data)?.plugins?.firstOrNull { it.id == sourceId }?.let(::builtInPluginLogo)
@@ -204,7 +205,9 @@ internal fun SpottyFlyBadgeSheet(onDismiss: () -> Unit) {
             refused = !runCatching { pictures.set(source, file.readBytes()) }.getOrDefault(false)
         }
     }
+    val holyArrs by koinInject<SpottyFlyHolyArrs>().account.collectAsState()
     val sources = listOf(OWN_SOURCE_ID to stringResource(Res.string.spottyfly_yours)) +
+        listOf(HOLYARRS_ID to HOLYARRS_NAME).filter { holyArrs.ready } +
         (state as? PluginManagerStates.Data)?.plugins.orEmpty().map { it.id to it.name }
     SpottyFlySheet(stringResource(Res.string.spottyfly_badges_title), onDismiss) {
         Words(

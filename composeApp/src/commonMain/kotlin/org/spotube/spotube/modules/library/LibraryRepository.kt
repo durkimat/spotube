@@ -109,9 +109,10 @@ class LibraryRepository(
 
     /** SpottyFly: the ids to send to the selected service, which may not have all of them. */
     private suspend fun sendable(ids: List<String>): List<String> {
-        val known = ids.filterNot(::ofHolyArrs)
-        val selected = plugin?.pluginId ?: return known
-        return collection?.current()?.idsFor(selected, known) ?: known
+        // Something shown as HolyArrs' copy may be on the selected service too, under an id of its own.
+        val selected = plugin?.pluginId
+        val known = if (selected == null) ids else collection?.current()?.idsFor(selected, ids) ?: ids
+        return known.filterNot(::ofHolyArrs)
     }
 
     private fun changedOnService() {

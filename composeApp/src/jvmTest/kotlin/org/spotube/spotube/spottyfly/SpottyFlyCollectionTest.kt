@@ -10,6 +10,7 @@ import okio.Path.Companion.toPath
 import okio.FileSystem
 import java.nio.file.Files
 import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbum
+import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbumType
 import org.spotube.plugin_interfaces.plugin_apis.metadata.artist.MetadataArtist
 import org.spotube.plugin_interfaces.plugin_apis.metadata.common.PaginationResult
 import org.spotube.plugin_interfaces.plugin_apis.metadata.common.PaginationStrategy
@@ -17,6 +18,7 @@ import org.spotube.plugin_interfaces.plugin_apis.metadata.playlist.MetadataPlayl
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 import org.spotube.spotube.spottyfly.library.CombinedLibrary
 import org.spotube.spotube.spottyfly.library.LibrarySource
+import org.spotube.spotube.spottyfly.library.SourceAlbum
 import org.spotube.spotube.spottyfly.library.SourceLibrary
 import org.spotube.spotube.spottyfly.library.SourcePlaylist
 import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
@@ -187,5 +189,78 @@ class SpottyFlyCollectionTest {
 
         source.down = true
         assertEquals(1, collection().current()!!.liked.size)
+    }
+
+    private fun album(id: String, title: String, vararg tracks: MetadataTrack) = SourceAlbum(
+        MetadataAlbum.Detailed(
+            id = id, title = title, artists = listOf(MetadataArtist.Basic("a-Band", "Band", emptyList(), null)),
+            thumbnails = emptyList(), externalUri = null, releaseDate = null, trackCount = tracks.size,
+            albumType = MetadataAlbumType.Album, description = null, genres = emptyList(),
+        ),
+        tracks.toList(),
+    )
+
+    private val shelved = SourceLibrary(
+        HOLYARRS_ID, 1,
+        albums = listOf(
+            album("holyarrs:album:1", "Band", song("holyarrs:song:1:1:1:1", "One")),
+            album("holyarrs:album:2", "Band", song("holyarrs:song:1:2:1:1", "Two")),
+        ),
+    )
+
+    @Test
+    fun `two HolyArrs albums with one name stay apart when joined with another library`() {
+        val other = SourceLibrary("jelly", 0, albums = listOf(album("j", "Band", song("j1", "One"))))
+        for (sources in listOf(listOf(shelved, other), listOf(other, shelved))) {
+            val combined = CombinedLibrary(sources)
+            assertEquals(2, combined.albums.size)
+            assertEquals(1, combined.album("holyarrs:album:2")!!.tracks.size)
+            assertEquals(combined.album("j"), combined.album("holyarrs:album:1"))
+            assertEquals(HOLYARRS_ID, combined.holderOfList("holyarrs:album:2"))
+        }
+        // What HolyArrs shows can still be liked on a service that has it too, and only there.
+        val ids = listOf("holyarrs:song:1:1:1:1", "holyarrs:song:1:2:1:1")
+        assertEquals(listOf("j1"), CombinedLibrary(listOf(shelved, other)).idsFor("jelly", ids))
+    }
+
+    @Test
+    fun `HolyArrs is a library only once switched on`() {
+        val installed = setOf("a", "b")
+        assertEquals(listOf("a"), libraryOrder("a", null, installed, holyArrs = true))
+        val saved = listOf(SpottyFlySource(HOLYARRS_ID, true), SpottyFlySource("a", true))
+        assertEquals(listOf(HOLYARRS_ID, "a"), libraryOrder("a", saved, installed, holyArrs = true))
+        assertEquals(listOf("a"), libraryOrder("a", saved, installed))
+    }
+
+    @Test
+    fun `the HolyArrs library is taken from its shelf, and joins and leaves without being read again`() = runBlocking {
+        val scope = CoroutineScope(coroutineContext)
+        val shelfDir = Files.createTempDirectory("shelf").toString().toPath()
+        var reads = 0
+        val shelf = SpottyFlyCollection(shelfDir, { listOf(HOLYARRS_ID) }, { reads++; FakeSource(listOf(song("holyarrs:song:1:1:1:1", "One"))) }, scope)
+        shelf.sync()
+        var order = listOf("jelly")
+        val asked = mutableListOf<String>()
+        val library = SpottyFlyCollection(
+            Files.createTempDirectory("library").toString().toPath(), { order },
+            { asked += it; FakeSource(listOf(song("j2", "Two"))) }, scope, shelf = shelf,
+        )
+        library.sync()
+        assertEquals(listOf("j2"), library.current()!!.liked.map { it.id })
+        assertEquals(shelf.current(), library.holding("holyarrs:song:1:1:1:1"))
+
+        order = listOf(HOLYARRS_ID, "jelly")
+        library.rebuild()
+        library.sync()
+        assertEquals(listOf("holyarrs:song:1:1:1:1", "j2"), library.current()!!.liked.map { it.id })
+        assertEquals(library.current(), library.holding("holyarrs:song:1:1:1:1"))
+        assertEquals(1, reads)
+        assertEquals(listOf("jelly"), asked)
+
+        library.sync(force = true)
+        assertEquals(2, reads)
+        shelf.remove(HOLYARRS_ID)
+        library.rebuild()
+        assertEquals(listOf("j2"), library.current()!!.liked.map { it.id })
     }
 }

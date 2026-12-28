@@ -50,4 +50,19 @@ class SpottyFlyLibraryTest {
         assertEquals("", spottyFlyAudioSource(true, null, null, "listing"))
         assertEquals("listing", spottyFlyAudioSource(false, null, null, "listing"))
     }
+
+    @Test
+    fun requestsAreShownWithAlbumsOnceThereAreAny() {
+        fun wheres(what: SpottyFlyWhat, holyArrs: Boolean = true, requested: Boolean = true) =
+            spottyFlyWheres(what, false, false, holyArrs, requested)
+        assertEquals(SpottyFlyWhere.Requested, wheres(SpottyFlyWhat.Albums)[3])
+        assertFalse(SpottyFlyWhere.Requested in wheres(SpottyFlyWhat.Songs))
+        assertFalse(SpottyFlyWhere.Requested in wheres(SpottyFlyWhat.Albums, requested = false))
+        assertFalse(SpottyFlyWhere.Requested in wheres(SpottyFlyWhat.Albums, holyArrs = false))
+        val stages = listOf(HolyStage.Arrived, HolyStage.Queued, HolyStage.Unmatched, HolyStage.Waiting)
+        assertEquals(
+            listOf(HolyStage.Unmatched, HolyStage.Waiting, HolyStage.Queued, HolyStage.Arrived),
+            spottyFlyRequested(stages.map { HolyWish(it.name, "", "", stage = it) }).map { it.stage },
+        )
+    }
 }

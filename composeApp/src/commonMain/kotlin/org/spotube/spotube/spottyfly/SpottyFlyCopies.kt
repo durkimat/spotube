@@ -39,7 +39,6 @@ import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
 import org.spotube.spotube.core.audioplayer.QueueEntry
 import org.spotube.spotube.core.server.CacheManager
 import org.spotube.spotube.core.server.StreamingUrlRepository
-import org.spotube.spotube.core.zipline.PluginService
 import org.spotube.spotube.modules.shell.PlayerUiState
 import spotube.composeapp.generated.resources.*
 
@@ -206,28 +205,15 @@ private fun SpottyFlyCopyList(track: MetadataTrack, now: SpottyFlyCopy?, onOther
             Words(stringResource(Res.string.spottyfly_copy_from_download), 14, lines = 4)
             return@SpottyFlySheet
         }
-        // The listener's own library isn't one of the plugins, and is only worth a line when it has the song.
-        val owned by produceState<SpottyFlyCopy?>(null, track.id) { value = streams.ownedCopy(track) }
-        owned?.let { copy ->
-            val playing = now?.pluginId == HOLYARRS_ID
-            DeviceRow(
-                HOLYARRS_NAME,
-                if (playing) stringResource(Res.string.spottyfly_copy_playing, quality(copy)) else quality(copy),
-                selected = playing,
-            ) {
-                if (!playing) switch.to(track.id, HOLYARRS_ID)
-                close()
-            }
-        }
-        val asked = remember { mutableStateListOf<PluginService>() }
+        val asked = remember { mutableStateListOf<SpottyFlySupplier>() }
         val held = remember { mutableStateMapOf<String, Held>() }
         // Each is asked on its own, so a slow one holds up only its own line.
         LaunchedEffect(track.id) {
             asked.addAll(streams.copySources())
             asked.forEach { source ->
-                held[source.pluginId] = Held.Asking
+                held[source.id] = Held.Asking
                 launch {
-                    held[source.pluginId] = try {
+                    held[source.id] = try {
                         streams.copyFrom(track, source)?.let { Held.Has(it) } ?: Held.Nothing
                     } catch (e: CancellationException) {
                         throw e
@@ -238,19 +224,19 @@ private fun SpottyFlyCopyList(track: MetadataTrack, now: SpottyFlyCopy?, onOther
             }
         }
         asked.forEach { source ->
-            val one = held[source.pluginId] ?: Held.Asking
-            val playing = source.pluginId == now?.pluginId
+            val one = held[source.id] ?: Held.Asking
+            val playing = source.id == now?.pluginId
             val colors = MillenniumTheme.colors
             Row(
                 Modifier.clickable(enabled = one is Held.Has && !playing) {
-                    switch.to(track.id, source.pluginId)
+                    switch.to(track.id, source.id)
                     close()
                 }.padding(vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Words(
-                    sourceName(source.pluginId), 15, Modifier.weight(1f),
+                    sourceName(source.id), 15, Modifier.weight(1f),
                     color = if (playing) colors.accent else colors.text, weight = FontWeight.Bold,
                 )
                 if (one == Held.Asking) SpottyFlySpinner()
@@ -282,15 +268,15 @@ internal fun SpottyFlyVersions(track: MetadataTrack, retry: (String) -> Unit, cl
     val alternatives: AlternativeTracksRepository = koinInject()
     val scope = rememberCoroutineScope()
     SpottyFlySheet(stringResource(Res.string.spottyfly_missing_versions), close) {
-        val asked = remember { mutableStateListOf<PluginService>() }
+        val asked = remember { mutableStateListOf<SpottyFlySupplier>() }
         val held = remember { mutableStateMapOf<String, Held>() }
         var found by remember { mutableStateOf<List<AudioSource>?>(null) }
         LaunchedEffect(track.id) {
             asked.addAll(streams.copySources())
             asked.forEach { source ->
-                held[source.pluginId] = Held.Asking
+                held[source.id] = Held.Asking
                 launch {
-                    held[source.pluginId] = try {
+                    held[source.id] = try {
                         streams.copyFrom(track, source)?.let { Held.Has(it) } ?: Held.Nothing
                     } catch (e: CancellationException) {
                         throw e
@@ -304,9 +290,9 @@ internal fun SpottyFlyVersions(track: MetadataTrack, retry: (String) -> Unit, cl
         val muted = MillenniumTheme.colors.muted
         Words(stringResource(Res.string.spottyfly_missing_from), 13, Modifier.padding(top = 4.dp), color = muted)
         asked.forEach { source ->
-            val one = held[source.pluginId] ?: Held.Asking
+            val one = held[source.id] ?: Held.Asking
             DeviceRow(
-                sourceName(source.pluginId),
+                sourceName(source.id),
                 when (one) {
                     Held.Asking -> stringResource(Res.string.spottyfly_checking)
                     is Held.Has -> quality(one.copy)
@@ -315,7 +301,7 @@ internal fun SpottyFlyVersions(track: MetadataTrack, retry: (String) -> Unit, cl
                 },
             ) {
                 if (one is Held.Has) {
-                    sources.use(track.id, source.pluginId)
+                    sources.use(track.id, source.id)
                     retry(track.id)
                     close()
                 }

@@ -28,6 +28,22 @@ data class SpottyFlyTried(val pluginId: String, val outcome: SpottyFlyOutcome)
 /** A place in the user's list of music sources. */
 data class SpottyFlySource(val id: String, val on: Boolean)
 
+/** Somewhere a song can be asked for: a plugin, or with no [plugin] the listener's own HolyArrs. */
+class SpottyFlySupplier(val id: String, val plugin: PluginService?)
+
+/**
+ * [plugins], which are in order, with HolyArrs where the listener put it in [saved]. Until they
+ * have, it is [first] and on, or else last and off.
+ */
+internal fun placeHolyArrs(
+    plugins: List<SpottyFlySource>, saved: List<SpottyFlySource>?, first: Boolean,
+): List<SpottyFlySource> {
+    val at = saved?.indexOfFirst { it.id == HOLYARRS_ID } ?: -1
+    if (saved == null || at < 0) return SpottyFlySource(HOLYARRS_ID, first).let { if (first) listOf(it) + plugins else plugins + it }
+    val before = saved.take(at).count { one -> plugins.any { it.id == one.id } }
+    return plugins.take(before) + saved[at] + plugins.drop(before)
+}
+
 /** What one source offered for a song. */
 internal class SpottyFlyOffer<T>(val value: T, val rank: SpottyFlyRank, val pluginId: String)
 
@@ -50,6 +66,8 @@ class SpottyFlySources(
     private val levelFor: (download: Boolean) -> SpottyFlyLevel,
     /** Whether a cached song may be fetched afresh: only with a free, working connection. */
     private val mayRefetch: () -> Boolean = { false },
+    /** Whether the listener has set up a HolyArrs of their own. */
+    private val holyArrs: () -> Boolean = { false },
     dir: Path? = null,
     val offline: () -> Boolean = { false },
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
@@ -81,16 +99,24 @@ class SpottyFlySources(
     fun level(download: Boolean) = levelFor(download)
 
     /** The sources that are switched on, in order. The one picked on the plugins page leads. */
-    suspend fun candidates(trackId: String, main: PluginService): List<PluginService> {
-        if (kotlinx.atomicfu.locks.synchronized(lock) { trackId in pinned }) return listOf(main)
-        return everyone(main)
+    suspend fun candidates(trackId: String, main: PluginService): List<SpottyFlySupplier> {
+        if (kotlinx.atomicfu.locks.synchronized(lock) { trackId in pinned }) {
+            return listOf(SpottyFlySupplier(main.pluginId, main))
+        }
+        val all = everyone(main)
+        // Picked from HolyArrs' own list, so it has the very song, where the others could only guess at it.
+        return if (ofHolyArrs(trackId)) all.sortedByDescending { it.id == HOLYARRS_ID } else all
     }
 
     /** The main source and every other one switched on, in the user's order. */
-    suspend fun everyone(main: PluginService): List<PluginService> {
-        val on = saved()?.filter { it.on }?.map { it.id } ?: backups()
-        val others = on.filter { it != main.pluginId }
-        return listOf(main) + if (others.isEmpty()) emptyList() else services(others)
+    suspend fun everyone(main: PluginService): List<SpottyFlySupplier> {
+        val listed = saved()
+        val on = listed?.filter { it.on }?.map { it.id } ?: backups()
+        val others = on.filter { it != main.pluginId && it != HOLYARRS_ID }
+        val plugins = listOf(main) + if (others.isEmpty()) emptyList() else services(others)
+        val order = plugins.map { SpottyFlySource(it.pluginId, true) }
+        return (if (holyArrs()) placeHolyArrs(order, listed, first = true) else order).filter { it.on }
+            .map { one -> SpottyFlySupplier(one.id, plugins.firstOrNull { it.pluginId == one.id }) }
     }
 
     /** One resolution per song at a time: the player and the preloader often ask together. */
@@ -102,27 +128,35 @@ class SpottyFlySources(
     internal suspend fun <T> choose(
         trackId: String,
         level: SpottyFlyLevel,
-        candidates: List<PluginService>,
+        candidates: List<SpottyFlySupplier>,
         /** How long the others may take once a copy that will do is in hand; null waits for them all. */
         graceMillis: Long? = null,
         willDo: (T) -> Boolean = { false },
-        ask: suspend (PluginService) -> SpottyFlyOffer<T>?,
+        ask: suspend (SpottyFlySupplier) -> SpottyFlyOffer<T>?,
     ): SpottyFlyOffer<T>? {
         val bad = kotlinx.atomicfu.locks.synchronized(lock) {
             refused[trackId].orEmpty().filterValues { now() - it < MEMORY_MILLIS }.keys
         }
-        val key = Triple(trackId, level, candidates.map { it.pluginId })
+        val key = Triple(trackId, level, candidates.map { it.id })
         // Whoever answered last time, so a replay doesn't go round them all again.
         val again = kotlinx.atomicfu.locks.synchronized(lock) { remembered[key] }?.takeIf { it.first !in bad }
         // A source the listener chose for this song goes first, and its answer is final.
         val pick = kotlinx.atomicfu.locks.synchronized(lock) { choices[trackId] }?.takeIf { it !in bad }
-        val order = candidates.sortedWith(
-            compareByDescending<PluginService> { it.pluginId == pick }.thenByDescending { it.pluginId == again?.first }
-        )
+        // An album can reach HolyArrs at any time, and it is quick to say no. So where it is listed ahead
+        // of whoever answered last time, it is still asked ahead of them.
+        val lastAt = candidates.indexOfFirst { it.id == again?.first }
+        val order = candidates.withIndex().sortedBy { (at, source) ->
+            when {
+                source.id == pick -> 0
+                source.id == HOLYARRS_ID && at < lastAt -> 1
+                at == lastAt -> 2
+                else -> 3
+            }
+        }.map { it.value }
         var best: SpottyFlyOffer<T>? = null
         fun standing(offer: SpottyFlyOffer<T>) = (if (offer.pluginId in bad) 10 else 0) + offer.rank.tier
         // Only strictly better beats a source higher in the list, whichever answered first.
-        fun place(offer: SpottyFlyOffer<T>) = candidates.indexOfFirst { it.pluginId == offer.pluginId }
+        fun place(offer: SpottyFlyOffer<T>) = candidates.indexOfFirst { it.id == offer.pluginId }
         /** Takes in an answer, and says whether there is no need to wait for any more. */
         fun consider(offer: SpottyFlyOffer<T>?): Boolean {
             if (offer == null) return false
@@ -203,19 +237,6 @@ class SpottyFlySources(
         }
         return offer
     }
-
-    /** Whether [pluginId], which is asked apart from the others, may supply this song. */
-    fun mayUse(trackId: String, pluginId: String): Boolean = kotlinx.atomicfu.locks.synchronized(lock) {
-        val at = refused[trackId]?.get(pluginId)
-        trackId !in pinned && (choices[trackId] ?: pluginId) == pluginId && (at == null || now() - at >= MEMORY_MILLIS)
-    }
-
-    /** A song has been supplied by a source outside the list. */
-    fun supplied(trackId: String, pluginId: String, level: SpottyFlyLevel) =
-        kotlinx.atomicfu.locks.synchronized(lock) {
-            used[trackId] = pluginId
-            resolved[trackId] = level
-        }
 
     fun usedFor(trackId: String): String? = kotlinx.atomicfu.locks.synchronized(lock) { used[trackId] }
 

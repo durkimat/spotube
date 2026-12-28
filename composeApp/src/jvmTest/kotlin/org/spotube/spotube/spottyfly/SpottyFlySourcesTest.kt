@@ -290,4 +290,94 @@ class SpottyFlySourcesTest {
         sources.use(track.id, "second")
         assertEquals("first256", url(sources, source("first", lossy("first256", 256))))
     }
+
+    /** A song the listener's own HolyArrs holds, or doesn't, beside [others]. */
+    private inner class WithHolyArrs(
+        private val main: FakeAudioPluginService, vararg others: FakeAudioPluginService,
+        saved: List<SpottyFlySource>? = null,
+    ) {
+        var held: SpottyFlyCopy? = null
+        val sources = SpottyFlySources(
+            saved = { saved }, backups = { others.map { it.pluginId } },
+            services = { ids -> ids.map { id -> others.first { it.pluginId == id } } },
+            levelFor = { level }, holyArrs = { true },
+        )
+
+        suspend fun url() = StreamingUrlRepository(
+            pluginManager = FakeAudioPluginSource(main),
+            audioPlayerQueue = FakeStreamingAudioPlayerQueue(),
+            matchedTracksRepository = FakeTrackSourceRepository(),
+            settingsRepository = FakeUserSettingsSource(),
+            sources = sources,
+            owned = { held?.let { SpottyFlyOwnedSong("own", it, "flac") } },
+        ).resolveStreamInfo(track)?.url
+    }
+
+    private val ownFlac = SpottyFlyCopy(HOLYARRS_ID, null, "flac")
+    private val ownSmall = SpottyFlyCopy(HOLYARRS_ID, 192, "mp3")
+
+    @Test
+    fun aSongTheListenerOwnsIsUsedWhateverItsFile() = runTest {
+        var asked = 0
+        val holy = WithHolyArrs(FakeAudioPluginService("main", FakeAudioAPI(onGetStreamsByTrack = { asked++; emptyList() })))
+        for (wanted in listOf(SpottyFlyLevel.High, SpottyFlyLevel.Lossless)) for (file in listOf(ownFlac, ownSmall)) {
+            level = wanted
+            holy.held = file
+            assertEquals("own", holy.url())
+        }
+        assertEquals(0, asked)
+        assertEquals(HOLYARRS_ID, holy.sources.copies.value[track.id]?.pluginId)
+    }
+
+    @Test
+    fun aSongThatHasSinceComeToHolyArrsIsTakenFromThere() = runTest {
+        val holy = WithHolyArrs(source("main", lossy("main256", 256)))
+        assertEquals("main256", holy.url())
+        assertEquals(SpottyFlyOutcome.Nothing, holy.sources.tried.value[track.id]?.first()?.outcome)
+        holy.held = ownFlac
+        assertEquals("own", holy.url())
+    }
+
+    @Test
+    fun dataSaverUsesALargeOwnFileOnlyWhenNobodyElseHasTheSong() = runTest {
+        level = SpottyFlyLevel.DataSaver
+        val holy = WithHolyArrs(slow(12_000, "main", lossy("main128", 128)))
+        holy.held = ownFlac
+        assertEquals("main128", holy.url())
+        val alone = WithHolyArrs(FakeAudioPluginService("main", FakeAudioAPI(onGetStreamsByTrack = { emptyList() })))
+        alone.held = ownFlac
+        assertEquals("own", alone.url())
+    }
+
+    @Test
+    fun holyArrsIsAskedWhereTheListenerPutIt() = runTest {
+        val main = source("main", lossy("main256", 256))
+        fun saved(on: Boolean) = listOf(SpottyFlySource("main", true), SpottyFlySource(HOLYARRS_ID, on))
+        assertEquals("main256", WithHolyArrs(main, saved = saved(true)).also { it.held = ownFlac }.url())
+        val gone = FakeAudioPluginService("main", FakeAudioAPI(onGetStreamsByTrack = { emptyList() }))
+        assertEquals("own", WithHolyArrs(gone, saved = saved(true)).also { it.held = ownFlac }.url())
+        assertEquals(null, WithHolyArrs(gone, saved = saved(false)).also { it.held = ownFlac }.url())
+    }
+
+    @Test
+    fun aSongFromItsOwnListIsAskedOfHolyArrsFirstWhereverItIs() = runTest {
+        val main = source("main", lossy("main256", 256))
+        fun ids(on: Boolean) = listOf(SpottyFlySource("main", true), SpottyFlySource(HOLYARRS_ID, on))
+        suspend fun asked(id: String, on: Boolean) =
+            WithHolyArrs(main, saved = ids(on)).sources.candidates(id, main).map { it.id }
+        assertEquals(listOf("main", HOLYARRS_ID), asked("other", true))
+        assertEquals(listOf(HOLYARRS_ID, "main"), asked("$HOLYARRS_ID:song:1:1:1:1", true))
+        assertEquals(listOf("main"), asked("$HOLYARRS_ID:song:1:1:1:1", false))
+    }
+
+    @Test
+    fun holyArrsKeepsItsPlaceAmongThePlugins() {
+        val plugins = listOf("c", "a", "b").map { SpottyFlySource(it, true) }
+        fun ids(saved: List<SpottyFlySource>?, first: Boolean) = placeHolyArrs(plugins, saved, first).map { it.id }
+        assertEquals(listOf(HOLYARRS_ID, "c", "a", "b"), ids(null, true))
+        assertEquals(SpottyFlySource(HOLYARRS_ID, false), placeHolyArrs(plugins, null, false).last())
+        // One that is no longer installed doesn't count towards its place.
+        val saved = listOf("gone", "a", HOLYARRS_ID, "b", "c").map { SpottyFlySource(it, true) }
+        assertEquals(listOf("c", HOLYARRS_ID, "a", "b"), ids(saved, true))
+    }
 }

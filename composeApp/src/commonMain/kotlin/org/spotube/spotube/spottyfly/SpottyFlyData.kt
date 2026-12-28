@@ -91,15 +91,19 @@ private fun UsageRow(title: String, folder: String) {
 private fun LibraryDetails(collection: SpottyFlyCollection = koinInject(), plugins: PluginManager = koinInject()) {
     val status by collection.status.collectAsState()
     val installed by plugins.metadataPlugins.collectAsState()
-    val sizes by produceState(emptyMap<String, Long>(), status) {
-        value = withContext(Dispatchers.IO) { installed.associate { it.id to collection.sizeOnDisk(it.id) } }
+    // HolyArrs' list is kept beside the others, whether or not it is part of the listener's library.
+    val shelf = collection.shelf
+    val shelved = shelf?.status?.collectAsState()?.value
+    val sizes by produceState(emptyMap<String, Long>(), status, shelved) {
+        value = withContext(Dispatchers.IO) {
+            installed.associate { it.id to collection.sizeOnDisk(it.id) } +
+                (HOLYARRS_ID to (shelf?.sizeOnDisk(HOLYARRS_ID) ?: 0L))
+        }
     }
-    val lines = installed.mapNotNull { plugin ->
-        val source = status.sources[plugin.id]?.takeIf { it.syncedAt != null } ?: return@mapNotNull null
-        stringResource(
-            Res.string.spottyfly_data_library_source,
-            plugin.name, source.songs, sizeText(sizes[plugin.id] ?: 0),
-        )
+    val lines = (installed.map { Triple(it.id, it.name, status.sources[it.id]) } +
+        Triple(HOLYARRS_ID, HOLYARRS_NAME, shelved?.sources?.get(HOLYARRS_ID))).mapNotNull { (id, name, source) ->
+        if (source?.syncedAt == null) null
+        else stringResource(Res.string.spottyfly_data_library_source, name, source.songs, sizeText(sizes[id] ?: 0))
     }
     SettingCardItem(
         title = lines.joinToString("\n").ifEmpty { stringResource(Res.string.spottyfly_data_library_none) },

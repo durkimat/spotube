@@ -158,6 +158,7 @@ val spottyFlyModule = module {
         val extras = get<SpottyFlyBackupServices>()
         val network = get<NetworkMonitor>()
         val device = getOrNull<SpottyFlyDevice>()
+        val holyArrs = get<SpottyFlyHolyArrs>()
         SpottyFlySources(
             saved = { prefs.sources.value },
             backups = { prefs.backupSources.value },
@@ -167,6 +168,7 @@ val spottyFlyModule = module {
                 if (download) downloads else if (device?.isMetered() == true) mobile else wifi
             },
             mayRefetch = { network.status.value == NetworkStatus.Online && device?.isMetered() != true },
+            holyArrs = { holyArrs.account.value.ready },
             dir = "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath(),
             offline = { !network.isOnline },
         ).also { sources ->

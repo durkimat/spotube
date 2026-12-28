@@ -81,6 +81,11 @@ internal val LOOK_PROJECTS = listOf(
     ),
 )
 
+internal val HOLYARRS_PROJECT = SpottyFlyProject(
+    HOLYARRS_NAME, Res.string.spottyfly_about_holyarrs, "AGPL-3.0",
+    "https://github.com/HolyArrs/HolyArrs", Res.drawable.plugin_logo_holyarrs,
+)
+
 internal val INSPIRATION_PROJECT = SpottyFlyProject(
     "Mornye", Res.string.spottyfly_about_mornye, "LGPL-3.0",
     "https://github.com/mornyeapp/Mornye", Res.drawable.credit_mornye,
@@ -132,6 +137,8 @@ private fun LazyListScope.spottyFlyCreditSections() {
     }))
     settingsSectionHeader(Res.string.spottyfly_about_casting)
     settingsSectionCard(items = CASTING_PROJECTS.map { credit -> { ProjectRow(credit) } })
+    settingsSectionHeader(Res.string.spottyfly_about_works_with)
+    settingsSectionCard(items = listOf({ ProjectRow(HOLYARRS_PROJECT) }))
     settingsSectionHeader(Res.string.spottyfly_about_look)
     settingsSectionCard(items = LOOK_PROJECTS.map { credit -> { ProjectRow(credit) } })
     settingsSectionHeader(Res.string.spottyfly_about_inspiration)

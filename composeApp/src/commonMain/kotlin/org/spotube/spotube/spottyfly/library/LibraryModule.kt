@@ -37,15 +37,23 @@ import org.spotube.spotube.spottyfly.HOLYARRS_ID
 import org.spotube.spotube.spottyfly.SpottyFlyHolyArrs
 import org.spotube.spotube.spottyfly.SpottyFlyPrefs
 import org.spotube.spotube.spottyfly.keepHolyArrsShelf
+import org.spotube.spotube.spottyfly.placeHolyArrs
 import org.spotube.spotube.spottyfly.SpottyFlySource
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-/** The selected library leads, then the others switched on, in the listener's order. */
-internal fun libraryOrder(selected: String?, saved: List<SpottyFlySource>?, installed: Set<String>): List<String> =
-    (listOfNotNull(selected) + saved.orEmpty().filter { it.on }.map { it.id })
-        .distinct().filter { it in installed }
+/**
+ * The selected library leads the plugins, then the others switched on, in the listener's order.
+ * HolyArrs, once [holyArrs] is set up, is wherever the listener put it, and off until they do.
+ */
+internal fun libraryOrder(
+    selected: String?, saved: List<SpottyFlySource>?, installed: Set<String>, holyArrs: Boolean = false,
+): List<String> {
+    val plugins = (listOfNotNull(selected) + saved.orEmpty().filter { it.on }.map { it.id })
+        .distinct().filter { it in installed }.map { SpottyFlySource(it, true) }
+    return (if (holyArrs) placeHolyArrs(plugins, saved, first = false) else plugins).filter { it.on }.map { it.id }
+}
 
 internal fun Scope.spottyFlyCollection(): SpottyFlyCollection {
     val plugins = get<PluginManager>()
@@ -57,6 +65,7 @@ internal fun Scope.spottyFlyCollection(): SpottyFlyCollection {
     val index by lazy { get<SpottyFlyDownloadIndex>() }
     val client = get<HttpClientFactory>().default
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val holyArrs = get<SpottyFlyHolyArrs>()
 
     fun order(): List<String> {
         val state = plugins.state.value as? PluginManagerStates.Data ?: return prefs.libraryOrder
@@ -64,11 +73,11 @@ internal fun Scope.spottyFlyCollection(): SpottyFlyCollection {
             state.selectedPlugins[PluginAbility.METADATA]?.id,
             prefs.librarySources.value,
             state.plugins.filter { PluginAbility.METADATA in it.abilities }.mapTo(HashSet()) { it.id },
+            holyArrs.account.value.ready,
         )
     }
 
     val base = "${get<Paths>().getApplicationDataDirPath()}/spottyfly"
-    val holyArrs = get<SpottyFlyHolyArrs>()
     val shelf = SpottyFlyCollection(
         directory = "$base/holyarrs_library".toPath(),
         order = { if (holyArrs.account.value.ready) listOf(HOLYARRS_ID) else emptyList() },
@@ -103,7 +112,8 @@ internal fun Scope.spottyFlyCollection(): SpottyFlyCollection {
             network.status,
             // Signing in to the selected service is a reason to read it straight away.
             plugins.selectedMetadataPlugin.flatMapLatest { it?.loggedInFlow ?: flowOf(false) },
-        ) { _, _, status, signedIn -> Triple(order(), status, signedIn) }
+            holyArrs.account.map { it.ready }.distinctUntilChanged(),
+        ) { _, _, status, signedIn, _ -> Triple(order(), status, signedIn) }
             .distinctUntilChanged()
             .collectLatest { (order, _, _) ->
                 prefs.libraryOrder = order
@@ -117,6 +127,8 @@ internal fun Scope.spottyFlyCollection(): SpottyFlyCollection {
                 }
             }
     }
+    // What HolyArrs holds has been read again, by the shelf.
+    scope.launch { shelf.library.collect { if (HOLYARRS_ID in order()) collection.rebuild() } }
     // Switched-on downloads follow their lists as soon as a sync changes them.
     scope.launch {
         merge(collection.library, shelf.library).filterNotNull().collect { get<SpottyFlyDownloader>().libraryChanged() }

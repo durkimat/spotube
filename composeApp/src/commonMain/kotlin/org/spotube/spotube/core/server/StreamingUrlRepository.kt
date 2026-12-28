@@ -99,7 +99,9 @@ class StreamingUrlRepository(
     private val sources: SpottyFlySources? = null,
     private val collection: org.spotube.spotube.spottyfly.library.SpottyFlyCollection? = null,
     /** SpottyFly: finds a song in the listener's own HolyArrs library. */
-    private val owned: (suspend (MetadataTrack) -> org.spotube.spotube.spottyfly.SpottyFlyOwnedSong?)? = null) : KoinComponent {
+    private val owned: (suspend (MetadataTrack) -> org.spotube.spotube.spottyfly.SpottyFlyOwnedSong?)? = null,
+    /** SpottyFly: whether that library answered when last asked. */
+    private val ownedThere: () -> Boolean = { true }) : KoinComponent {
 
     private data class InFlightKey(
         val trackId: String,
@@ -162,7 +164,13 @@ class StreamingUrlRepository(
         return resolveByLevel(sources, audioPlugin, track, forceRefresh, request)
     }
 
-    private class Found(val info: StreamInfo, val source: AudioSource.Streamed, val stream: AudioStream)
+    /** [source] and [stream] are a plugin's; a file from the listener's own library has neither. */
+    private class Found(
+        val info: StreamInfo,
+        val copy: org.spotube.spotube.spottyfly.SpottyFlyCopy,
+        val willDo: Boolean,
+        val source: AudioSource.Streamed? = null,
+        val stream: AudioStream? = null)
 
     private fun AudioStream.willDo(): Boolean = when (this) {
         is AudioStream.Lossless -> true
@@ -187,13 +195,9 @@ class StreamingUrlRepository(
             val cached = getCachedStreamUrlEntry(trackId)
             if (cached != null && cached.preferredQuality == level.nominal &&
                 cached.expiresAtMs > Clock.System.now().toEpochMilliseconds() &&
-                (cached.pluginId == HOLYARRS_ID || candidates.any { it.pluginId == cached.pluginId })
+                candidates.any { it.id == cached.pluginId }
             ) return@withLock StreamInfo(cached.url, cached.protocol, cached.codec, cached.container)
         }
-
-        // A whole original is more than Data saver asks for, so there it only fills in for the others.
-        val ownFirst = level != org.spotube.spotube.spottyfly.SpottyFlyLevel.DataSaver
-        if (ownFirst) fromOwned(sources, track, level, format, request)?.let { return@withLock it }
 
         // Someone is waiting to hear it: a fair copy now beats a slightly better one later.
         val grace = when {
@@ -201,7 +205,8 @@ class StreamingUrlRepository(
             level == org.spotube.spotube.spottyfly.SpottyFlyLevel.Lossless -> LOSSLESS_GRACE_MILLIS
             else -> GRACE_MILLIS
         }
-        val offer = sources.choose(trackId, level, candidates, grace, { found: Found -> found.stream.willDo() }) { plugin ->
+        val offer = sources.choose(trackId, level, candidates, grace, { found: Found -> found.willDo }) { supplier ->
+            val plugin = supplier.plugin ?: return@choose askOwned(sources, track, level, request)
             var chosen: Triple<AudioSource.Streamed, AudioStream, org.spotube.spotube.spottyfly.SpottyFlyRank>? = null
             var answered = false
             // An error is not the same as not having the song.
@@ -264,50 +269,56 @@ class StreamingUrlRepository(
                 null
             }
             val (source, stream, rank) = chosen ?: return@choose null
-            info?.let { SpottyFlyOffer(Found(it, source, stream), rank, plugin.pluginId) }
-        } ?: return@withLock if (ownFirst) null else fromOwned(sources, track, level, format, request)
+            info?.let {
+                val copy = stream.toCopy(plugin.pluginId).copy(codec = it.codec)
+                SpottyFlyOffer(Found(it, copy, stream.willDo(), source, stream), rank, plugin.pluginId)
+            }
+        } ?: return@withLock null
 
         val found = offer.value
         if (request == null) {
-            sources.supplying(trackId, found.stream.toCopy(offer.pluginId).copy(codec = found.info.codec))
+            sources.supplying(trackId, found.copy)
             cacheStreamInfo(trackId, found.info, format, level.nominal, found.source, found.stream, offer.pluginId)
         }
         if (request?.keep == true) {
-            sources.keeping(trackId, found.stream.toCopy(offer.pluginId).copy(codec = found.info.codec))
+            sources.keeping(trackId, found.copy)
         }
         found.info
     }
 
     /** SpottyFly: [track] from the listener's own library, if it is there to be had. */
-    private suspend fun fromOwned(
+    private suspend fun askOwned(
         sources: SpottyFlySources,
         track: MetadataTrack,
         level: org.spotube.spotube.spottyfly.SpottyFlyLevel,
-        format: AudioFormat,
         request: StreamRequest?
-    ): StreamInfo? {
+    ): SpottyFlyOffer<Found>? {
         val find = owned ?: return null
-        if (!sources.mayUse(track.id, HOLYARRS_ID)) return null
-        val song = find(track) ?: return null
-        if (request?.containers?.contains(song.container) == false) return null
-        val info = StreamInfo(song.url, StreamProtocol.PROGRESSIVE, song.copy.codec ?: song.container, song.container)
-        logger.i { "[Resolve ${track.id}] from the HolyArrs library: ${song.copy.codec} ${song.copy.kbps ?: "lossless"}" }
-        sources.supplied(track.id, HOLYARRS_ID, level)
-        if (request == null) {
-            sources.supplying(track.id, song.copy)
-            streamUrlCacheMutex.withLock {
-                streamUrlCache.put(track.id, CachedStreamUrl(
-                    url = info.url, protocol = info.protocol, container = info.container, codec = info.codec,
-                    expiresAtMs = Clock.System.now().toEpochMilliseconds() + streamUrlCacheTtlMs,
-                    preferredFormat = format, preferredQuality = level.nominal, pluginId = HOLYARRS_ID))
-            }
+        fun noted(outcome: org.spotube.spotube.spottyfly.SpottyFlyOutcome) {
+            if (request == null) sources.note(track.id, HOLYARRS_ID, outcome)
         }
-        if (request?.keep == true) sources.keeping(track.id, song.copy)
-        return info
+        noted(org.spotube.spotube.spottyfly.SpottyFlyOutcome.Asking)
+        val song = try {
+            find(track)
+        } catch (e: CancellationException) {
+            noted(org.spotube.spotube.spottyfly.SpottyFlyOutcome.Slow)
+            throw e
+        }
+        noted(
+            when {
+                song != null -> org.spotube.spotube.spottyfly.SpottyFlyOutcome.Found
+                ownedThere() -> org.spotube.spotube.spottyfly.SpottyFlyOutcome.Nothing
+                else -> org.spotube.spotube.spottyfly.SpottyFlyOutcome.Failed
+            }
+        )
+        if (song == null || request?.containers?.contains(song.container) == false) return null
+        val rank = org.spotube.spotube.spottyfly.spottyFlyOwnRank(song.copy, level)
+        logger.i { "[Resolve ${track.id}] HolyArrs has it: ${song.copy.codec} ${song.copy.kbps ?: "lossless"} tier=${rank.tier}" }
+        val info = StreamInfo(song.url, StreamProtocol.PROGRESSIVE, song.copy.codec ?: song.container, song.container)
+        // One too big for Data saver waits until the others have all had their say.
+        val willDo = rank.tier == 0
+        return SpottyFlyOffer(Found(info, song.copy, willDo), rank, HOLYARRS_ID)
     }
-
-    /** SpottyFly: the copy of [track] in the listener's own library, for the list of places it can be played from. */
-    suspend fun ownedCopy(track: MetadataTrack): org.spotube.spotube.spottyfly.SpottyFlyCopy? = owned?.invoke(track)?.copy
 
     private fun AudioStream.toCopy(pluginId: String) = org.spotube.spotube.spottyfly.SpottyFlyCopy(
         pluginId,
@@ -316,16 +327,19 @@ class StreamingUrlRepository(
     )
 
     /** SpottyFly: the sources a listener can pick between for a song. */
-    suspend fun copySources(): List<org.spotube.spotube.core.zipline.PluginService> {
+    suspend fun copySources(): List<org.spotube.spotube.spottyfly.SpottyFlySupplier> {
         val main = pluginManager.selectedAudioPlugin.value ?: return emptyList()
-        return sources?.everyone(main) ?: listOf(main)
+        return sources?.everyone(main) ?: listOf(org.spotube.spotube.spottyfly.SpottyFlySupplier(main.pluginId, main))
     }
 
-    /** SpottyFly: what [plugin] holds of [track], without changing what plays. Throws if it can't be asked. */
+    /** SpottyFly: what [supplier] holds of [track], without changing what plays. Throws if it can't be asked. */
     suspend fun copyFrom(
         track: MetadataTrack,
-        plugin: org.spotube.spotube.core.zipline.PluginService,
+        supplier: org.spotube.spotube.spottyfly.SpottyFlySupplier,
     ): org.spotube.spotube.spottyfly.SpottyFlyCopy? {
+        val plugin = supplier.plugin ?: return owned?.invoke(track)?.copy.also {
+            if (it == null && !ownedThere()) error("HolyArrs could not be asked")
+        }
         val level = sources?.level(download = false) ?: return null
         val main = pluginManager.selectedAudioPlugin.value ?: return null
         var chosen: AudioStream? = null
@@ -638,8 +652,8 @@ class StreamingUrlRepository(
         info: StreamInfo,
         preferredFormat: AudioFormat,
         preferredQuality: AudioQuality,
-        source: AudioSource.Streamed,
-        selectedStream: AudioStream,
+        source: AudioSource.Streamed?,
+        selectedStream: AudioStream?,
         pluginId: String) {
         val now = Clock.System.now().toEpochMilliseconds()
         val defaultExpiry = now + streamUrlCacheTtlMs

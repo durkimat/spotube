@@ -90,6 +90,8 @@ internal class LibraryRow(
     /** For a song: tapping plays it, and swiping queues it. */
     val play: (() -> Unit)? = null,
     val queue: (() -> Unit)? = null,
+    /** How it stands, on a line of its own so that it has room to be read. */
+    val note: String? = null,
 )
 
 private fun item(kind: SpottyFlyItemKind, id: String, title: String, image: Any?) =
@@ -99,7 +101,7 @@ private fun item(kind: SpottyFlyItemKind, id: String, title: String, image: Any?
 internal enum class SpottyFlyWhat { Playlists, Albums, Artists, Songs, Folders }
 
 /** Which of those, by where it is or what state its download is in. */
-internal enum class SpottyFlyWhere { All, Cloud, Yours, HolyArrs, Downloaded, Phone, Missing }
+internal enum class SpottyFlyWhere { All, Cloud, Yours, HolyArrs, Requested, Downloaded, Phone, Missing }
 
 private fun SpottyFlyWhat.tab() = when (this) {
     SpottyFlyWhat.Playlists -> LibraryTab.Playlists
@@ -110,13 +112,18 @@ private fun SpottyFlyWhat.tab() = when (this) {
 }
 
 /** The second row's choices for [what]. */
-internal fun spottyFlyWheres(what: SpottyFlyWhat, offline: Boolean, missing: Boolean, holyArrs: Boolean = false): List<SpottyFlyWhere> {
+internal fun spottyFlyWheres(
+    what: SpottyFlyWhat, offline: Boolean, missing: Boolean, holyArrs: Boolean = false,
+    /** Albums have been asked of HolyArrs. */
+    requested: Boolean = false,
+): List<SpottyFlyWhere> {
     val all = when (what) {
         SpottyFlyWhat.Playlists -> listOf(
             SpottyFlyWhere.All, SpottyFlyWhere.Cloud, SpottyFlyWhere.Yours, SpottyFlyWhere.Downloaded,
         )
         SpottyFlyWhat.Albums, SpottyFlyWhat.Artists, SpottyFlyWhat.Songs -> listOfNotNull(
             SpottyFlyWhere.All, SpottyFlyWhere.Cloud, SpottyFlyWhere.HolyArrs.takeIf { holyArrs },
+            SpottyFlyWhere.Requested.takeIf { holyArrs && requested && what == SpottyFlyWhat.Albums },
             SpottyFlyWhere.Downloaded, SpottyFlyWhere.Phone,
         )
         SpottyFlyWhat.Folders -> listOf(SpottyFlyWhere.Phone)
@@ -159,9 +166,12 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
     }
     val holyArrs: SpottyFlyHolyArrs = koinInject()
     val account by holyArrs.account.collectAsState()
+    val wishes by holyArrs.wishes.collectAsState()
+    val requested = remember(wishes) { spottyFlyRequested(wishes) }
+    val outstanding = requested.count { it.stage != HolyStage.Arrived }
     val missing = spottyFlyMissing()
     val count = missing.count(what)
-    val wheres = spottyFlyWheres(what, bare, count > 0 || chosen == SpottyFlyWhere.Missing, account.ready)
+    val wheres = spottyFlyWheres(what, bare, count > 0 || chosen == SpottyFlyWhere.Missing, account.ready, requested.isNotEmpty())
     val where = chosen.takeIf { it in wheres } ?: wheres.first()
     fun show(next: SpottyFlyWhat) {
         what = next
@@ -230,7 +240,12 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
             items(wheres, key = { it.name }) { target ->
                 val name = stringResource(target.label())
                 SpottyFlySubChip(
-                    if (target == SpottyFlyWhere.Missing && count > 0) "$name  $count" else name, where == target,
+                    when {
+                        target == SpottyFlyWhere.Missing && count > 0 -> "$name  $count"
+                        target == SpottyFlyWhere.Requested && outstanding > 0 -> "$name  $outstanding"
+                        else -> name
+                    },
+                    where == target,
                 ) { chosen = target }
             }
         }
@@ -240,13 +255,14 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
         if (where == SpottyFlyWhere.Phone && what != SpottyFlyWhat.Folders &&
             !rememberLocalMediaPermissionState().isGranted
         ) SpottyFlyPhoneMusicRow()
-        // Missing is always a list: each row says what's wrong and has its own button.
+        // Missing and Requested are always lists: each row says what's wrong and has its own button.
         val check = rememberSpottyFlyCheck()
         CompositionLocalProvider(
-            LocalAsList provides (where == SpottyFlyWhere.Missing),
+            LocalAsList provides (where == SpottyFlyWhere.Missing || where == SpottyFlyWhere.Requested),
             LocalPull provides check.takeIf { where == SpottyFlyWhere.Downloaded },
         ) {
         if (where == SpottyFlyWhere.HolyArrs) HolyArrsRows(navigation, what, query)
+        else if (where == SpottyFlyWhere.Requested) RequestedRows(navigation, requested, query, holyArrs)
         else when (what) {
             SpottyFlyWhat.Playlists -> Playlists(navigation, where, query, missing)
             SpottyFlyWhat.Albums -> Albums(navigation, where, query, missing)
@@ -275,6 +291,7 @@ private fun SpottyFlyWhere.label() = when (this) {
     SpottyFlyWhere.Cloud -> Res.string.spottyfly_cloud
     SpottyFlyWhere.Yours -> Res.string.spottyfly_yours
     SpottyFlyWhere.HolyArrs -> Res.string.spottyfly_holyarrs
+    SpottyFlyWhere.Requested -> Res.string.spottyfly_holyarrs_requested
     SpottyFlyWhere.Downloaded -> Res.string.spottyfly_filter_downloaded
     SpottyFlyWhere.Phone -> Res.string.spottyfly_phone
     SpottyFlyWhere.Missing -> Res.string.spottyfly_missing
@@ -551,7 +568,7 @@ private fun ColumnScope.Albums(
             entry.id, entry.album.thumbnails.firstOrNull()?.url, entry.title,
             "$cloud • " + entry.album.artists.joinToString { it.name }, false, Routes.Album(entry.id),
             item(SpottyFlyItemKind.Album, entry.id, entry.title, entry.album.thumbnails.firstOrNull()?.url),
-            source = catalogue?.pluginId.orEmpty(), state = stateOf(entry.id),
+            source = library?.holderOfList(entry.id) ?: catalogue?.pluginId.orEmpty(), state = stateOf(entry.id),
         )
     }
     val sources: SpottyFlySources = koinInject()
@@ -608,6 +625,7 @@ private fun ColumnScope.Artists(
     val downloaded by index.tracks.collectAsState()
     val plugins: org.spotube.spotube.modules.plugin.PluginManager = koinInject()
     val catalogue by plugins.selectedMetadataPlugin.collectAsState()
+    val library by koinInject<SpottyFlyCollection>().library.collectAsState()
     val cloud = stringResource(Res.string.spottyfly_cloud)
     val onDevice = stringResource(Res.string.spottyfly_phone)
     val rows = if (where == SpottyFlyWhere.Downloaded) {
@@ -628,7 +646,7 @@ private fun ColumnScope.Artists(
                 entry.id, entry.artist.thumbnails.firstOrNull()?.url, entry.title, "$artist • $cloud", true,
                 Routes.Artist(entry.id),
                 item(SpottyFlyItemKind.Artist, entry.id, entry.title, entry.artist.thumbnails.firstOrNull()?.url),
-                source = catalogue?.pluginId.orEmpty(),
+                source = library?.holderOfList(entry.id) ?: catalogue?.pluginId.orEmpty(),
             )
             is LibraryArtistEntry.Local -> if (where == SpottyFlyWhere.Cloud) null else LibraryRow(
                 entry.id, entry.artist.coverBytes, entry.title, "$artist • $onDevice", true,
@@ -849,6 +867,34 @@ private fun ColumnScope.HolyArrsRows(
     }
 }
 
+/** Albums asked of HolyArrs, and what has become of each. */
+@Composable
+private fun ColumnScope.RequestedRows(
+    navigation: NavigationCommands, requested: List<HolyWish>, query: String, holyArrs: SpottyFlyHolyArrs,
+) {
+    val scope = rememberCoroutineScope()
+    var picked by remember { mutableStateOf<HolyWish?>(null) }
+    picked?.let { SpottyFlyRequestSheet(it, { picked = null }) }
+    Words(
+        stringResource(Res.string.spottyfly_holyarrs_requested_about), 13, Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        color = MillenniumTheme.colors.muted, lines = 3,
+    )
+    val rows = requested.filter { it.album.contains(query, true) || it.artist.contains(query, true) }.map { wish ->
+        val text = requestText(wish)
+        val stuck = wish.stage == HolyStage.Unmatched
+        LibraryRow(
+            wish.id, wish.image, wish.album, wish.artist, false, null,
+            source = HOLYARRS_ID,
+            state = if (stuck) SpottyFlyRowState(error = text, retry = { scope.launch { holyArrs.again(wish.id) } })
+            else SpottyFlyRowState(done = wish.stage == HolyStage.Arrived, queued = wish.stage != HolyStage.Arrived),
+            play = { picked = wish }, note = text.takeUnless { stuck },
+        )
+    }
+    CompositionLocalProvider(LocalPull provides { holyArrs.nudge() }) {
+        Column(Modifier.weight(1f)) { Entries(rows, false, null, {}, { _, _ -> }, navigation) }
+    }
+}
+
 @Composable
 private fun Entries(
     rows: List<LibraryRow>,
@@ -952,6 +998,7 @@ private fun Entries(
                             SpottyFlySourceBadge(row.source, Modifier.padding(end = 4.dp))
                             Words(subtitle(row), 13, color = MillenniumTheme.colors.muted)
                         }
+                        row.note?.let { Words(it, 12, color = MillenniumTheme.colors.muted, lines = 3) }
                         row.state?.error?.let { Words(it, 12, color = AppTheme.colors.error, lines = 3) }
                     }
                     row.state?.let { SpottyFlyRowMark(it) }

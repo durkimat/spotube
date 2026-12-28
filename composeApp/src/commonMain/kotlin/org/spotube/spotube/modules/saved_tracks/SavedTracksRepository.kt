@@ -209,7 +209,7 @@ class SavedTracksRepository(
         }
         authPlugin?.let { plugin ->
             // SpottyFly: a song only another service has can't be liked on this one.
-            val sent = ids.filterNot(::ofHolyArrs).let { collection?.current()?.idsFor(plugin.pluginId, it) ?: it }.ifEmpty { return }
+            val sent = (collection?.current()?.idsFor(plugin.pluginId, ids) ?: ids).filterNot(::ofHolyArrs).ifEmpty { return }
             pluginManager.withScope {
                 plugin.use {
                     metadataTrackAPI.saveTracks(sent)
@@ -235,7 +235,7 @@ class SavedTracksRepository(
         }
         authPlugin?.let { plugin ->
             // SpottyFly: a song only another service has can't be liked on this one.
-            val sent = ids.filterNot(::ofHolyArrs).let { collection?.current()?.idsFor(plugin.pluginId, it) ?: it }.ifEmpty { return }
+            val sent = (collection?.current()?.idsFor(plugin.pluginId, ids) ?: ids).filterNot(::ofHolyArrs).ifEmpty { return }
             pluginManager.withScope {
                 plugin.use {
                     metadataTrackAPI.removeSavedTracks(sent)
@@ -254,10 +254,10 @@ class SavedTracksRepository(
             val held = own.tracks.value.mapTo(HashSet()) { it.id }
             return ids.map { it in held }
         }
-        if (ids.all(::ofHolyArrs)) return ids.map { false }
         collection?.current()?.let { library ->
             if (ids.all { library.track(it) != null }) return ids.map(library::isLiked)
         }
+        if (ids.all(::ofHolyArrs)) return ids.map { false }
         // Filter out ids that are already known to be saved
         val unknownIds = ids.filterNot { savedTrackIds.value.contains(it) }
 

@@ -44,6 +44,20 @@ internal fun spottyFlyRank(stream: AudioStream, level: SpottyFlyLevel): SpottyFl
 }
 
 /**
+ * How well the listener's own file suits a level. A song they own is what they want to hear, as good as
+ * they chose to keep it, so it always will do. Only Data saver still means what it says: there a big
+ * file is used when nobody else has the song.
+ */
+internal fun spottyFlyOwnRank(copy: SpottyFlyCopy, level: SpottyFlyLevel): SpottyFlyRank {
+    if (level != SpottyFlyLevel.DataSaver) return SpottyFlyRank(0, 0)
+    return spottyFlyRank(
+        copy.kbps?.let { AudioStream.Lossy(url = "", codec = "", bitrate = it * 1_000, container = "") }
+            ?: AudioStream.Lossless(url = "", codec = "", container = "", sampleRate = 44_100, channels = 2),
+        level,
+    )
+}
+
+/**
  * The best of one source's copies. For downloads [preferContainer] gets a head start between
  * copies of about the same size, as some file types keep their title and cover better.
  */

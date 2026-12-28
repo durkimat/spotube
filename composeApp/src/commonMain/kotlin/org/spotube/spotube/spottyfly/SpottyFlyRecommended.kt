@@ -51,11 +51,23 @@ internal fun SpottyFlyRecommendedRows(
     installed: List<PluginListItem>,
     taken: Set<PluginAbility>,
     onSetUp: (PluginEntry, PluginAbility?) -> Unit,
+    onHolyArrs: () -> Unit,
     plugins: PluginManager = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf<String?>(null) }
+    val holyArrs by koinInject<SpottyFlyHolyArrs>().account.collectAsState()
+    // Comes with the app, so there is nothing to add: only a server to point it at.
+    SettingCardItem(
+        title = HOLYARRS_NAME,
+        subtitle = stringResource(if (holyArrs.ready) Res.string.spottyfly_rec_ready else Res.string.spottyfly_rec_holyarrs),
+        trailingContent = {
+            if (!holyArrs.ready) MillenniumButton(onClick = onHolyArrs, style = MillenniumButtonStyle.Secondary) {
+                Text(stringResource(Res.string.spottyfly_rec_set_up))
+            }
+        },
+    )
     RECOMMENDED.forEach { entry ->
         val found = installed.firstOrNull { entry.isThis(it.plugin) }
         SettingCardItem(
