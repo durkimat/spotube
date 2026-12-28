@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import kotlinx.coroutines.flow.map
 import org.spotube.spotube.modules.search.SearchRepository
 import org.spotube.spotube.core.audioplayer.AudioPlayerInterface
 import org.spotube.spotube.core.audioplayer.PlayerState
@@ -133,6 +134,7 @@ val spottyFlyModule = module {
             // Some catalogues only search titles, so that is tried on its own too.
             find = { wanted -> look(wanted, "${wanted.title} ${wanted.artist}") ?: look(wanted, wanted.title) },
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            playing = get<AudioPlayerInterface>().playerStateFlow.map { it == PlayerState.PLAYING },
         ).also { it.start() }
     }
     single(createdAtStart = true) {

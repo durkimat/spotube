@@ -99,8 +99,8 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
 - A radio song goes to ListenBrainz only when the listener likes it, adds it to a playlist or downloads it: once per
   hearing, dated when heard. Never just for being heard, which would misrepresent their taste.
 - The controls are previous station, stop, next station, "Heard earlier" and "Sleep".
-- BBC stations send no song text. PhoneGuard reads it from an undocumented BBC service; that is left out here until
-  the BBC's terms have been read and allow it.
+- BBC streams carry no song text, so, as PhoneGuard does, the BBC's own player service is asked which song is on,
+  every 45 seconds while a BBC station plays. The owner asked for it. The service is undocumented and may change.
 
 ## Listening history
 

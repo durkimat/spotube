@@ -4,6 +4,13 @@
 
 package org.spotube.spotube.spottyfly
 
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -59,6 +66,28 @@ internal fun songDetails(answer: String): Wanted? = runCatching {
         .takeIf { text("eventType") == "Song" && it.title.isNotEmpty() && it.artist.isNotEmpty() }
 }.getOrNull()
 
+/** BBC streams carry no text; the address names the station, which the BBC's own player service can be asked about. */
+private val BBC = Regex("""^https?://(?:[a-z0-9.-]+\.akamaized\.net|stream\.live\.vc\.bbcmedia\.co\.uk)/.*?(bbc_[a-z0-9_]+)""")
+
+internal fun bbcNowPlaying(url: String): String? = BBC.find(url)?.groupValues?.get(1)?.let {
+    "https://rms.api.bbc.co.uk/v2/services/$it/segments/latest?experience=domestic&offset=0&limit=2"
+}
+
+/** The music marked as playing now; there is none during speech. */
+internal fun bbcSong(answer: String): Wanted? = runCatching {
+    Json.parseToJsonElement(answer).jsonObject.getValue("data").jsonArray.map { it.jsonObject }
+        .firstOrNull {
+            it["segment_type"]?.jsonPrimitive?.content == "music" &&
+                it["offset"]?.jsonObject?.get("now_playing")?.jsonPrimitive?.booleanOrNull == true
+        }
+        ?.getValue("titles")?.jsonObject?.let { titles ->
+            fun text(name: String) = titles[name]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            Wanted(text("secondary"), text("primary")).takeIf { it.title.isNotEmpty() && it.artist.isNotEmpty() }
+        }
+}.getOrNull()
+
+private val BBC_EVERY = 45.seconds
+
 internal class SpottyFlyOnAir(
     private val entry: Flow<QueueEntry?>,
     private val text: Flow<StreamText?>,
@@ -66,6 +95,8 @@ internal class SpottyFlyOnAir(
     private val ask: suspend (String) -> String?,
     private val find: suspend (Wanted) -> MetadataTrack?,
     private val scope: CoroutineScope,
+    /** A station that has to be asked is only asked while it can be heard. */
+    private val playing: Flow<Boolean> = flowOf(true),
 ) {
     private val _now = MutableStateFlow<OnAir?>(null)
     val now: StateFlow<OnAir?> = _now.asStateFlow()
@@ -76,10 +107,15 @@ internal class SpottyFlyOnAir(
     fun start() {
         scope.launch {
             combine(entry.map { it.takeIf(::isLiveRadio) as QueueEntry.LocalTrack? }, text) { station, heard ->
-                station?.let { Triple(it.url, it.name, heard?.takeIf { text -> text.url == it.url }) }
+                station?.let {
+                    // A station that is asked about its songs isn't restarted by anything its stream says.
+                    val told = heard?.takeIf { text -> text.url == it.url && bbcNowPlaying(it.url) == null }
+                    Triple(it.url, it.name, told)
+                }
             }.distinctUntilChanged().collectLatest { heard ->
                 if (heard == null) _now.value = null
-                else read(heard.first, heard.second, heard.third)
+                else bbcNowPlaying(heard.first)?.let { follow(heard.first, heard.second, it) }
+                    ?: read(heard.first, heard.second, heard.third)
             }
         }
     }
@@ -103,6 +139,28 @@ internal class SpottyFlyOnAir(
         }
         val match = if (said in corrected) corrected[said] else look(wanted)
         _now.value = OnAir(url, station, said, match)
+    }
+
+    private suspend fun follow(url: String, station: String, address: String) {
+        _now.value = OnAir(url, station, looking = true)
+        var before: String? = null
+        while (true) {
+            playing.first { it }
+            val answer = ask(address)
+            val song = answer?.let(::bbcSong)
+            val said = song?.let { "${it.artist} - ${it.title}" }.orEmpty()
+            // With no answer, what was last heard is left as it was.
+            if (answer == null && before == null) _now.value = OnAir(url, station)
+            if (answer != null && said != before) {
+                before = said
+                _now.value = OnAir(url, station, said, looking = song != null)
+                if (song != null) {
+                    val match = if (said in corrected) corrected[said] else look(listOf(song))
+                    _now.value = OnAir(url, station, said, match)
+                }
+            }
+            delay(BBC_EVERY)
+        }
     }
 
     private suspend fun look(wanted: List<Wanted>): MetadataTrack? = try {

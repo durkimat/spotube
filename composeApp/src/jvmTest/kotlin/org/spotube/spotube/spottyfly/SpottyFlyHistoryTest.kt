@@ -151,6 +151,40 @@ class SpottyFlyHistoryTest {
         assertNull(onAir.now.value)
     }
 
+    private fun bbc(title: String, artist: String) =
+        """{"data":[{"segment_type":"music","titles":{"primary":"$artist","secondary":"$title"},"offset":{"now_playing":true}}]}"""
+
+    @Test
+    fun `a BBC station is asked while it plays, and speech shows no song`() = runTest {
+        val radio = station("http://as-hls-ww-live.akamaized.net/pool_1/live/ww/bbc_radio_two/x.m3u8")
+        assertEquals(true, bbcNowPlaying(radio.url)!!.contains("/bbc_radio_two/"))
+        assertNull(bbcNowPlaying("https://elsewhere.example/bbc_radio_two"))
+        assertNull(bbcSong("""{"data":[]}"""))
+        assertNull(bbcSong("not json"))
+        var answer: String? = bbc("A", "Them")
+        var asked = 0
+        val playing = MutableStateFlow(true)
+        val onAir = SpottyFlyOnAir(
+            MutableStateFlow<QueueEntry?>(radio), MutableStateFlow(null),
+            ask = { asked++; answer }, find = { track("A").takeIf { _ -> it.title == "A" } },
+            scope = backgroundScope, playing = playing,
+        )
+        onAir.start()
+        runCurrent()
+        assertEquals("A" to "Them - A", onAir.now.value?.match?.id to onAir.now.value?.said)
+        // A failed request leaves the song showing.
+        answer = null
+        advanceTimeBy(46_000)
+        assertEquals("A", onAir.now.value?.match?.id)
+        answer = """{"data":[]}"""
+        advanceTimeBy(45_000)
+        assertEquals(OnAir(radio.url, radio.name), onAir.now.value)
+        playing.value = false
+        val before = asked
+        advanceTimeBy(600_000)
+        assertEquals(true, asked <= before + 1)
+    }
+
     @Test
     fun `a radio song is sent once, only when kept, dated when it was heard`() = runTest {
         val store = history()
