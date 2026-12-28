@@ -89,6 +89,7 @@ import org.spotube.spotube.modules.plugin.AbilitySelection
 import org.spotube.spotube.modules.plugin.PluginAbility
 import org.spotube.spotube.modules.plugin.PluginListItem
 import org.spotube.spotube.spottyfly.SpottyFlyOrderedSources
+import org.spotube.spotube.spottyfly.SpottyFlyAudiobookSources
 import org.spotube.spotube.spottyfly.SpottyFlyPrefs
 import org.koin.compose.koinInject
 import androidx.compose.runtime.collectAsState
@@ -110,6 +111,8 @@ import spotube.composeapp.generated.resources.settings_plugins_ability_metadata
 import spotube.composeapp.generated.resources.settings_plugins_ability_scrobble
 import spotube.composeapp.generated.resources.settings_plugins_no_plugins
 import spotube.composeapp.generated.resources.plugin_selection_none
+
+private const val FOLD_AUDIOBOOKS = "sources_AUDIOBOOKS"
 
 /** The accent color used for a plugin ability across the whole plugin UI. */
 internal fun PluginAbility.accentColor(): Color = when (this) {
@@ -178,7 +181,8 @@ internal fun DefaultAbilityPluginList(
     modifier: Modifier = Modifier,
     installed: List<PluginListItem> = emptyList(),
     /** SpottyFly: show every list open, for the welcome pages and the tutorial. */
-    unfolded: Boolean = false) {
+    unfolded: Boolean = false,
+    onAudiobooks: () -> Unit = {}) {
     val prefs: SpottyFlyPrefs = koinInject()
     val folds by prefs.folds.collectAsState()
     val holyArrs by koinInject<org.spotube.spotube.spottyfly.SpottyFlyHolyArrs>().account.collectAsState()
@@ -187,6 +191,13 @@ internal fun DefaultAbilityPluginList(
     val (scrobble, sources) = selections.partition { it.ability == PluginAbility.SCROBBLE }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(24.dp)) {
         listOf(sources, scrobble).filter { it.isNotEmpty() }.forEach { group ->
+            // SpottyFly: audiobooks aren't a plugin job, so their sources are listed apart, after the others.
+            if (group === scrobble) PluginListPanel {
+                SpottyFlyAudiobookSources(
+                    open = unfolded || FOLD_AUDIOBOOKS in folds,
+                    onToggle = { prefs.toggleFold(FOLD_AUDIOBOOKS) },
+                    onSetUp = onAudiobooks)
+            }
             PluginListPanel {
                 group.forEachIndexed { index, selection ->
                     if (index > 0) PluginRowSeparator()

@@ -61,8 +61,6 @@ replace the old line.
   page, but it has no sign-in form of its own.
 - Secrets are never logged or shown back, and are kept no longer than needed (Audiobookshelf's password isn't kept).
   New ones must be covered by backup and restore.
-- **Not yet met:** Audiobookshelf signs in from Radio > Audiobooks (`ShelfSignInForm` in
-  `SpottyFlyBroadcastScreen.kt`). It should move to the Plugins page as above.
 
 ## Source logos
 
@@ -78,7 +76,6 @@ replace the old line.
 - Use a service's own artwork only if we have the right to. Otherwise draw our own mark (Spotify's is our green "S"
   in a ring, on black).
 - The listener's own things carry the SpottyFly note; files on the phone carry a phone mark.
-- **Not yet met:** Audiobookshelf has no logo and isn't in Source badges.
 
 ## Sources and library
 

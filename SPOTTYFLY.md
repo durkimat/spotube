@@ -37,7 +37,8 @@ Never keep two of the same thing, unless each does something the other can't.
 - Offline library: download whole playlists and albums, offline mode, missing songs with retry limits.
 - One library across several sources, source badges, own playlists, liked songs and profile.
 - Home, Search categories, "For you" mixes from ListenBrainz.
-- Radio, podcasts and audiobooks (Audiobookshelf).
+- Radio, podcasts and audiobooks (Audiobookshelf). Audiobookshelf is set up on the Plugins page as
+  `AUDIOBOOKSHELF_PLUGIN` (never in `BUILT_IN_PLUGINS`), listed under Audiobooks (`SpottyFlyShelfScreen.kt`).
 - Casting to speakers (AirPlay, DLNA, Cast, Music Assistant), widgets.
 - HolyArrs (`SpottyFlyHolyArrs*.kt`): the listener's own library is a music source that isn't a plugin (`SpottyFlySupplier`
   with no plugin), first until moved, and liked songs, saved albums and failed downloads are requested from it. Shown

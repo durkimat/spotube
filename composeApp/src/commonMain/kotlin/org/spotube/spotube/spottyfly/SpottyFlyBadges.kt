@@ -139,6 +139,7 @@ private fun Letter(letter: String, colour: Color, back: Color, size: Dp, modifie
 @Composable
 private fun builtInLogo(sourceId: String): DrawableResource? {
     if (sourceId == HOLYARRS_ID) return Res.drawable.plugin_logo_holyarrs
+    if (sourceId == SHELF_SOURCE_ID) return Res.drawable.plugin_logo_audiobookshelf
     val plugins: PluginManager = koinInject()
     val state by plugins.state.collectAsState()
     return (state as? PluginManagerStates.Data)?.plugins?.firstOrNull { it.id == sourceId }?.let(::builtInPluginLogo)
@@ -148,6 +149,7 @@ private fun builtInLogo(sourceId: String): DrawableResource? {
 @Composable
 internal fun pluginName(sourceId: String): String? {
     if (sourceId == HOLYARRS_ID) return HOLYARRS_NAME
+    if (sourceId == SHELF_SOURCE_ID) return SHELF_NAME
     val plugins: PluginManager = koinInject()
     val state by plugins.state.collectAsState()
     return (state as? PluginManagerStates.Data)?.plugins?.firstOrNull { it.id == sourceId }?.name
@@ -206,8 +208,10 @@ internal fun SpottyFlyBadgeSheet(onDismiss: () -> Unit) {
         }
     }
     val holyArrs by koinInject<SpottyFlyHolyArrs>().account.collectAsState()
+    val shelf by koinInject<SpottyFlyAudiobookshelf>().account.collectAsState()
     val sources = listOf(OWN_SOURCE_ID to stringResource(Res.string.spottyfly_yours)) +
         listOf(HOLYARRS_ID to HOLYARRS_NAME).filter { holyArrs.ready } +
+        listOf(SHELF_SOURCE_ID to SHELF_NAME).filter { shelf.signedIn } +
         (state as? PluginManagerStates.Data)?.plugins.orEmpty().map { it.id to it.name }
     SpottyFlySheet(stringResource(Res.string.spottyfly_badges_title), onDismiss) {
         Words(

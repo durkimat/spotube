@@ -145,6 +145,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import org.spotube.spotube.spottyfly.SpottyFlyHolyArrs
 import org.spotube.spotube.spottyfly.SpottyFlyHolyArrsFields
+import org.spotube.spotube.spottyfly.SpottyFlyShelfFields
+import org.spotube.spotube.spottyfly.SpottyFlyAudiobookshelf
 import org.spotube.spotube.spottyfly.SpottyFlyPrefs
 import org.spotube.spotube.spottyfly.SpottyFlyAssistantFields
 import org.spotube.spotube.modules.settings.components.SettingCardItem
@@ -286,6 +288,21 @@ internal fun PluginScreenContent(
     var holyArrsShown by remember { mutableStateOf(false) }
     val holyArrs: SpottyFlyHolyArrs = koinInject()
     val holyArrsReady = holyArrs.account.collectAsStateWithLifecycle().value.ready
+    // SpottyFly: Audiobookshelf is set up the same way.
+    var shelfShown by remember { mutableStateOf(false) }
+    val shelf: SpottyFlyAudiobookshelf = koinInject()
+    val shelfReady = shelf.account.collectAsStateWithLifecycle().value.signedIn
+    if (shelfShown) PluginInfoDialog(
+        plugin = AUDIOBOOKSHELF_PLUGIN,
+        cookieDomains = emptyList(),
+        logoPath = null,
+        supportText = null,
+        isLoadingSupport = false,
+        onRemove = null,
+        account = PluginAuthState(requiresAuth = shelfReady, isLoggedIn = true),
+        onAccount = { shelf.signOut() },
+        onDismiss = { shelfShown = false })
+
     if (holyArrsShown) PluginInfoDialog(
         plugin = HOLYARRS_PLUGIN,
         cookieDomains = emptyList(),
@@ -447,7 +464,8 @@ internal fun PluginScreenContent(
                                             if (ability != null) viewModel.selectPlugin(ability, plugin)
                                             viewModel.login(plugin)
                                         },
-                                        onHolyArrs = { holyArrsShown = true })
+                                        onHolyArrs = { holyArrsShown = true },
+                                        onShelf = { shelfShown = true })
                                     // Someone setting up a new phone may have all of this saved already.
                                     val backup = if (onboarding) KoinPlatform.getKoin().getOrNull<SpottyFlyBackup>() else null
                                     if (backup != null) {
@@ -474,7 +492,8 @@ internal fun PluginScreenContent(
                                     onLogin = viewModel::login,
                                     onLogout = viewModel::logout,
                                     onConfigure = viewModel::configurePlugin,
-                                    unfolded = unfolded)
+                                    unfolded = unfolded,
+                                    onAudiobooks = { shelfShown = true })
                             }
 
                             item {
@@ -506,7 +525,7 @@ internal fun PluginScreenContent(
 
                             if (installedOpen) item {
                                 PluginListPanel {
-                                    if (data.plugins.isEmpty() && !holyArrsReady) {
+                                    if (data.plugins.isEmpty() && !holyArrsReady && !shelfReady) {
                                         Column(
                                             modifier = Modifier.fillMaxWidth().padding(vertical = 36.dp, horizontal = 16.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -532,8 +551,20 @@ internal fun PluginScreenContent(
                                             isBuiltIn = true),
                                         onInfo = { holyArrsShown = true },
                                         onRemove = {})
+                                    if (shelfReady) {
+                                        if (holyArrsReady) PluginRowSeparator()
+                                        PluginCard(
+                                            item = PluginListItem(
+                                                plugin = AUDIOBOOKSHELF_PLUGIN,
+                                                isSelected = false,
+                                                authState = PluginAuthState(),
+                                                logoPath = null,
+                                                isBuiltIn = true),
+                                            onInfo = { shelfShown = true },
+                                            onRemove = {})
+                                    }
                                     data.plugins.forEachIndexed { index, item ->
-                                        if (index > 0 || holyArrsReady) PluginRowSeparator()
+                                        if (index > 0 || holyArrsReady || shelfReady) PluginRowSeparator()
                                         PluginCard(
                                             item = item,
                                             onInfo = { viewModel.showPluginInfo(item.plugin) },
@@ -932,6 +963,7 @@ private fun PluginInfoDialog(
             }
 
             if (plugin.id == HOLYARRS_PLUGIN.id) SpottyFlyHolyArrsFields()
+            if (plugin.id == AUDIOBOOKSHELF_PLUGIN.id) SpottyFlyShelfFields()
 
             // SpottyFly: nothing to show for a plugin that asks for nothing.
             if (!supportText.isNullOrBlank()) PluginSupportSection(supportText = supportText, isLoading = isLoadingSupport)

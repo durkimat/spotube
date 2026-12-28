@@ -236,6 +236,7 @@
     <string name="spottyfly_about_mbedtls">Encryption for AirPlay</string>
     <string name="spottyfly_about_castwire">Google Cast</string>
     <string name="spottyfly_about_haze">The glass effects, by Chris Banes</string>
+    <string name="spottyfly_about_shelf">Your own audiobook server</string>
     <string name="spottyfly_about_mornye">A lovely music app whose design inspired the Calm Glass theme</string>
     <string name="spottyfly_credits_step">Credits</string>
     <string name="spottyfly_for_you">For you</string>
@@ -382,13 +383,11 @@
     <string name="spottyfly_books_free">Free books</string>
     <string name="spottyfly_books_shelf">Audiobookshelf</string>
     <string name="spottyfly_books_library">Your library</string>
-    <string name="spottyfly_books_shelf_about">Listen to the books on your own Audiobookshelf server. Your password isn’t kept, and your place is remembered on this phone only.</string>
     <string name="spottyfly_books_server">Server address, such as http://192.0.2.10:13378</string>
     <string name="spottyfly_books_user">Username</string>
     <string name="spottyfly_books_password">Password</string>
     <string name="spottyfly_books_sign_in">Sign in</string>
     <string name="spottyfly_books_signing_in">Signing in…</string>
-    <string name="spottyfly_books_sign_out">Sign out %1$s</string>
     <string name="spottyfly_books_refused">The server didn’t accept that username and password.</string>
     <string name="spottyfly_books_unreachable">Couldn’t reach an Audiobookshelf server at that address.</string>
     <string name="spottyfly_books_find">Find a title or author</string>
@@ -464,4 +463,11 @@
     <string name="spottyfly_holyarrs_forget">Remove this request</string>
     <string name="spottyfly_holyarrs_forget_about">HolyArrs keeps looking if it has already been asked</string>
     <string name="spottyfly_holyarrs_list">%1$d of %2$d downloaded. Waiting for HolyArrs: %3$d.</string>
+    <string name="spottyfly_rec_shelf">Books from your own Audiobookshelf server. Built in.</string>
+    <string name="spottyfly_audiobooks_title">Audiobooks</string>
+    <string name="spottyfly_audiobooks_help">Free books are always there. Add your own server to hear the books on it.</string>
+    <string name="spottyfly_audiobooks_free">Free books</string>
+    <string name="spottyfly_books_shelf_signed_in">Signed in to %1$s as %2$s. Your password isn’t kept.</string>
+    <string name="spottyfly_books_shelf_not_set_up">Your Audiobookshelf server is set up with the other sources, on the Plugins page.</string>
+    <string name="spottyfly_books_shelf_set_up">Set up on Plugins</string>
 </resources>

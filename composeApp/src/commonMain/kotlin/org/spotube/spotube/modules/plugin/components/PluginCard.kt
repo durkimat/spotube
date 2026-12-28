@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.modules.plugin.components
 
+import org.spotube.spotube.modules.plugin.AUDIOBOOKSHELF_PLUGIN
+import spotube.composeapp.generated.resources.spottyfly_audiobooks_title
 import org.spotube.spotube.core.ui.theming.appRowWash
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -164,6 +166,11 @@ private fun PluginRowMeta(item: PluginListItem) {
         itemVerticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        // SpottyFly: not one of the plugin jobs, so it is named here.
+        if (plugin.id == AUDIOBOOKSHELF_PLUGIN.id) Text(
+            stringResource(Res.string.spottyfly_audiobooks_title),
+            style = AppTheme.typography.bodySmall,
+            color = AppTheme.colors.onSurfaceVariant)
         plugin.abilities.forEach { ability ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,

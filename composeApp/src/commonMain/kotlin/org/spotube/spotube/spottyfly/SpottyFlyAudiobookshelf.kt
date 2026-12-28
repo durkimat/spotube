@@ -64,6 +64,9 @@ internal data class ShelfAccount(
     val signedIn get() = access.isNotEmpty()
 }
 
+internal const val SHELF_SOURCE_ID = "audiobookshelf"
+internal const val SHELF_NAME = "Audiobookshelf"
+
 internal enum class ShelfSignIn { Ok, Refused, Unreachable }
 
 private const val SHELF_PORT = 14790

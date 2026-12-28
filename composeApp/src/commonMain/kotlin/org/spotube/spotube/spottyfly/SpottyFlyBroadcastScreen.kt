@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.core.navigation.NavigationCommands
+import org.spotube.spotube.core.navigation.Routes
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import spotube.composeapp.generated.resources.spottyfly_broadcast_continue
@@ -421,6 +423,7 @@ private fun PodcastTab(broadcast: SpottyFlyBroadcast = koinInject()) {
 @Composable
 private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject(), shelf: SpottyFlyAudiobookshelf = koinInject()) {
     val account by shelf.account.collectAsState()
+    val navigation: NavigationCommands = koinInject()
     var own by rememberSaveable { mutableStateOf(account.signedIn) }
     var library by remember { mutableStateOf<Answer<Book>>(Answer.Asking) }
     var libraryAttempt by remember { mutableIntStateOf(0) }
@@ -507,7 +510,14 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject(), shelf: SpottyF
                 }
             }
             if (own && !account.signedIn) {
-                item { ShelfSignInForm(shelf) }
+                item {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Words(stringResource(Res.string.spottyfly_books_shelf_not_set_up), 13, color = MillenniumTheme.colors.muted, lines = 3)
+                        FilterChip(stringResource(Res.string.spottyfly_books_shelf_set_up), true) {
+                            navigation.navigateTo(Routes.Plugins)
+                        }
+                    }
+                }
                 goingOn()
             } else {
                 item {
@@ -520,17 +530,17 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject(), shelf: SpottyF
                 }
                 if (own) {
                     if (term.isEmpty()) goingOn()
-                    item { Heading(stringResource(Res.string.spottyfly_books_library)) }
+                    item {
+                        Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            SpottyFlySourceBadge(SHELF_SOURCE_ID, size = 22.dp)
+                            Heading(stringResource(Res.string.spottyfly_books_library))
+                        }
+                    }
                     status(library, stringNone = Res.string.spottyfly_broadcast_none) { libraryAttempt++ }
                     val books = (library as? Answer.Got)?.items.orEmpty()
                         .filter { it.title.contains(term, ignoreCase = true) || it.author.contains(term, ignoreCase = true) }
                     items(books) {
                         Line(it.title, listOf(it.author, it.length).filter { part -> part.isNotEmpty() }.joinToString("  •  "), art = it.art) { open = it }
-                    }
-                    item {
-                        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                            FilterChip(stringResource(Res.string.spottyfly_books_sign_out, account.user), false, shelf::signOut)
-                        }
                     }
                 } else if (term.length >= 3) {
                     status(found, stringNone = Res.string.spottyfly_broadcast_none) {}
@@ -569,39 +579,6 @@ private fun BookTab(broadcast: SpottyFlyBroadcast = koinInject(), shelf: SpottyF
                         else saving.keep(originOf(book), chapter, index)
                     },
                 ) { resume(originOf(book), list, index) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ShelfSignInForm(shelf: SpottyFlyAudiobookshelf) {
-    val server = rememberTextFieldState(shelf.account.value.server)
-    val user = rememberTextFieldState(shelf.account.value.user)
-    val password = rememberTextFieldState()
-    var trying by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf<ShelfSignIn?>(null) }
-    val scope = rememberCoroutineScope()
-    val muted = MillenniumTheme.colors.muted
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Words(stringResource(Res.string.spottyfly_books_shelf_about), 12, color = muted, lines = 4)
-        MillenniumTextField(state = server, placeholder = stringResource(Res.string.spottyfly_books_server), modifier = Modifier.fillMaxWidth())
-        MillenniumTextField(state = user, placeholder = stringResource(Res.string.spottyfly_books_user), modifier = Modifier.fillMaxWidth())
-        Password(stringResource(Res.string.spottyfly_books_password), password)
-        failed?.let {
-            Words(
-                stringResource(if (it == ShelfSignIn.Refused) Res.string.spottyfly_books_refused else Res.string.spottyfly_books_unreachable),
-                13, color = muted, lines = 3,
-            )
-        }
-        FilterChip(stringResource(if (trying) Res.string.spottyfly_books_signing_in else Res.string.spottyfly_books_sign_in), true) {
-            val address = server.text.toString()
-            if (trying || address.isBlank() || user.text.isBlank()) return@FilterChip
-            trying = true
-            failed = null
-            scope.launch {
-                failed = shelf.signIn(address, user.text.toString(), password.text.toString()).takeIf { it != ShelfSignIn.Ok }
-                trying = false
             }
         }
     }

@@ -52,6 +52,7 @@ internal fun SpottyFlyRecommendedRows(
     taken: Set<PluginAbility>,
     onSetUp: (PluginEntry, PluginAbility?) -> Unit,
     onHolyArrs: () -> Unit,
+    onShelf: () -> Unit,
     plugins: PluginManager = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
@@ -64,6 +65,16 @@ internal fun SpottyFlyRecommendedRows(
         subtitle = stringResource(if (holyArrs.ready) Res.string.spottyfly_rec_ready else Res.string.spottyfly_rec_holyarrs),
         trailingContent = {
             if (!holyArrs.ready) MillenniumButton(onClick = onHolyArrs, style = MillenniumButtonStyle.Secondary) {
+                Text(stringResource(Res.string.spottyfly_rec_set_up))
+            }
+        },
+    )
+    val shelf by koinInject<SpottyFlyAudiobookshelf>().account.collectAsState()
+    SettingCardItem(
+        title = SHELF_NAME,
+        subtitle = stringResource(if (shelf.signedIn) Res.string.spottyfly_rec_ready else Res.string.spottyfly_rec_shelf),
+        trailingContent = {
+            if (!shelf.signedIn) MillenniumButton(onClick = onShelf, style = MillenniumButtonStyle.Secondary) {
                 Text(stringResource(Res.string.spottyfly_rec_set_up))
             }
         },

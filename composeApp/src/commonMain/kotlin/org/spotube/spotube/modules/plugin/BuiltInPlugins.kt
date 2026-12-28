@@ -20,6 +20,7 @@ package org.spotube.spotube.modules.plugin
 import org.jetbrains.compose.resources.DrawableResource
 import spotube.composeapp.generated.resources.Res
 import spotube.composeapp.generated.resources.plugin_logo_holyarrs
+import spotube.composeapp.generated.resources.plugin_logo_audiobookshelf
 import spotube.composeapp.generated.resources.plugin_logo_lrclib
 import spotube.composeapp.generated.resources.plugin_logo_newpipe
 
@@ -68,6 +69,24 @@ val HOLYARRS_PLUGIN = PluginEntry(
     repository = "https://github.com/HolyArrs/HolyArrs",
     bugs = "",
     license = "AGPL-3.0")
+/**
+ * SpottyFly: the listener's own audiobook server. Like [HOLYARRS_PLUGIN] it isn't a plugin and is never in
+ * [BUILT_IN_PLUGINS]. It does none of the plugin jobs, so it has a list of its own under Audiobooks.
+ */
+val AUDIOBOOKSHELF_PLUGIN = PluginEntry(
+    name = "Audiobookshelf",
+    version = "1.0.0",
+    apiVersion = PLUGIN_API_VERSION,
+    description = "Plays the books on your own Audiobookshelf server, from Radio > Audiobooks. Your password isn't " +
+        "kept, and your place is remembered on this phone only.",
+    author = "SpottyFly",
+    capabilities = listOf(PluginCapability.NETWORK_REQUESTS),
+    abilities = emptyList(),
+    contact = "",
+    repository = "https://github.com/advplyr/audiobookshelf",
+    bugs = "",
+    license = "GPL-3.0")
+
 val BUILT_IN_PLUGINS = listOf(
     NEWPIPE_YOUTUBE_BUILT_IN_PLUGIN,
     LRCLIB_BUILT_IN_PLUGIN)
@@ -82,6 +101,7 @@ fun builtInPluginLogo(plugin: PluginEntry): DrawableResource? = when (plugin.id)
     NEWPIPE_YOUTUBE_BUILT_IN_PLUGIN.id -> Res.drawable.plugin_logo_newpipe
     LRCLIB_BUILT_IN_PLUGIN.id -> Res.drawable.plugin_logo_lrclib
     HOLYARRS_PLUGIN.id -> Res.drawable.plugin_logo_holyarrs
+    AUDIOBOOKSHELF_PLUGIN.id -> Res.drawable.plugin_logo_audiobookshelf
     else -> null
 }
 
