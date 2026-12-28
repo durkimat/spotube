@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.artist
 
 
+import org.spotube.spotube.spottyfly.ofHolyArrs
 import org.spotube.spotube.spottyfly.spottyFlyOffline
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.spottyfly.SpottyFlyOfflinePage
@@ -166,7 +167,7 @@ fun ArtistScreen(
                                 artist = currentState.artist,
                                 isSaved = savedArtistIds.contains(currentState.artist.id),
                                 isSaving = currentState.isSaving,
-                                onFollowClick = viewModel::toggleSavedArtist,
+                                onFollowClick = viewModel::toggleSavedArtist.takeUnless { ofHolyArrs(currentState.artist.id) },
                                 isBlacklisted = currentState.artist.id in blacklistedArtistIds,
                                 onBlacklistClick = { viewModel.toggleArtistBlacklist(currentState.artist) })
                         }
@@ -365,7 +366,7 @@ private fun ArtistHeaderCard(
     artist: MetadataArtist.Detailed,
     isSaved: Boolean,
     isSaving: Boolean,
-    onFollowClick: () -> Unit,
+    onFollowClick: (() -> Unit)?,
     isBlacklisted: Boolean,
     onBlacklistClick: () -> Unit
 ) {
@@ -519,7 +520,7 @@ private fun ArtistMeta(
 private fun ArtistHeaderActions(
     isSaved: Boolean,
     isSaving: Boolean,
-    onFollowClick: () -> Unit,
+    onFollowClick: (() -> Unit)?,
     isBlacklisted: Boolean,
     onBlacklistClick: () -> Unit
 ) {
@@ -527,7 +528,8 @@ private fun ArtistHeaderActions(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (isSaved) {
+        if (onFollowClick == null) Unit
+        else if (isSaved) {
             MillenniumButton(
                 onClick = onFollowClick,
                 loading = isSaving,

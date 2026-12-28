@@ -21,7 +21,7 @@ internal data class HolyAlbum(
     val missing: Int = 0,
 )
 
-internal data class HolyTrack(val name: String, val lengthMs: Long, val fileId: Int?)
+internal data class HolyTrack(val name: String, val lengthMs: Long, val fileId: Int?, val at: String = "")
 
 private const val ACCENTED = "àáâãäåāăąçćčďđèéêëēėęěğìíîïīįıłñńňòóôõöøōőřŕśšşșťţțùúûüūůűųýÿžźż"
 private const val PLAIN = "aaaaaaaaacccddeeeeeeeegiiiiiiilnnnoooooooorrsssstttuuuuuuuuyyzzz"

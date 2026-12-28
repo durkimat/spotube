@@ -159,7 +159,7 @@ internal fun songSource(track: MetadataTrack): String {
     val plugins: PluginManager = koinInject()
     val library by collection.library.collectAsState()
     val catalogue by plugins.selectedMetadataPlugin.collectAsState()
-    return remember(track.id, library, catalogue) { library?.ownerOf(track.id) ?: catalogue?.pluginId.orEmpty() }
+    return remember(track.id, library, catalogue) { library.holderOf(track.id) ?: catalogue?.pluginId.orEmpty() }
 }
 
 @Composable
@@ -185,7 +185,7 @@ internal fun audioSource(track: MetadataTrack): String {
     val kept by sources.kept.collectAsState()
     val copies by sources.copies.collectAsState()
     val downloaded = rememberDownloaded(track)
-    return spottyFlyAudioSource(downloaded, kept[track.id]?.pluginId, copies[track.id]?.pluginId, library?.ownerOf(track.id))
+    return spottyFlyAudioSource(downloaded, kept[track.id]?.pluginId, copies[track.id]?.pluginId, library.holderOf(track.id))
 }
 
 /** Lets each source's mark be replaced with a PNG of the listener's choosing. */

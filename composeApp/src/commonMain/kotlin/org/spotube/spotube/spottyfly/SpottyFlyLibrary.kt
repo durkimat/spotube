@@ -26,6 +26,8 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.itemsIndexed
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
@@ -97,7 +99,7 @@ private fun item(kind: SpottyFlyItemKind, id: String, title: String, image: Any?
 internal enum class SpottyFlyWhat { Playlists, Albums, Artists, Songs, Folders }
 
 /** Which of those, by where it is or what state its download is in. */
-internal enum class SpottyFlyWhere { All, Cloud, Yours, Downloaded, Phone, Missing }
+internal enum class SpottyFlyWhere { All, Cloud, Yours, HolyArrs, Downloaded, Phone, Missing }
 
 private fun SpottyFlyWhat.tab() = when (this) {
     SpottyFlyWhat.Playlists -> LibraryTab.Playlists
@@ -108,13 +110,14 @@ private fun SpottyFlyWhat.tab() = when (this) {
 }
 
 /** The second row's choices for [what]. */
-internal fun spottyFlyWheres(what: SpottyFlyWhat, offline: Boolean, missing: Boolean): List<SpottyFlyWhere> {
+internal fun spottyFlyWheres(what: SpottyFlyWhat, offline: Boolean, missing: Boolean, holyArrs: Boolean = false): List<SpottyFlyWhere> {
     val all = when (what) {
         SpottyFlyWhat.Playlists -> listOf(
             SpottyFlyWhere.All, SpottyFlyWhere.Cloud, SpottyFlyWhere.Yours, SpottyFlyWhere.Downloaded,
         )
-        SpottyFlyWhat.Albums, SpottyFlyWhat.Artists, SpottyFlyWhat.Songs -> listOf(
-            SpottyFlyWhere.All, SpottyFlyWhere.Cloud, SpottyFlyWhere.Downloaded, SpottyFlyWhere.Phone,
+        SpottyFlyWhat.Albums, SpottyFlyWhat.Artists, SpottyFlyWhat.Songs -> listOfNotNull(
+            SpottyFlyWhere.All, SpottyFlyWhere.Cloud, SpottyFlyWhere.HolyArrs.takeIf { holyArrs },
+            SpottyFlyWhere.Downloaded, SpottyFlyWhere.Phone,
         )
         SpottyFlyWhat.Folders -> listOf(SpottyFlyWhere.Phone)
     }
@@ -154,9 +157,11 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
             }
         }
     }
+    val holyArrs: SpottyFlyHolyArrs = koinInject()
+    val account by holyArrs.account.collectAsState()
     val missing = spottyFlyMissing()
     val count = missing.count(what)
-    val wheres = spottyFlyWheres(what, bare, count > 0 || chosen == SpottyFlyWhere.Missing)
+    val wheres = spottyFlyWheres(what, bare, count > 0 || chosen == SpottyFlyWhere.Missing, account.ready)
     val where = chosen.takeIf { it in wheres } ?: wheres.first()
     fun show(next: SpottyFlyWhat) {
         what = next
@@ -241,7 +246,8 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
             LocalAsList provides (where == SpottyFlyWhere.Missing),
             LocalPull provides check.takeIf { where == SpottyFlyWhere.Downloaded },
         ) {
-        when (what) {
+        if (where == SpottyFlyWhere.HolyArrs) HolyArrsRows(navigation, what, query)
+        else when (what) {
             SpottyFlyWhat.Playlists -> Playlists(navigation, where, query, missing)
             SpottyFlyWhat.Albums -> Albums(navigation, where, query, missing)
             SpottyFlyWhat.Artists -> Artists(navigation, where, query)
@@ -268,6 +274,7 @@ private fun SpottyFlyWhere.label() = when (this) {
     SpottyFlyWhere.All -> Res.string.spottyfly_filter_all
     SpottyFlyWhere.Cloud -> Res.string.spottyfly_cloud
     SpottyFlyWhere.Yours -> Res.string.spottyfly_yours
+    SpottyFlyWhere.HolyArrs -> Res.string.spottyfly_holyarrs
     SpottyFlyWhere.Downloaded -> Res.string.spottyfly_filter_downloaded
     SpottyFlyWhere.Phone -> Res.string.spottyfly_phone
     SpottyFlyWhere.Missing -> Res.string.spottyfly_missing
@@ -557,7 +564,7 @@ private fun ColumnScope.Albums(
             item(SpottyFlyItemKind.Album, mine.id, mine.title, image),
             // Marked only when all of its songs came from the same place.
             source = marked.firstOrNull { it.list.id == mine.id }?.tracks.orEmpty().map {
-                spottyFlyAudioSource(true, fetched[it.id]?.pluginId, played[it.id]?.pluginId, library?.ownerOf(it.id))
+                spottyFlyAudioSource(true, fetched[it.id]?.pluginId, played[it.id]?.pluginId, library.holderOf(it.id))
             }.distinct().singleOrNull().orEmpty(),
             state = stateOf(mine.id) ?: SpottyFlyRowState(done = true),
         )
@@ -711,7 +718,7 @@ private fun ColumnScope.Songs(
             listOfNotNull(cloud.takeIf { !here }, track.artists.joinToString { it.name }).joinToString(" • "),
             false, null,
             source = spottyFlyAudioSource(
-                here, fetched[track.id]?.pluginId, played[track.id]?.pluginId, library?.ownerOf(track.id),
+                here, fetched[track.id]?.pluginId, played[track.id]?.pluginId, library.holderOf(track.id),
             ),
             state = SpottyFlyRowState(done = true).takeIf { here },
             play = { play(position) },
@@ -739,6 +746,109 @@ private fun ColumnScope.Songs(
     Column(Modifier.weight(1f)) { Entries(rows, false, null, {}, { _, _ -> }, navigation) }
 }
 
+/** How much of a large library is queued at once, and how far back from the song picked. */
+private const val HOLY_QUEUE = 500
+private const val HOLY_BEFORE = 50
+
+/** What the listener's own HolyArrs has files for, from the copy of its list kept on the phone. */
+@Composable
+private fun ColumnScope.HolyArrsRows(
+    navigation: NavigationCommands,
+    what: SpottyFlyWhat,
+    query: String,
+    collection: SpottyFlyCollection = koinInject(),
+    holyArrs: SpottyFlyHolyArrs = koinInject(),
+    index: SpottyFlyDownloadIndex = koinInject(),
+    shelves: SpottyFlyShelves = koinInject(),
+    queue: AudioPlayerQueue = koinInject(),
+) {
+    val shelf = collection.shelf ?: return
+    val scope = rememberCoroutineScope()
+    val held by shelf.library.collectAsState()
+    val status by shelf.status.collectAsState()
+    val reachable by holyArrs.reachable.collectAsState()
+    val downloaded by index.tracks.collectAsState()
+    val arrangement by shelves.state.collectAsState()
+    val states = spottyFlyListStates()
+    val artist = stringResource(Res.string.spottyfly_type_artist)
+    fun play(songs: List<MetadataTrack>, from: Int) {
+        val start = (from - HOLY_BEFORE).coerceAtLeast(0)
+        scope.launch {
+            queue.load(
+                entries = songs.drop(start).take(HOLY_QUEUE).map { QueueEntry.StreamingTrack(track = it, url = "") },
+                autoPlay = true, startPosition = from - start, collectionEntry = null,
+            )
+        }
+    }
+    // A household's songs run to many thousands, so they are put in order away from the screen's own thread.
+    val songs by produceState(emptyList<MetadataTrack>(), held, what, query, arrangement) {
+        value = if (what != SpottyFlyWhat.Songs) emptyList() else withContext(Dispatchers.Default) {
+            val matching = held?.albums.orEmpty().flatMap { it.tracks }.filter { track ->
+                query.isBlank() || track.title.contains(query, true) || track.artists.any { it.name.contains(query, true) }
+            }
+            spottyFlyArrange(matching, arrangement, { it.id }, { it.title })
+        }
+    }
+    val rows = when (what) {
+        SpottyFlyWhat.Albums -> remember(held, query, states) {
+            held?.albums.orEmpty().map { it.album }.filter { album ->
+                query.isBlank() || album.title.contains(query, true) || album.artists.any { it.name.contains(query, true) }
+            }.map { album ->
+                val image = album.thumbnails.firstOrNull()?.url
+                LibraryRow(
+                    album.id, image, album.title,
+                    listOfNotNull(album.artists.joinToString { it.name }, album.releaseDate?.take(4)).joinToString(" • "),
+                    false, Routes.Album(album.id), item(SpottyFlyItemKind.Album, album.id, album.title, image),
+                    source = HOLYARRS_ID, state = states[SpottyFlyListId(SpottyFlyListKind.Album, album.id)],
+                )
+            }
+        }
+        SpottyFlyWhat.Artists -> remember(held, query) {
+            held?.artists.orEmpty().filter { it.name.contains(query, true) }.map { person ->
+                val image = person.thumbnails.firstOrNull()?.url
+                LibraryRow(
+                    person.id, image, person.name, artist, true, Routes.Artist(person.id),
+                    item(SpottyFlyItemKind.Artist, person.id, person.name, image), source = HOLYARRS_ID,
+                )
+            }
+        }
+        else -> remember(songs, downloaded) {
+            val here = downloaded.mapTo(HashSet()) { it.id }
+            songs.mapIndexed { position, track ->
+                LibraryRow(
+                    track.id, track.album?.thumbnails?.firstOrNull()?.url, track.title,
+                    listOfNotNull(track.artists.joinToString { it.name }, track.album?.title).joinToString(" • "),
+                    false, null, source = HOLYARRS_ID,
+                    state = SpottyFlyRowState(done = true).takeIf { track.id in here },
+                    play = { play(songs, position) },
+                    queue = { scope.launch { queue.addToQueue(QueueEntry.StreamingTrack(track = track, url = "")) } },
+                )
+            }
+        }
+    }
+    val note = when {
+        !reachable -> Res.string.spottyfly_holyarrs_shelf_away
+        held == null || (status.syncing && held?.albums.isNullOrEmpty()) -> Res.string.spottyfly_holyarrs_shelf_reading
+        else -> null
+    }
+    if (note != null) Words(
+        stringResource(note), 13, Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        color = MillenniumTheme.colors.muted, lines = 3,
+    )
+    if (what == SpottyFlyWhat.Songs && songs.isNotEmpty()) Row(
+        Modifier.padding(start = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(stringResource(Res.string.spottyfly_play_all), false) { play(songs, 0) }
+        FilterChip(stringResource(Res.string.spottyfly_shuffle), false) { play(songs.shuffled(), 0) }
+    }
+    CompositionLocalProvider(LocalPull provides {
+        holyArrs.nudge()
+        shelf.refresh(HOLYARRS_ID)
+    }) {
+        Column(Modifier.weight(1f)) { Entries(rows, note != null, null, {}, { _, _ -> }, navigation) }
+    }
+}
+
 @Composable
 private fun Entries(
     rows: List<LibraryRow>,
@@ -756,11 +866,13 @@ private fun Entries(
 ) {
     val arrangement by shelves.state.collectAsState()
     val ui = LocalSpottyFly.current
-    val listed = top + spottyFlyArrange(rows, arrangement, { it.item?.key ?: it.key }, { it.title }) + bottom
+    val listed = remember(rows, arrangement, top, bottom) {
+        top + spottyFlyArrange(rows, arrangement, { it.item?.key ?: it.key }, { it.title }) + bottom
+    }
     val wantsGrid by prefs.libraryGrid.collectAsState()
     // Songs, and anything with something to say about its download, read better as a list.
     val asList = LocalAsList.current
-    val grid = wantsGrid && !asList && rows.none { it.play != null || it.state?.retry != null }
+    val grid = wantsGrid && !asList && remember(rows) { rows.none { it.play != null || it.state?.retry != null } }
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
     val last by remember {

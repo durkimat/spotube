@@ -166,5 +166,5 @@ class SpottyFlySourceOf(
     private val library: suspend () -> org.spotube.spotube.spottyfly.library.CombinedLibrary?,
     private val catalogue: () -> String?,
 ) {
-    suspend operator fun invoke(trackId: String): String = library()?.ownerOf(trackId) ?: catalogue().orEmpty()
+    suspend operator fun invoke(trackId: String): String = library().holderOf(trackId) ?: catalogue().orEmpty()
 }

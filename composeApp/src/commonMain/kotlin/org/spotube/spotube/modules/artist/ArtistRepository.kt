@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
+import org.spotube.spotube.spottyfly.ofHolyArrs
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ArtistRepository(
@@ -86,9 +87,9 @@ class ArtistRepository(
     }
 
     suspend fun artistOverview(artistId: String) = orLocal(
-        local = collection?.current()?.let { library -> library.artist(artistId)?.let { overviewOf(library, it) } },
+        local = collection?.holding(artistId)?.let { library -> library.artist(artistId)?.let { overviewOf(library, it) } },
     ) {
-        plugin?.let { plugin ->
+        plugin?.takeUnless { ofHolyArrs(artistId) }?.let { plugin ->
             snapshots.fetch(
                 plugin.pluginId, "artist/$artistId",
                 MetadataArtistOverview.serializer()
@@ -105,11 +106,11 @@ class ArtistRepository(
     }
 
     suspend fun topTracks(artistId: String) = orLocal(
-        local = collection?.current()?.let { library ->
+        local = collection?.holding(artistId)?.let { library ->
             library.artist(artistId)?.let { library.tracksByArtist(artistId).take(10) }
         },
     ) {
-        plugin?.let { plugin ->
+        plugin?.takeUnless { ofHolyArrs(artistId) }?.let { plugin ->
         snapshots.fetch(
                 plugin.pluginId, "artist-top/$artistId",
                 ListSerializer(MetadataTrack.serializer())
@@ -129,11 +130,11 @@ class ArtistRepository(
         artistId: String,
         paginationStrategy: PaginationStrategy? = null
     ) = orLocal(
-        local = collection?.current()?.let { library ->
+        local = collection?.holding(artistId)?.let { library ->
             library.artist(artistId)?.let { pageOf(library.albumsByArtist(artistId), paginationStrategy, 20) }
         },
     ) {
-        plugin?.let { plugin ->
+        plugin?.takeUnless { ofHolyArrs(artistId) }?.let { plugin ->
         snapshots.fetch(
                 plugin.pluginId, "artist-albums/$artistId/$paginationStrategy",
                 PaginationResult.serializer(MetadataAlbum.Detailed.serializer())
@@ -154,7 +155,7 @@ class ArtistRepository(
     suspend fun relatedArtists(
         artistId: String,
         paginationStrategy: PaginationStrategy? = null
-    ) = plugin?.let { plugin ->
+    ) = plugin?.takeUnless { ofHolyArrs(artistId) }?.let { plugin ->
         snapshots.fetch(
                 plugin.pluginId, "artist-related/$artistId/$paginationStrategy",
                 PaginationResult.serializer(MetadataArtist.Basic.serializer())
@@ -174,7 +175,7 @@ class ArtistRepository(
     suspend fun featuredPlaylists(
         artistId: String,
         paginationStrategy: PaginationStrategy? = null
-    ) = plugin?.let { plugin ->
+    ) = plugin?.takeUnless { ofHolyArrs(artistId) }?.let { plugin ->
         snapshots.fetch(
                 plugin.pluginId, "artist-playlists/$artistId/$paginationStrategy",
                 PaginationResult.serializer(MetadataPlaylist.serializer())

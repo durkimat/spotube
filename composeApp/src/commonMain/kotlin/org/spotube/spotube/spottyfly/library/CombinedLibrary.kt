@@ -9,6 +9,7 @@ import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbum
 import org.spotube.plugin_interfaces.plugin_apis.metadata.artist.MetadataArtist
 import org.spotube.plugin_interfaces.plugin_apis.metadata.playlist.MetadataPlaylist
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
+import org.spotube.spotube.spottyfly.HOLYARRS_ID
 import kotlin.math.abs
 
 @Serializable
@@ -130,7 +131,9 @@ class CombinedLibrary(val sources: List<SourceLibrary>, keepIds: Set<String> = e
 
     private fun <T> merge(items: List<T>, id: (T) -> String, key: (T) -> String?): List<List<T>> {
         val byKey = LinkedHashMap<String, MutableList<T>>()
-        items.distinctBy(id).forEach { item -> byKey.getOrPut(key(item) ?: "id:${id(item)}") { mutableListOf() } += item }
+        // HolyArrs knows its albums apart, even those of one artist with one name.
+        val apart = sources.singleOrNull()?.sourceId == HOLYARRS_ID
+        items.distinctBy(id).forEach { item -> byKey.getOrPut(key(item).takeUnless { apart } ?: "id:${id(item)}") { mutableListOf() } += item }
         return byKey.values.toList()
     }
 

@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.saved_tracks
 
+import org.spotube.spotube.spottyfly.ofHolyArrs
 import org.spotube.spotube.spottyfly.library.pageOf
 import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
 import kotlinx.coroutines.flow.map
@@ -208,7 +209,7 @@ class SavedTracksRepository(
         }
         authPlugin?.let { plugin ->
             // SpottyFly: a song only another service has can't be liked on this one.
-            val sent = (collection?.current()?.idsFor(plugin.pluginId, ids) ?: ids).ifEmpty { return }
+            val sent = ids.filterNot(::ofHolyArrs).let { collection?.current()?.idsFor(plugin.pluginId, it) ?: it }.ifEmpty { return }
             pluginManager.withScope {
                 plugin.use {
                     metadataTrackAPI.saveTracks(sent)
@@ -223,7 +224,7 @@ class SavedTracksRepository(
     }
 
     private suspend fun lookUp(id: String): MetadataTrack? =
-        collection?.current()?.track(id) ?: queued(id) ?: plugin?.let { plugin ->
+        collection?.holding(id)?.track(id) ?: queued(id) ?: plugin?.takeUnless { ofHolyArrs(id) }?.let { plugin ->
             pluginManager.withScope { plugin.use { metadataTrackAPI.getTrack(id) } }
         }
 
@@ -234,7 +235,7 @@ class SavedTracksRepository(
         }
         authPlugin?.let { plugin ->
             // SpottyFly: a song only another service has can't be liked on this one.
-            val sent = (collection?.current()?.idsFor(plugin.pluginId, ids) ?: ids).ifEmpty { return }
+            val sent = ids.filterNot(::ofHolyArrs).let { collection?.current()?.idsFor(plugin.pluginId, it) ?: it }.ifEmpty { return }
             pluginManager.withScope {
                 plugin.use {
                     metadataTrackAPI.removeSavedTracks(sent)
@@ -253,6 +254,7 @@ class SavedTracksRepository(
             val held = own.tracks.value.mapTo(HashSet()) { it.id }
             return ids.map { it in held }
         }
+        if (ids.all(::ofHolyArrs)) return ids.map { false }
         collection?.current()?.let { library ->
             if (ids.all { library.track(it) != null }) return ids.map(library::isLiked)
         }

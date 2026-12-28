@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.spottyfly.library.CombinedLibrary
+import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
@@ -104,7 +106,7 @@ class SpottyFlyHolyArrsTest {
         val server: EmbeddedServer<*, *> = embeddedServer(CIO, host = "127.0.0.1", port = 0) {
             routing {
                 get("/api/v1/auth/me") { call.json("""{"role":"member","perms":["ask","auto_approve","save_files"]}""") }
-                get("/api/v1/titles") { titleCalls++; call.json("""{"titles":[{"id":5,"name":"Example Band"}]}""") }
+                get("/api/v1/titles") { titleCalls++; call.json("""{"titles":[{"id":5,"name":"Example Band","artwork":["/api/v1/artwork/face.webp"]}]}""") }
                 get("/api/v1/titles/5/albums") {
                     val second = if (arrived) """"in_library":2,"missing":0""" else """"in_library":0,"missing":2"""
                     call.json(
@@ -117,7 +119,11 @@ class SpottyFlyHolyArrsTest {
                 }
                 get("/api/v1/albums/2/tracks") {
                     val slot = if (arrived) """{"file_id":12}""" else "{}"
-                    call.json("""{"tracks":[{"name":"Rare","length_ms":100000,"slots":[$slot]},{"name":"Common","length_ms":90000,"slots":[$slot]}]}""")
+                    call.json("""{"tracks":[{"disc":1,"number":1,"name":"Rare","length_ms":100000,"slots":[$slot]},{"disc":1,"number":2,"name":"Common","length_ms":90000,"slots":[$slot]}]}""")
+                }
+                get("/api/v1/albums/1/cover") {
+                    if (call.request.headers["X-Api-Key"] != "right") return@get call.respond(HttpStatusCode.Unauthorized)
+                    call.respondBytes(sound.copyOf(10), ContentType("image", "webp"))
                 }
                 get("/api/v1/artists/lookup") {
                     if (call.parameters["term"] == "mbid:band") call.json(
@@ -195,6 +201,50 @@ class SpottyFlyHolyArrsTest {
         assertEquals(100, part.bodyAsBytes().size)
         // Without this phone's own part of the address there is nothing to be had.
         assertEquals(HttpStatusCode.NotFound, client.get(found.url.replace(Regex("/[0-9a-f]{32}/"), "/guess/")).status)
+    }
+
+    @Test
+    fun `its library is listed, pictures and all, and what is picked from it plays`() = run { holyArrs ->
+        val scope = CoroutineScope(Dispatchers.Default)
+        val shelf = SpottyFlyCollection(dir / "shelf", { listOf(HOLYARRS_ID) }, { holyArrs.library() }, scope)
+        shelf.sync()
+        val held = assertNotNull(shelf.current())
+        // Not the album it only wants.
+        assertEquals(listOf("First"), held.albums.map { it.album.title })
+        assertEquals(listOf("Example Band"), held.artists.map { it.name })
+        assertEquals(1, held.albumsByArtist(held.artists.single().id).size)
+        val tune = held.albums.single().tracks.single()
+        assertTrue(ofHolyArrs(tune.id) && ofHolyArrs(tune.album!!.id) && ofHolyArrs(tune.artists.single().id))
+        assertEquals(HOLYARRS_ID, held.ownerOf(tune.id))
+        assertTrue(assertNotNull(holyArrs.find(tune)).url.endsWith("/song/5/11"))
+        assertTrue(holyArrs.reachable.value)
+
+        val cover = tune.album!!.thumbnails.single().url
+        assertTrue("right" !in cover)
+        assertEquals(10, client.get(cover).bodyAsBytes().size)
+        assertEquals(HttpStatusCode.NotFound, client.get(cover.replace(Regex("/[0-9a-f]{32}/"), "/guess/")).status)
+
+        library.arrived = true
+        shelf.sync(force = true)
+        assertEquals(listOf("Tune", "Rare", "Common"), shelf.current()!!.albums.flatMap { it.tracks }.map { it.title })
+
+        // Out of reach, the list stays, here and after the app has been closed.
+        library.down = true
+        holyArrs.refresh()
+        shelf.sync(force = true)
+        assertEquals(2, shelf.current()!!.albums.size)
+        assertEquals(2, SpottyFlyCollection(dir / "shelf", { listOf(HOLYARRS_ID) }, { null }, scope).current()!!.albums.size)
+    }
+
+    @Test
+    fun `ids given to its songs say where they are`() {
+        assertEquals(null, holyPlace("holyarrs:album:3"))
+        assertEquals(null, holyPlace("4uLU6hMCjMI75M1A2tKUQC"))
+        val place = assertNotNull(holyPlace("holyarrs:song:5:1:2:7"))
+        assertEquals(listOf(5, 1, "2:7"), listOf(place.artist, place.album, place.at))
+        val nothing: CombinedLibrary? = null
+        assertEquals(HOLYARRS_ID, nothing.holderOf("holyarrs:song:5:1:2:7"))
+        assertEquals(null, nothing.holderOf("spotify"))
     }
 
     @Test

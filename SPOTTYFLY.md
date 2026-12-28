@@ -42,6 +42,8 @@ Never keep two of the same thing, unless each does something the other can't.
 - HolyArrs (`SpottyFlyHolyArrs*.kt`): the listener's own library is asked before every other source, and liked songs,
   saved albums and failed downloads are requested from it. Hooks: `StreamingUrlRepository.fromOwned`,
   `LibraryRepository.albumsSavedNow`, and `awaited` in the downloader.
+  Its library is shown in Library > HolyArrs from `SpottyFlyCollection.shelf`, kept apart from the listener's own. Ids
+  there start with `holyarrs:` and must never be sent to a service (`ofHolyArrs`, checked in the repositories).
 - Lyrics sources and saved lyrics, equaliser, sleep timer.
 - Full backup and restore.
 

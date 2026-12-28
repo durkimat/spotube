@@ -22,14 +22,15 @@ import okio.Path
 import org.spotube.plugin_interfaces.plugin_apis.metadata.common.PaginationResult
 import org.spotube.plugin_interfaces.plugin_apis.metadata.common.PaginationStrategy
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
+import org.spotube.spotube.spottyfly.ofHolyArrs
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 
 data class SourceStatus(val syncedAt: Long? = null, val songs: Int = 0, val failed: Boolean = false)
 
 data class CollectionStatus(val syncing: Boolean = false, val sources: Map<String, SourceStatus> = emptyMap())
 
-private val STALE_AFTER = 6.hours.inWholeMilliseconds
 
 /**
  * The combined library kept on the phone. Screens read [current], which never touches the network;
@@ -45,6 +46,9 @@ class SpottyFlyCollection(
     private val keepIds: () -> Set<String> = { emptySet() },
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val staleAfter: Duration = 6.hours,
+    /** What the listener's own HolyArrs holds. Kept apart: a whole household's music isn't one listener's library. */
+    val shelf: SpottyFlyCollection? = null,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Mutex()
@@ -77,6 +81,9 @@ class SpottyFlyCollection(
         return _library.value
     }
 
+    /** The library something is in, going by its id: this one or [shelf]. */
+    suspend fun holding(id: String): CombinedLibrary? = if (ofHolyArrs(id)) shelf?.current() else current()
+
     /** Call when the choice or order of sources changes. */
     suspend fun rebuild() {
         loaded.await()
@@ -92,7 +99,7 @@ class SpottyFlyCollection(
         syncing.withLock {
             val due = order().filter { id ->
                 val last = lock.withLock { snapshots[id]?.syncedAt }
-                force || last == null || (!onlyNew && now() - last >= STALE_AFTER)
+                force || last == null || (!onlyNew && now() - last >= staleAfter.inWholeMilliseconds)
             }
             if (due.isEmpty()) return
             _status.update { it.copy(syncing = true) }

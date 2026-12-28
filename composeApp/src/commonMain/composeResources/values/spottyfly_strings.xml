@@ -410,6 +410,9 @@
     <string name="spottyfly_home_add">Show on Home</string>
     <string name="spottyfly_home_remove">Remove from Home</string>
     <string name="spottyfly_home_hint">Press and hold one to show it on Home.</string>
+    <string name="spottyfly_holyarrs">HolyArrs</string>
+    <string name="spottyfly_holyarrs_shelf_away">HolyArrs can’t be reached just now. This is its library as last seen; songs play from your other sources.</string>
+    <string name="spottyfly_holyarrs_shelf_reading">Reading your HolyArrs library. The first time can take a few minutes.</string>
     <string name="spottyfly_holyarrs_about">Plays songs your own HolyArrs library already has, before any other source. When you like a song, save an album or download something it doesn’t have, SpottyFly asks for the album in the background.</string>
     <string name="spottyfly_holyarrs_row">Built in. Plays from your own library and asks for what it doesn’t have</string>
     <string name="spottyfly_holyarrs_address">Address, such as 192.168.1.10:6262</string>

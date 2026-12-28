@@ -56,6 +56,7 @@ import okio.Path
 import okio.SYSTEM
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 import org.spotube.spotube.core.server.startServerWithPortFallback
+import org.spotube.spotube.spottyfly.library.LibrarySource
 import kotlin.random.Random
 import kotlin.time.Clock
 
@@ -266,14 +267,17 @@ internal class SpottyFlyHolyArrs(
      */
     suspend fun find(song: MetadataTrack): SpottyFlyOwnedSong? {
         if (!_account.value.ready || !_reachable.value || !online()) return null
-        if (song.artists.none { holyArtist(it.name) in artists }) return null
+        val place = holyPlace(song.id)
+        if (place == null && song.artists.none { holyArtist(it.name) in artists }) return null
         var answered = false
         val found = withTimeoutOrNull(FIND_MILLIS) {
-            locate(song, song.album?.title, fresh = false)?.let { (artist, file) ->
+            val owned = place?.let { placed(it, song) } ?: locate(song, song.album?.title, fresh = false)?.let { (artist, file) ->
                 opened(artist, file, song)
                     // The file may have been swapped for a better one since the shelf was read.
                     ?: locate(song, song.album?.title, fresh = true)?.let { (a, f) -> opened(a, f, song) }
-            }.also { answered = true }
+            }
+            answered = true
+            owned
         }
         // Too slow to play from: the songs after this one don't wait until it has been heard from again.
         if (!answered) {
@@ -282,6 +286,28 @@ internal class SpottyFlyHolyArrs(
         }
         return found
     }
+
+    /** A song picked from the library itself, which needs no matching. */
+    private suspend fun placed(place: HolyPlace, song: MetadataTrack): SpottyFlyOwnedSong? {
+        for (fresh in listOf(false, true)) {
+            val shelf = shelf(place.artist, fresh) ?: return null
+            val album = shelf.albums.firstOrNull { it.id == place.album } ?: continue
+            // The name as well: another pressing may have been chosen since, with its songs in another order.
+            val file = tracks(shelf, album).firstOrNull { it.at == place.at && it.name == song.title }?.fileId ?: continue
+            opened(place.artist, file, song)?.let { return it }
+        }
+        return null
+    }
+
+    /** Everything the library holds, to be shown. */
+    fun library(): LibrarySource = HolyLibrarySource(
+        read = { path, query ->
+            // Not worth waiting on each of a thousand albums once it has stopped answering.
+            check(_reachable.value) { "HolyArrs is out of reach" }
+            checkNotNull(local(path, *query.toTypedArray())) { "HolyArrs gave no answer" }
+        },
+        picture = { "http://127.0.0.1:$port/${_account.value.key}/$it" },
+    )
 
     /** The artist and file numbers of a song the library holds. */
     private suspend fun locate(song: MetadataTrack, albumName: String?, fresh: Boolean): Pair<Int, Int>? {
@@ -318,7 +344,7 @@ internal class SpottyFlyHolyArrs(
         val tracks = (answer["tracks"] as? JsonArray).orEmpty().map { track ->
             HolyTrack(
                 track["name"].text(), track["length_ms"].whole()?.toLong() ?: 0L,
-                (track["slots"] as? JsonArray).orEmpty().firstNotNullOfOrNull { it["file_id"].whole() },
+                holyFile(track), holyAt(track),
             )
         }
         shelving.withLock { shelf.tracks[id] = tracks }
@@ -619,6 +645,13 @@ internal class SpottyFlyHolyArrs(
                 routing {
                     get("/{key}/song/{artist}/{file}") { pass(call) }
                     head("/{key}/song/{artist}/{file}") { pass(call) }
+                    get("/{key}/art/{name}") {
+                        val name = call.parameters["name"].orEmpty()
+                        passPicture(call, if (PICTURE.matches(name)) "/api/v1/artwork/$name" else null)
+                    }
+                    get("/{key}/cover/{album}") {
+                        passPicture(call, call.parameters["album"]?.toIntOrNull()?.let { "/api/v1/albums/$it/cover" })
+                    }
                 }
             }
         }.onSuccess {
@@ -658,6 +691,26 @@ internal class SpottyFlyHolyArrs(
         }
     }
 
+    private suspend fun passPicture(call: ApplicationCall, path: String?) {
+        val account = _account.value
+        if (path == null || call.parameters["key"] != account.key || !account.ready) return call.respond(HttpStatusCode.NotFound)
+        try {
+            client.prepareRequest(account.server + path) {
+                header(API_KEY, account.apiKey)
+                timeout { requestTimeoutMillis = 4 * LOCAL_MILLIS }
+            }.execute { response ->
+                val type = response.contentType()
+                if (!response.status.isSuccess() || type?.contentType != "image") return@execute call.respond(HttpStatusCode.NotFound)
+                call.respondBytesWriter(type, response.status, response.contentLength()) { response.bodyAsChannel().copyTo(this) }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Out of reach. A missing picture is no reason to say more.
+            if (!call.response.isCommitted) call.respond(HttpStatusCode.BadGateway)
+        }
+    }
+
     private fun save(to: Path, text: String) {
         runCatching {
             fileSystem.createDirectories(dir)
@@ -671,6 +724,7 @@ internal class SpottyFlyHolyArrs(
         val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
         val wishList = ListSerializer(HolyWish.serializer())
         const val API_KEY = "X-Api-Key"
+        val PICTURE = Regex("""[A-Za-z0-9_-]+\.[a-z]+""")
         const val LOCAL_MILLIS = 6_000L
         /** All a song may be held up for, on its way to being played. */
         const val FIND_MILLIS = 3_000L
@@ -704,5 +758,12 @@ private fun yearIn(date: String?) = date?.let { Regex("""\b(\d{4})""").find(it) 
 private operator fun JsonElement?.get(name: String): JsonElement? = (this as? JsonObject)?.get(name)
 
 private fun JsonElement?.text(): String = (this as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
+
+/** The file a song is played from, or null while the library hasn't got it. */
+internal fun holyFile(track: JsonElement): Int? =
+    (track["slots"] as? JsonArray).orEmpty().firstNotNullOfOrNull { it["file_id"].whole() }
+
+/** Where on its album a song is. */
+internal fun holyAt(track: JsonElement): String = "${track["disc"].whole() ?: 1}:${track["number"].whole() ?: 0}"
 
 private fun JsonElement?.whole(): Int? = (this as? JsonPrimitive)?.content?.toIntOrNull()

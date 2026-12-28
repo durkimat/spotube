@@ -25,6 +25,15 @@ class SpottyFlyLibraryTest {
     }
 
     @Test
+    fun holyArrsIsOnlyOfferedOnceItIsSetUp() {
+        assertFalse(SpottyFlyWhere.HolyArrs in spottyFlyWheres(SpottyFlyWhat.Albums, false, false))
+        for (what in listOf(SpottyFlyWhat.Albums, SpottyFlyWhat.Artists, SpottyFlyWhat.Songs)) {
+            assertEquals(SpottyFlyWhere.HolyArrs, spottyFlyWheres(what, false, false, holyArrs = true)[2])
+        }
+        assertFalse(SpottyFlyWhere.HolyArrs in spottyFlyWheres(SpottyFlyWhat.Playlists, false, false, holyArrs = true))
+    }
+
+    @Test
     fun aSongStillToComeSaysWhetherItFailed() {
         assertEquals(SpottyFlySongWait.Failed, spottyFlySongWait(null, "No source had it"))
         assertEquals(SpottyFlySongWait.Queued, spottyFlySongWait(null, null))

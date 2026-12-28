@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import okio.Path.Companion.toPath
 import org.koin.core.scope.Scope
@@ -32,8 +33,12 @@ import org.spotube.spotube.spottyfly.SpottyFlyCovers
 import org.spotube.spotube.spottyfly.SpottyFlyDevice
 import org.spotube.spotube.spottyfly.SpottyFlyDownloadIndex
 import org.spotube.spotube.spottyfly.SpottyFlyDownloader
+import org.spotube.spotube.spottyfly.HOLYARRS_ID
+import org.spotube.spotube.spottyfly.SpottyFlyHolyArrs
 import org.spotube.spotube.spottyfly.SpottyFlyPrefs
+import org.spotube.spotube.spottyfly.keepHolyArrsShelf
 import org.spotube.spotube.spottyfly.SpottyFlySource
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -62,8 +67,19 @@ internal fun Scope.spottyFlyCollection(): SpottyFlyCollection {
         )
     }
 
+    val base = "${get<Paths>().getApplicationDataDirPath()}/spottyfly"
+    val holyArrs = get<SpottyFlyHolyArrs>()
+    val shelf = SpottyFlyCollection(
+        directory = "$base/holyarrs_library".toPath(),
+        order = { if (holyArrs.account.value.ready) listOf(HOLYARRS_ID) else emptyList() },
+        open = { holyArrs.library() },
+        scope = scope,
+        staleAfter = 1.hours,
+    )
+    scope.keepHolyArrsShelf(holyArrs, shelf) { device?.isMetered() == true }
+
     val collection = SpottyFlyCollection(
-        directory = "${get<Paths>().getApplicationDataDirPath()}/spottyfly/library".toPath(),
+        directory = "$base/library".toPath(),
         order = ::order,
         open = { id ->
             (plugins.state.value as? PluginManagerStates.Data)?.plugins?.firstOrNull { it.id == id }
@@ -71,6 +87,7 @@ internal fun Scope.spottyFlyCollection(): SpottyFlyCollection {
         },
         scope = scope,
         keepIds = { index.tracks.value.mapTo(HashSet()) { it.id } },
+        shelf = shelf,
     )
 
     suspend fun sync(force: Boolean = false) {
@@ -102,11 +119,11 @@ internal fun Scope.spottyFlyCollection(): SpottyFlyCollection {
     }
     // Switched-on downloads follow their lists as soon as a sync changes them.
     scope.launch {
-        collection.library.filterNotNull().collect { get<SpottyFlyDownloader>().libraryChanged() }
+        merge(collection.library, shelf.library).filterNotNull().collect { get<SpottyFlyDownloader>().libraryChanged() }
     }
     // Covers, so that the library has its pictures with no signal.
-    scope.launch {
-        combine(collection.library, network.status) { library, status -> library to status }
+    for (source in listOf(collection, shelf)) scope.launch {
+        combine(source.library, network.status) { library, status -> library to status }
             .collectLatest { (library, status) ->
                 if (library == null || status != NetworkStatus.Online || device?.isMetered() == true) return@collectLatest
                 val images = library.playlists.map { it.playlist.thumbnails } +

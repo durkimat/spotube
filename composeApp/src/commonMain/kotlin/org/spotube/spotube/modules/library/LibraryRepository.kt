@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.modules.library
 
+import org.spotube.spotube.spottyfly.ofHolyArrs
+import org.spotube.spotube.spottyfly.holderOf
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 import org.spotube.spotube.modules.library.local.decodeLocalCoverBase64
 import org.spotube.spotube.spottyfly.OwnSong
@@ -107,8 +109,9 @@ class LibraryRepository(
 
     /** SpottyFly: the ids to send to the selected service, which may not have all of them. */
     private suspend fun sendable(ids: List<String>): List<String> {
-        val selected = plugin?.pluginId ?: return ids
-        return collection?.current()?.idsFor(selected, ids) ?: ids
+        val known = ids.filterNot(::ofHolyArrs)
+        val selected = plugin?.pluginId ?: return known
+        return collection?.current()?.idsFor(selected, known) ?: known
     }
 
     private fun changedOnService() {
@@ -242,6 +245,7 @@ class LibraryRepository(
     }
 
     suspend fun isSavedAlbums(ids: List<String>): List<Boolean> {
+        if (ids.all(::ofHolyArrs)) return ids.map { true }
         collection?.current()?.let { library -> if (ids.all { library.album(it) != null }) return ids.map { true } }
         val unknownIds = ids.filterNot { savedAlbumIds.value.contains(it) }
 
@@ -298,6 +302,7 @@ class LibraryRepository(
     }
 
     suspend fun isSavedArtists(ids: List<String>): List<Boolean> {
+        if (ids.all(::ofHolyArrs)) return ids.map { true }
         collection?.current()?.let { library -> if (ids.all { library.artist(it) != null }) return ids.map { true } }
         val unknownIds = ids.filterNot { savedArtistIds.value.contains(it) }
 
@@ -425,10 +430,10 @@ class LibraryRepository(
 
     /** The songs behind [ids], as they are saved in one of the listener's playlists. */
     private suspend fun ownSongs(ids: List<String>): List<OwnSong> = ids.mapNotNull { id ->
-        val track = collection?.current()?.track(id) ?: queued(id) ?: plugin?.let { plugin ->
+        val track = collection?.holding(id)?.track(id) ?: queued(id) ?: plugin?.takeUnless { ofHolyArrs(id) }?.let { plugin ->
             pluginManager.withScope { plugin.use { metadataTrackAPI.getTrack(id) } }
         }
-        track?.let { OwnSong(it, collection?.current()?.ownerOf(it.id) ?: plugin?.pluginId.orEmpty()) }
+        track?.let { OwnSong(it, collection?.current().holderOf(it.id) ?: plugin?.pluginId.orEmpty()) }
     }
 
     suspend fun addTracksToPlaylist(playlistId: String, trackIds: List<String>) {

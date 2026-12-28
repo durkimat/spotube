@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
+import org.spotube.spotube.spottyfly.ofHolyArrs
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlbumRepository(
@@ -78,7 +79,7 @@ class AlbumRepository(
     }
 
     suspend fun getAlbumInfo(albumId: String) =
-        collection?.current()?.album(albumId)?.let { it.album to true } ?: plugin?.let { plugin ->
+        collection?.holding(albumId)?.album(albumId)?.let { it.album to true } ?: plugin?.takeUnless { ofHolyArrs(albumId) }?.let { plugin ->
         snapshots.fetch(
             plugin.pluginId, "album/$albumId",
             PairSerializer(MetadataAlbum.Detailed.serializer(), Boolean.serializer())
@@ -101,8 +102,8 @@ class AlbumRepository(
     }
 
     suspend fun getAlbumTracks(albumId: String, paginationStrategy: PaginationStrategy? = null) =
-        collection?.current()?.album(albumId)?.takeIf { it.tracks.isNotEmpty() }
-            ?.let { pageOf(it.tracks, paginationStrategy, 20) } ?: plugin?.let { plugin ->
+        collection?.holding(albumId)?.album(albumId)?.takeIf { it.tracks.isNotEmpty() }
+            ?.let { pageOf(it.tracks, paginationStrategy, 20) } ?: plugin?.takeUnless { ofHolyArrs(albumId) }?.let { plugin ->
             snapshots.fetch(
                 plugin.pluginId, "album-tracks/$albumId/$paginationStrategy",
                 PaginationResult.serializer(MetadataTrack.serializer())
