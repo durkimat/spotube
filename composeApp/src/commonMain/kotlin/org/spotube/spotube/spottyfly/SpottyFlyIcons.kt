@@ -31,6 +31,7 @@ internal object SpottyFlyIcons {
     // Player and page controls: solid, single-colour shapes that read at a glance.
     val Play = icon("play", "M7 4 L20 12 L7 20 Z", filled = true, width = 1.5f)
     val Pause = icon("pause", "M6 4 H9.5 V20 H6 Z M14.5 4 H18 V20 H14.5 Z", filled = true, width = 1.5f)
+    val Stop = icon("stop", "M6 6 H18 V18 H6 Z", filled = true, width = 1.5f)
     val Next = icon("next", "M5 5 L15 12 L5 19 Z M18 5 V19", filled = true)
     val Previous = icon("previous", "M19 5 L9 12 L19 19 Z M6 5 V19", filled = true)
     val Shuffle = icon("shuffle", "M3 7 H6 C11 7 12 17 17 17 H21 M18 14 L21 17 L18 20 M3 17 H6 C8 17 9.3 15.6 10.3 14 M13 10 C14 8.400 15.3 7 17 7 H21 M18 4 L21 7 L18 10")

@@ -172,6 +172,18 @@ private val GridMinCellSize = 180.dp
 
 @Composable
 fun SearchScreen(viewModel: SearchScreenViewModel = koinViewModel()) {
+    // SpottyFly: the radio can ask for its station's words to be searched for.
+    val asked: org.spotube.spotube.spottyfly.SpottyFlyHistoryRequest = org.koin.compose.koinInject()
+    val words by asked.search.collectAsStateWithLifecycle()
+    LaunchedEffect(words) {
+        words?.let {
+            // After the empty field has reported itself, which would otherwise wipe what is put in.
+            androidx.compose.runtime.withFrameNanos {}
+            androidx.compose.runtime.withFrameNanos {}
+            viewModel.applyRecentSearch(it)
+            asked.search.value = null
+        }
+    }
     val audioPlayerQueue: AudioPlayerQueue = koinInject()
     val shareService: ShareService = koinInject()
     val remotePlaybackController: RemotePlaybackController = koinInject()

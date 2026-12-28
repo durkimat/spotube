@@ -98,7 +98,7 @@ private fun item(kind: SpottyFlyItemKind, id: String, title: String, image: Any?
     SpottyFlyItem(kind, id, title, image as? String ?: "")
 
 /** What the Library is showing. */
-internal enum class SpottyFlyWhat { Playlists, Albums, Artists, Songs, Folders }
+internal enum class SpottyFlyWhat { Playlists, Albums, Artists, Songs, History, Folders }
 
 /** Which of those, by where it is or what state its download is in. */
 internal enum class SpottyFlyWhere { All, Cloud, Yours, HolyArrs, Requested, Downloaded, Phone, Missing }
@@ -108,6 +108,8 @@ private fun SpottyFlyWhat.tab() = when (this) {
     SpottyFlyWhat.Albums -> LibraryTab.Albums
     SpottyFlyWhat.Artists -> LibraryTab.Artists
     SpottyFlyWhat.Songs -> LibraryTab.Downloads
+    // The rest of the app has no tab for it, so whichever was last stays.
+    SpottyFlyWhat.History -> null
     SpottyFlyWhat.Folders -> LibraryTab.LocalTracks
 }
 
@@ -127,6 +129,8 @@ internal fun spottyFlyWheres(
             SpottyFlyWhere.Downloaded, SpottyFlyWhere.Phone,
         )
         SpottyFlyWhat.Folders -> listOf(SpottyFlyWhere.Phone)
+        // It has its own row of filters.
+        SpottyFlyWhat.History -> listOf(SpottyFlyWhere.All)
     }
     // With no connection and no library held here, only what is on the phone is worth offering.
     val reachable = if (offline) all.filter { it == SpottyFlyWhere.Downloaded || it == SpottyFlyWhere.Phone } else all
@@ -173,10 +177,23 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
     val count = missing.count(what)
     val wheres = spottyFlyWheres(what, bare, count > 0 || chosen == SpottyFlyWhere.Missing, account.ready, requested.isNotEmpty())
     val where = chosen.takeIf { it in wheres } ?: wheres.first()
+    var filter by rememberSaveable { mutableStateOf(HistoryFilter.All) }
+    var station by rememberSaveable { mutableStateOf<String?>(null) }
+    var historyMenu by remember { mutableStateOf(false) }
+    val request: SpottyFlyHistoryRequest = koinInject()
+    val asked by request.open.collectAsState()
+    LaunchedEffect(asked) {
+        if (!asked) return@LaunchedEffect
+        what = SpottyFlyWhat.History
+        station = request.station.value
+        filter = if (station == null) HistoryFilter.All else HistoryFilter.Radio
+        request.open.value = false
+    }
     fun show(next: SpottyFlyWhat) {
         what = next
-        expected = next.tab()
-        libraryState.onTabSelected(next.tab())
+        val tab = next.tab() ?: return
+        expected = tab
+        libraryState.onTabSelected(tab)
     }
     val query = if (toolbar.searchMode) toolbar.searchState.text.toString() else ""
 
@@ -193,6 +210,9 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
             } else {
                 RoundButton(SpottyFlyIcons.Find, stringResource(Res.string.spottyfly_find), onClick = libraryState::openSearch)
             }
+            if (what == SpottyFlyWhat.History) {
+                RoundButton(SpottyFlyIcons.More, stringResource(Res.string.track_list_bulk_actions)) { historyMenu = true }
+            }
             if (what == SpottyFlyWhat.Playlists && toolbar.canCreatePlaylist) {
                 RoundButton(SpottyFlyIcons.Create, stringResource(Res.string.spottyfly_tab_create), onClick = libraryState::showCreatePlaylist)
             }
@@ -208,9 +228,11 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // Folders is the last button, and would otherwise be half off the screen.
+            // The last buttons would otherwise be half off the screen.
             val whats = rememberLazyListState()
-            LaunchedEffect(what) { if (what == SpottyFlyWhat.Folders) whats.animateScrollToItem(SpottyFlyWhat.entries.lastIndex) }
+            LaunchedEffect(what) {
+                if (what == SpottyFlyWhat.History || what == SpottyFlyWhat.Folders) whats.animateScrollToItem(what.ordinal)
+            }
             LazyRow(
                 state = whats,
                 modifier = Modifier.weight(1f),
@@ -227,12 +249,26 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
                     FilterChip(stringResource(target.label()), what == target) { show(target) }
                 }
             }
-            if (what != SpottyFlyWhat.Songs && what != SpottyFlyWhat.Folders) RoundButton(
+            if (what != SpottyFlyWhat.Songs && what != SpottyFlyWhat.History && what != SpottyFlyWhat.Folders) RoundButton(
                 if (grid) SpottyFlyIcons.Rows else SpottyFlyIcons.Grid,
                 stringResource(if (grid) Res.string.spottyfly_view_list else Res.string.spottyfly_view_grid),
                 Modifier.padding(end = 8.dp), iconSize = 20.dp,
             ) { prefs.setLibraryGrid(!grid) }
         }
+        if (what == SpottyFlyWhat.History) {
+            LazyRow(
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(HistoryFilter.entries, key = { it.name }) { target ->
+                    SpottyFlySubChip(stringResource(target.label()), filter == target) {
+                        filter = target
+                        if (target != HistoryFilter.Radio) station = null
+                    }
+                }
+            }
+            SpottyFlyHistoryRows(filter, station, query) { station = null }
+        } else {
         LazyRow(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -268,10 +304,13 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
             SpottyFlyWhat.Albums -> Albums(navigation, where, query, missing)
             SpottyFlyWhat.Artists -> Artists(navigation, where, query)
             SpottyFlyWhat.Songs -> Songs(navigation, where, query, missing)
+            SpottyFlyWhat.History -> Unit
             SpottyFlyWhat.Folders -> LibraryLocalTracksScreen(Modifier.weight(1f).padding(horizontal = 12.dp))
         }
         }
+        }
     }
+    if (historyMenu) SpottyFlyHistoryMenu { historyMenu = false }
     if (toolbar.showCreatePlaylist) SpottyFlyNewPlaylist(onDismiss = libraryState::dismissCreatePlaylist) { made ->
         libraryState.dismissCreatePlaylist()
         navigation.navigateTo(Routes.Playlist(made.id))
@@ -283,7 +322,15 @@ private fun SpottyFlyWhat.label() = when (this) {
     SpottyFlyWhat.Albums -> Res.string.spottyfly_filter_albums
     SpottyFlyWhat.Artists -> Res.string.spottyfly_filter_artists
     SpottyFlyWhat.Songs -> Res.string.spottyfly_filter_songs
+    SpottyFlyWhat.History -> Res.string.spottyfly_history
     SpottyFlyWhat.Folders -> Res.string.spottyfly_filter_folders
+}
+
+private fun HistoryFilter.label() = when (this) {
+    HistoryFilter.All -> Res.string.spottyfly_filter_all
+    HistoryFilter.Music -> Res.string.spottyfly_history_music
+    HistoryFilter.Radio -> Res.string.spottyfly_tab_radio
+    HistoryFilter.Liked -> Res.string.spottyfly_history_liked
 }
 
 private fun SpottyFlyWhere.label() = when (this) {

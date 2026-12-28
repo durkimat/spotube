@@ -4,6 +4,13 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.modules.search.SearchRepository
+import org.spotube.spotube.core.audioplayer.AudioPlayerInterface
+import org.spotube.spotube.core.audioplayer.PlayerState
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.flow.collectLatest
 import org.spotube.spotube.spottyfly.cast.SpottyFlyCastFormat
 import org.spotube.spotube.spottyfly.cast.SpottyFlyCastChoices
@@ -111,6 +118,51 @@ val spottyFlyModule = module {
             get(), get(), get(), get(), get<NetworkMonitor>().status,
             { get() }, { get() }, CoroutineScope(SupervisorJob() + Dispatchers.Default),
         ).also { it.start() }
+    }
+    single { SpottyFlyHistory("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
+    single { SpottyFlyHistoryRequest() }
+    single(createdAtStart = true) {
+        val http = get<HttpClientFactory>().default
+        val search = get<SearchRepository>()
+        suspend fun look(wanted: Wanted, query: String) =
+            matchSong(wanted, search.searchTracks(query).items.map { it.data })
+        SpottyFlyOnAir(
+            get<AudioPlayerQueue>().currentQueueEntryFlow,
+            get<AudioPlayerInterface>().streamTextFlow,
+            ask = { link -> runCatching { http.get(link) { header(HttpHeaders.UserAgent, "SpottyFly") }.bodyAsText() }.getOrNull() },
+            // Some catalogues only search titles, so that is tried on its own too.
+            find = { wanted -> look(wanted, "${wanted.title} ${wanted.artist}") ?: look(wanted, wanted.title) },
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        ).also { it.start() }
+    }
+    single(createdAtStart = true) {
+        val player = get<AudioPlayerInterface>()
+        val sources = get<SpottyFlySources>()
+        SpottyFlyRecorder(
+            get<AudioPlayerQueue>().currentQueueEntryFlow,
+            get<SpottyFlyOnAir>().now,
+            combine(player.playerStateFlow, get<SpottyFlySpeakers>().remote) { state, speaker ->
+                speaker?.playing ?: (state == PlayerState.PLAYING)
+            },
+            get(),
+            source = { id -> (sources.kept.value[id] ?: sources.copies.value[id])?.pluginId.orEmpty() },
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        ).also { it.start() }
+    }
+    single {
+        val sourceOf = get<SpottyFlySourceOf>()
+        val scrobbler = get<org.spotube.spotube.modules.plugin.ScrobblePluginSource>()
+        val listens = get<SpottyFlyListens>()
+        SpottyFlyRadioKeeps(
+            get(), get(),
+            source = { sourceOf(it) },
+            send = { listen ->
+                val plugin = scrobbler.selectedScrobblePlugin.value
+                if (plugin != null) listens.add(plugin.pluginId, listen)
+                plugin != null
+            },
+            onAir = get(),
+        )
     }
     single { SpottyFlyBackupServices(get()) }
     single(createdAtStart = true) {

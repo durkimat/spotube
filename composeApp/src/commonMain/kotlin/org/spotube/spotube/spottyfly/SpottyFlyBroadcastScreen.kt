@@ -158,7 +158,9 @@ private fun rememberPlay(): (List<QueueEntry>, Int) -> Unit {
     return remember(queue) { { entries, at -> scope.launch { queue.load(entries, autoPlay = true, startPosition = at) } } }
 }
 
-private fun entry(title: String, by: String, from: String, url: String, seconds: Long = 0, art: String = "") =
+internal fun radioEntry(station: Station) = entry(station.name, station.about.ifEmpty { "Radio" }, LIVE_RADIO, station.url)
+
+internal fun entry(title: String, by: String, from: String, url: String, seconds: Long = 0, art: String = "") =
     QueueEntry.LocalTrack(
         name = title, artists = listOf(by), duration = seconds * 1000, album = from, url = url,
         art = art.ifEmpty { null },
@@ -186,7 +188,7 @@ private fun RadioTab(broadcast: SpottyFlyBroadcast = koinInject()) {
         )
     }
     val shown = (found as? Answer.Got)?.items.orEmpty()
-    fun tune(station: Station) = play(listOf(entry(station.name, station.about.ifEmpty { "Radio" }, LIVE_RADIO, station.url)), 0)
+    fun tune(station: Station) = play(listOf(radioEntry(station)), 0)
     // The dial holds your own stations, or the popular ones until you have some.
     val dial = saved.stations.ifEmpty { shown.take(20) }
 

@@ -42,6 +42,11 @@ Never keep two of the same thing, unless each does something the other can't.
 - Spoken listening (`SpottyFlySpoken.kt`, `SpottyFlySpokenPlayer.kt`): chapters, skips, speed per book, rewind on
   resume, sleep to the end of a chapter, fade out. Hooks: the sleep timer in `PlayerOptionsViewModel`
   (`SpottyFlySleepExtras`) and `SpottyFlyPlayerBody`.
+- Live radio's song (`SpottyFlyOnAir.kt`, `SpottyFlyRadioPlayer.kt`): the stream's ICY text, matched to the
+  listener's sources. Hooks: `AudioPlayerInterface.streamTextFlow` (Android's `onMetadata`), `SpottyFlyPlayerBody`,
+  and `SearchScreen` ("Search for this text").
+- Listening history (`SpottyFlyHistory.kt`, `SpottyFlyHistoryScreen.kt`) and "Liked on radio"
+  (`SpottyFlyRadioKeeps.kt`). A radio song is scrobbled only when kept.
 - Casting to speakers (AirPlay, DLNA, Cast, Music Assistant), widgets.
 - HolyArrs (`SpottyFlyHolyArrs*.kt`): the listener's own library is a music source that isn't a plugin (`SpottyFlySupplier`
   with no plugin), first until moved, and liked songs, saved albums and failed downloads are requested from it. Shown
@@ -62,6 +67,7 @@ Never keep two of the same thing, unless each does something the other can't.
 - Upgrading over the last build keeps theme, playlists, downloads and history.
 - The app gets past its opening screen on many cold starts in a row.
 - Streaming, skipping, radio.
+- A station that names its song shows it; hearing one never scrobbles it.
 - A book or episode is taken up where it was left, also after reopening the app, and the music after it plays at
   normal speed.
 - A list page's play button pauses and resumes its own queue, also after a restart and while casting. Spotube's

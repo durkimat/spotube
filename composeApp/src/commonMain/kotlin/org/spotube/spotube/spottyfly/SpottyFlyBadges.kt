@@ -102,13 +102,20 @@ internal fun SpottyFlyTintedMark(modifier: Modifier = Modifier) {
 /** Stands for a file on this phone, which no source holds. */
 internal const val PHONE_SOURCE_ID = "phone"
 
+/** Marks a song heard on the radio. */
+internal const val RADIO_SOURCE_ID = "radio"
+
 /** Where something lives, as a small round mark beside it. */
 @Composable
 internal fun SpottyFlySourceBadge(sourceId: String, modifier: Modifier = Modifier, size: Dp = 14.dp) {
     if (sourceId.isBlank()) return
     val pictures: SpottyFlySourcePictures = koinInject()
     val paths by pictures.paths.collectAsState()
-    val name = if (sourceId == OWN_SOURCE_ID) stringResource(Res.string.spottyfly_yours) else pluginName(sourceId)
+    val name = when (sourceId) {
+        OWN_SOURCE_ID -> stringResource(Res.string.spottyfly_yours)
+        RADIO_SOURCE_ID -> stringResource(Res.string.spottyfly_tab_radio)
+        else -> pluginName(sourceId)
+    }
     val chosen = pictures.pathFor(paths, sourceId)
     val round = modifier.size(size).clip(CircleShape).semantics { contentDescription = name.orEmpty() }
     when {
@@ -118,6 +125,9 @@ internal fun SpottyFlySourceBadge(sourceId: String, modifier: Modifier = Modifie
         chosen != null -> AsyncImage(chosen, null, round, contentScale = ContentScale.Fit)
         sourceId == OWN_SOURCE_ID -> Box(round.background(Color(0xFF121212)), contentAlignment = Alignment.Center) {
             AppIcon(OwnMark, null, Modifier.size(size * 0.85f), tint = MillenniumTheme.colors.accent)
+        }
+        sourceId == RADIO_SOURCE_ID -> Box(round.background(MillenniumTheme.colors.accent), contentAlignment = Alignment.Center) {
+            AppIcon(SpottyFlyIcons.Radio, null, Modifier.size(size * 0.72f), tint = MillenniumTheme.colors.background)
         }
         // Our own mark for Spotify: a green S in a green ring on black.
         name?.contains("spotify", ignoreCase = true) == true ->
@@ -226,6 +236,7 @@ internal fun SpottyFlyBadgeSheet(onDismiss: () -> Unit) {
     val holyArrs by koinInject<SpottyFlyHolyArrs>().account.collectAsState()
     val shelf by koinInject<SpottyFlyAudiobookshelf>().account.collectAsState()
     val sources = listOf(OWN_SOURCE_ID to stringResource(Res.string.spottyfly_yours)) +
+        listOf(RADIO_SOURCE_ID to stringResource(Res.string.spottyfly_tab_radio)) +
         listOf(HOLYARRS_ID to HOLYARRS_NAME).filter { holyArrs.ready } +
         listOf(SHELF_SOURCE_ID to SHELF_NAME).filter { shelf.signedIn } +
         (state as? PluginManagerStates.Data)?.plugins.orEmpty().map { it.id to it.name }

@@ -22,7 +22,11 @@ import org.spotube.spotube.core.audioplayer.crossfade.CrossfadeSupport
 import org.spotube.spotube.core.audioplayer.output.AudioOutputControl
 import org.spotube.spotube.core.audioplayer.equalizer.EqualizerCurve
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlin.time.Duration
+
+/** The text a live stream sends alongside its sound: [url] is the item it came from, [link] any address it gives. */
+data class StreamText(val url: String, val title: String, val link: String = "")
 
 interface AudioPlayerInterface {
     //    // Playback
@@ -73,6 +77,9 @@ interface AudioPlayerInterface {
     val volumeFlow : StateFlow<Float>
     val completionFlow : Flow<Unit>
     val errorFlow : Flow<Throwable>
+
+    /** SpottyFly: what a live stream says it is playing (ICY), where the player can tell. */
+    val streamTextFlow: Flow<StreamText?> get() = flowOf(null)
 
     /** True if the current song was reached by the one before ending, not by the listener choosing it. */
     val movedByItself: Boolean get() = false

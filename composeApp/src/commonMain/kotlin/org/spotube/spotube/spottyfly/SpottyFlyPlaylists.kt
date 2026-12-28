@@ -31,7 +31,14 @@ fun isOwnPlaylist(id: String) = id.startsWith(OWN_PLAYLIST_PREFIX)
 
 /** A song in one of the listener's playlists, with the service it was added from. */
 @Serializable
-data class OwnSong(val track: MetadataTrack, val source: String = "")
+data class OwnSong(
+    val track: MetadataTrack,
+    val source: String = "",
+    /** For one liked on the radio: the station, when it was heard, and what the station called it. */
+    val station: String = "",
+    val heard: Long = 0,
+    val said: String = "",
+)
 
 @Serializable
 data class OwnPlaylist(
@@ -84,6 +91,22 @@ class SpottyFlyPlaylists(
         )
         store(listOf(made) + _playlists.value)
         made
+    }
+
+    /** Puts [song] into the playlist with this fixed [id], making it under [name] if there is none. */
+    suspend fun addTo(id: String, name: String, song: OwnSong) = lock.withLock {
+        val there = find(id) ?: OwnPlaylist(id, name)
+        val next = if (there.songs.any { it.track.id == song.track.id }) there else there.copy(songs = there.songs + song)
+        store(if (find(id) == null) listOf(next) + _playlists.value else _playlists.value.map { if (it.id == id) next else it })
+    }
+
+    /** [song] takes the place of the one with [trackId]; nothing takes it when null. */
+    suspend fun replace(id: String, trackId: String, song: OwnSong?) = change(id) { playlist ->
+        playlist.copy(
+            songs = playlist.songs
+                .flatMap { if (it.track.id == trackId) listOfNotNull(song) else listOf(it) }
+                .distinctBy { it.track.id },
+        )
     }
 
     /** Null values are left as they are. */

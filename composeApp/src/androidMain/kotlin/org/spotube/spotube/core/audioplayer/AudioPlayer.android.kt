@@ -35,6 +35,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.common.Metadata
+import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
@@ -340,6 +342,9 @@ actual class AudioPlayer actual constructor(context: Any) : AudioPlayerInterface
     actual override val completionFlow: Flow<Unit> = _completion.asSharedFlow()
     actual override val errorFlow: Flow<Throwable> = _error.asSharedFlow()
 
+    private val _streamText = MutableStateFlow<StreamText?>(null)
+    override val streamTextFlow: Flow<StreamText?> get() = _streamText
+
     private var lastPlaybackState = Player.STATE_IDLE
 
     init {
@@ -354,10 +359,20 @@ actual class AudioPlayer actual constructor(context: Any) : AudioPlayerInterface
 
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
                 movedByItselfNow = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
+                if (_streamText.value?.url != mediaItem?.mediaId) _streamText.value = null
                 syncCurrentItem()
                 if (trackGainMissed) {
                     trackGainMissed = false
                     equalizerProcessor.trackGain = mediaItem?.mediaId?.let { trackGainSource?.gainFor(it) } ?: 1f
+                }
+            }
+
+            @OptIn(UnstableApi::class)
+            override fun onMetadata(metadata: Metadata) {
+                for (index in 0 until metadata.length()) {
+                    val icy = metadata.get(index) as? IcyInfo ?: continue
+                    val url = exoPlayer.currentMediaItem?.mediaId ?: continue
+                    _streamText.value = StreamText(url, icy.title.orEmpty(), icy.url.orEmpty())
                 }
             }
 

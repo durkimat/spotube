@@ -157,7 +157,7 @@ internal fun SpottyFlyOwnSongMenu(track: MetadataTrack, onRemove: () -> Unit, on
 
     // The sheet stays composed behind the chooser, so that what it starts is not cancelled with it.
     if (choosing) {
-        AddSong(track, onClose)
+        AddSong(track, done = onClose)
         return
     }
     SpottyFlySheet(track.title, onClose) {
@@ -195,7 +195,7 @@ internal fun SpottyFlyOwnSongMenu(track: MetadataTrack, onRemove: () -> Unit, on
 
 /** Puts one song into a playlist of the listener's own. */
 @Composable
-private fun AddSong(track: MetadataTrack, done: () -> Unit) {
+internal fun AddSong(track: MetadataTrack, onAdded: suspend () -> Unit = {}, done: () -> Unit) {
     val store: SpottyFlyPlaylists = koinInject()
     val sourceOf: SpottyFlySourceOf = koinInject()
     val scope = rememberCoroutineScope()
@@ -204,6 +204,7 @@ private fun AddSong(track: MetadataTrack, done: () -> Unit) {
         chosen = true
         scope.launch {
             store.add(id, listOf(OwnSong(track, sourceOf(track.id))))
+            onAdded()
             done()
         }
     }

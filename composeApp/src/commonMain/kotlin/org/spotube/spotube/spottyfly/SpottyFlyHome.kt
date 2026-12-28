@@ -245,7 +245,19 @@ private fun Tiles(tiles: List<Triple<String, String?, Routes>>, navigation: Navi
 private fun Recents(items: List<SpottyFlyItem>, navigation: NavigationCommands) {
     val ui = LocalSpottyFly.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Words(stringResource(Res.string.spottyfly_recently_played), 22, Modifier.padding(horizontal = 16.dp), FontWeight.ExtraBold)
+        val request: SpottyFlyHistoryRequest = koinInject()
+        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Words(stringResource(Res.string.spottyfly_recently_played), 22, Modifier.weight(1f), FontWeight.ExtraBold)
+            Words(
+                stringResource(Res.string.spottyfly_see_all), 13,
+                Modifier.clickable {
+                    request.station.value = null
+                    request.open.value = true
+                    navigation.navigateTo(Routes.Library)
+                }.padding(vertical = 8.dp),
+                color = MillenniumTheme.colors.accent, weight = FontWeight.Bold,
+            )
+        }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),

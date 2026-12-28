@@ -89,10 +89,18 @@ internal fun SpottyFlyPlayerBody(
         val url = (state.currentQueueEntry as? QueueEntry.LocalTrack)?.url
         remember(url, saved.origins) { url?.let(broadcast::originOf) }
     }
+    // So does a live station, which can say what song it is playing.
+    val radio = (state.currentQueueEntry as? QueueEntry.LocalTrack)?.takeIf { spoken == null && isLiveRadio(it) }
+    val station: SpottyFlyOnAir? = remember { KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<SpottyFlyOnAir>() }
+    val onAir = station?.let {
+        val now by it.now.collectAsState()
+        now?.takeIf { heard -> heard.url == radio?.url }
+    }
+    val art: Any? = onAir?.match?.art() ?: state.coverModel
     CompositionLocalProvider(LocalPlayerGlass provides behind.takeIf { glass }) {
     Box(Modifier.fillMaxSize()) {
-        if (glass) PlayerBackdrop(state.coverModel, Modifier.fillMaxSize().hazeSource(behind))
-        else ColourWash(state.coverModel, Modifier.fillMaxSize(), strength = 0.45f)
+        if (glass) PlayerBackdrop(art, Modifier.fillMaxSize().hazeSource(behind))
+        else ColourWash(art, Modifier.fillMaxSize(), strength = 0.45f)
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
                 .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
@@ -107,27 +115,30 @@ internal fun SpottyFlyPlayerBody(
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Words(
                         stringResource(
-                            when (spoken?.book) {
-                                true -> Res.string.spottyfly_spoken_book
-                                false -> Res.string.spottyfly_spoken_podcast
-                                null -> Res.string.player_now_playing
+                            when {
+                                spoken?.book == true -> Res.string.spottyfly_spoken_book
+                                spoken?.book == false -> Res.string.spottyfly_spoken_podcast
+                                radio != null -> Res.string.spottyfly_broadcast_radio
+                                else -> Res.string.player_now_playing
                             }
                         ),
                         11, color = colors.muted,
                     )
-                    Words(state.album, 13, weight = FontWeight.Bold)
+                    Words(radio?.name ?: state.album, 13, weight = FontWeight.Bold)
                 }
-                if (spoken == null) RoundButton(
+                if (spoken == null && radio == null) RoundButton(
                     SpottyFlyIcons.Jam, stringResource(Res.string.jam_screen_title),
                     modifier = Modifier.playerGlass(RoundedCornerShape(22.dp)),
                 ) { onOpen(Routes.Jam) }
                 else Spacer(Modifier.size(44.dp))
             }
             // A swipe would skip a whole file of a book by accident.
-            Box(Modifier.fillMaxWidth().aspectRatio(1f).artFlightEnd().spottyFlySwipeTracks(!isJamGuest && spoken == null, onNext, onPrevious)) {
-                Cover(state.coverModel, Modifier.fillMaxSize(), RoundedCornerShape(8.dp))
+            Box(Modifier.fillMaxWidth().aspectRatio(1f).artFlightEnd().spottyFlySwipeTracks(!isJamGuest && spoken == null && radio == null, onNext, onPrevious)) {
+                if (radio != null) SpottyFlyRadioArt(radio.name, onAir?.match, Modifier.fillMaxSize())
+                else Cover(state.coverModel, Modifier.fillMaxSize(), RoundedCornerShape(8.dp))
             }
             if (spoken != null) SpottyFlySpokenControls(spoken, state, isJamGuest, onPlayPause, onEqualizer)
+            else if (radio != null) SpottyFlyRadioControls(onAir, state, isJamGuest, onPlayPause, onOpen, onEqualizer)
             else {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -164,7 +175,7 @@ internal fun SpottyFlyPlayerBody(
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Words(formatPlayerTime(state.position), 11, color = colors.muted)
                     SpottyFlyCopyChip(state, Modifier.weight(1f).padding(horizontal = 8.dp), onOtherVersion)
-                    Words(if (state.album == LIVE_RADIO) "LIVE" else formatPlayerTime(state.displayDuration), 11, color = colors.muted)
+                    Words(formatPlayerTime(state.displayDuration), 11, color = colors.muted)
                 }
             }
             Row(

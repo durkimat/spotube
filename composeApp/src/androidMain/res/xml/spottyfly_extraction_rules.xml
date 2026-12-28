@@ -40,6 +40,7 @@
         <include domain="file" path="spottyfly/holyarrs_wishes.json" />
         <include domain="file" path="spottyfly/source_choices" />
         <include domain="file" path="spottyfly/download_copies" />
+        <include domain="file" path="spottyfly/history.json" />
         <include domain="file" path="plugins" />
         <include domain="file" path="themes" />
         <include domain="file" path="spottyfly/own_covers" />
@@ -84,6 +85,7 @@
         <include domain="file" path="spottyfly/holyarrs_wishes.json" />
         <include domain="file" path="spottyfly/source_choices" />
         <include domain="file" path="spottyfly/download_copies" />
+        <include domain="file" path="spottyfly/history.json" />
         <include domain="file" path="plugins" />
         <include domain="file" path="themes" />
         <include domain="file" path="spottyfly/own_covers" />

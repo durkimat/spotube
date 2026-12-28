@@ -90,6 +90,26 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
 - Coming back rewinds a little, more after a longer break. This can be switched off.
 - The sleep timer has no shake to add time: the owner decided against it.
 
+## Live radio
+
+- The player shows the song a station says it is playing. Actions (heart, add to playlist, download) appear only for
+  a sure match, with the station's own words shown. Unsure means the station's name, its words and a search.
+- The heart puts a song in an own playlist, "Liked on radio", not Liked Songs, because a match can be wrong. It can be
+  moved to Liked Songs, removed, or changed to another song ("Which song was it?"), which corrects the lists.
+- A radio song goes to ListenBrainz only when the listener likes it, adds it to a playlist or downloads it: once per
+  hearing, dated when heard. Never just for being heard, which would misrepresent their taste.
+- The controls are previous station, stop, next station, "Heard earlier" and "Sleep".
+- BBC stations send no song text. PhoneGuard reads it from an undocumented BBC service; that is left out here until
+  the BBC's terms have been read and allow it.
+
+## Listening history
+
+- One list by day of songs heard for half a minute or more, from the radio too (only recognised songs). Podcasts and
+  audiobooks are left out. Kept on the phone for a year, included in the backup, sent nowhere.
+- Filters: All, Music, Radio, Liked. A radio entry has a radio mark in the theme colour and the station's name.
+- Tapping a song plays that song through the sources in their usual order, not the station.
+- It is a button in Library, and "See all" beside Recently played on Home leads to it.
+
 ## Sources and library
 
 - The app joins several sources. The listener sets their order; a later one is used when an earlier one can't

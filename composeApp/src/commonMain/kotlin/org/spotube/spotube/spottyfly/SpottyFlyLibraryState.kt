@@ -92,7 +92,7 @@ internal class SpottyFlyMissing(
         SpottyFlyWhat.Playlists -> lists.count { it.list.kind != SpottyFlyListKind.Album }
         SpottyFlyWhat.Albums -> lists.count { it.list.kind == SpottyFlyListKind.Album }
         SpottyFlyWhat.Songs -> songs.size
-        SpottyFlyWhat.Artists, SpottyFlyWhat.Folders -> 0
+        SpottyFlyWhat.Artists, SpottyFlyWhat.History, SpottyFlyWhat.Folders -> 0
     }
 }
 

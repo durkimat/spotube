@@ -4,6 +4,11 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.core.ui.theming.AppIcon
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -39,6 +44,7 @@ import io.github.vinceglb.filekit.readBytes
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import org.spotube.spotube.modules.saved_tracks.SavedTracksRepository
 import org.spotube.millennium.composables.MillenniumTextField
 import org.spotube.millennium.theme.MillenniumTheme
 import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
@@ -72,6 +78,7 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
     val colors = MillenniumTheme.colors
     var editing by remember(id) { mutableStateOf(false) }
     var menuFor by remember(id) { mutableStateOf<OwnSong?>(null) }
+    val onRadio = id == RADIO_PLAYLIST_ID
     val playlist = all.firstOrNull { it.id == id }
     val songs = playlist?.songs.orEmpty()
     val tracks = songs.map { it.track }
@@ -107,7 +114,8 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
             SpottyFlyPageBar(playlist?.name.orEmpty(), solid = true, playing = false, onPlay = null)
             if (playlist == null) return@item
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Cover(cover, Modifier.size(180.dp).align(Alignment.CenterHorizontally))
+                if (onRadio && cover == null) RadioLikedCover(Modifier.size(180.dp).align(Alignment.CenterHorizontally))
+                else Cover(cover, Modifier.size(180.dp).align(Alignment.CenterHorizontally))
                 Words(playlist.name, 24, weight = FontWeight.ExtraBold, lines = 2)
                 if (playlist.description.isNotBlank()) Words(playlist.description, 13, color = colors.muted, lines = 3)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -162,6 +170,9 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
                             SpottyFlyDownloadBadge(track)
                             Words(track.artists.joinToString { it.name }, 12, color = colors.muted)
                         }
+                        if (onRadio && song.station.isNotEmpty()) {
+                            Words("${song.station} · ${dayName(song.heard)}", 11, color = colors.accent)
+                        }
                     }
                     RoundButton(SpottyFlyIcons.More, stringResource(Res.string.track_list_bulk_actions), tint = colors.muted) {
                         menuFor = song
@@ -171,7 +182,8 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
         }
     }
 
-    menuFor?.let { song ->
+    if (onRadio) menuFor?.let { song -> RadioSongMenu(song) { menuFor = null } }
+    else menuFor?.let { song ->
         SpottyFlyOwnSongMenu(
             song.track,
             onRemove = { scope.launch { store.remove(id, listOf(song.track.id)) } },
@@ -185,6 +197,54 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
         scope.launch {
             downloader.launchTurnOff(list)
             store.delete(id)
+        }
+    }
+}
+
+/** A heart on the theme colour, until the listener chooses a picture. */
+@Composable
+private fun RadioLikedCover(modifier: Modifier) {
+    val colors = MillenniumTheme.colors
+    Box(
+        modifier.clip(RoundedCornerShape(8.dp))
+            .background(Brush.linearGradient(listOf(colors.accent, colors.accent.copy(alpha = 0.35f)))),
+        contentAlignment = Alignment.Center,
+    ) { AppIcon(SpottyFlyIcons.Liked, null, Modifier.size(72.dp), tint = Color.White) }
+}
+
+/** For a song liked on the radio, whose match may have been wrong. */
+@Composable
+private fun RadioSongMenu(song: OwnSong, onClose: () -> Unit) {
+    val store: SpottyFlyPlaylists = koinInject()
+    val favourites: SavedTracksRepository = koinInject()
+    val keeps: SpottyFlyRadioKeeps = koinInject()
+    val liked by favourites.savedTracksIdsFlow.collectAsState()
+    val scope = rememberCoroutineScope()
+    var choosing by remember { mutableStateOf(false) }
+    if (choosing) {
+        SpottyFlyWhichSong(
+            song.said, song.track.id,
+            onPick = { right -> scope.launch { keeps.correct(song.track.id, song.said, right) } },
+            onDismiss = onClose,
+        )
+        return
+    }
+    SpottyFlySheet(song.track.title, onClose) {
+        DeviceRow(stringResource(Res.string.spottyfly_liked_radio_move), null) {
+            if (song.track.id !in liked) favourites.toggleSavedTrack(song.track.id, false)
+            scope.launch {
+                store.replace(RADIO_PLAYLIST_ID, song.track.id, null)
+                onClose()
+            }
+        }
+        if (song.said.isNotEmpty()) {
+            DeviceRow(stringResource(Res.string.spottyfly_liked_radio_wrong), null) { choosing = true }
+        }
+        DeviceRow(stringResource(Res.string.spottyfly_liked_radio_remove), null) {
+            scope.launch {
+                store.replace(RADIO_PLAYLIST_ID, song.track.id, null)
+                onClose()
+            }
         }
     }
 }
