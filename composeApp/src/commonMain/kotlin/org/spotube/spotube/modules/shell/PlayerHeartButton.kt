@@ -60,6 +60,14 @@ fun PlayerHeartButton(
         isInSavedIds
     }
 
+    // SpottyFly: these players name the station, so on the radio the heart is for the station.
+    if (org.spotube.spotube.spottyfly.LocalSpottyFly.current != null &&
+        org.spotube.spotube.spottyfly.isLiveRadio(currentQueueEntry)
+    ) {
+        org.spotube.spotube.spottyfly.SpottyFlyStationHeart(currentQueueEntry as QueueEntry.LocalTrack)
+        return
+    }
+
     // SpottyFly: its own small heart, filled once the song is saved.
     if (org.spotube.spotube.spottyfly.LocalSpottyFly.current != null) {
         org.spotube.spotube.spottyfly.SpottyFlyLikeButton(

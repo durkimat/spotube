@@ -63,11 +63,13 @@ internal fun Words(
 
 /** Cover art, or a music note where there is none. [model] is whatever Coil can load. */
 @Composable
-internal fun Cover(model: Any?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(4.dp)) {
+internal fun Cover(
+    model: Any?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(4.dp), onError: () -> Unit = {},
+) {
     Box(modifier.clip(shape).background(MillenniumTheme.colors.raised), contentAlignment = Alignment.Center) {
         val empty = model == null || model == ""
         AppIcon(Iconsax.IconsaxMusic, null, Modifier.fillMaxSize(0.4f), tint = MillenniumTheme.colors.muted)
-        if (!empty) AsyncImage(model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (!empty) AsyncImage(model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onError = { onError() })
     }
 }
 

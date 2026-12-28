@@ -47,11 +47,24 @@ class SpottyFlyBroadcastTest {
     }
 
     @Test
+    fun stationPictureComesFromAnyListingOfIt() {
+        val answer = """[{"name":"Radio 2","url":"https://two.test","favicon":""},{"name":"Radio Two","url":"http://two.test","favicon":"http://two.test/icon.png"},{"name":"Other","url":"http://o.test","favicon":"data:image/png;base64,AA"}]"""
+        assertEquals(listOf("http://two.test/icon.png", ""), mergeStations(listOf(answer)).map { it.art })
+    }
+
+    @Test
     fun chaptersAndBooks() {
         val books = parseBooks("""{"books":[{"id":"449","title":"Treasure Island","totaltime":"7:30:08","authors":[{"first_name":"Robert Louis","last_name":"Stevenson"}]}]}""")
         assertEquals("Robert Louis Stevenson", books.single().author)
         val chapters = parseChapters("""{"books":[{"sections":[{"title":"Chapters 1-2 ","listen_url":"http://www.archive.org/x.mp3","playtime":"1520"}]}]}""")
         assertEquals(Episode("Chapters 1-2", "https://www.archive.org/x.mp3", 1520), chapters.single())
         assertTrue(parseBooks("{}").isEmpty())
+    }
+
+    @Test
+    fun aStationLikedFromThePlayerIsTheOneInTheList() {
+        for (station in listOf(Station("Harbour FM", "GB  MP3", "http://a.test", "https://a.test/icon.png"), Station("City Sound", "", "http://b.test"))) {
+            assertEquals(station, stationOf(radioEntry(station)))
+        }
     }
 }

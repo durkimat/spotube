@@ -98,6 +98,11 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
   moved to Liked Songs, removed, or changed to another song ("Which song was it?"), which corrects the lists.
 - A radio song goes to ListenBrainz only when the listener likes it, adds it to a playlist or downloads it: once per
   hearing, dated when heard. Never just for being heard, which would misrepresent their taste.
+- A live station has no length, so no progress bar anywhere.
+- The small player shows the station's picture, else the recognised song's artwork, else the music note.
+- The radio player fits on one screen: its picture shrinks so that no control needs scrolling to.
+- A heart belongs to the name it sits beside. Beside a station's name (small player, top of the radio player) it
+  keeps the station among your stations, as in the station list; beside a song it likes the song.
 - The controls are previous station, stop, next station, "Heard earlier" and "Sleep".
 - BBC streams carry no song text, so, as PhoneGuard does, the BBC's own player service is asked which song is on,
   every 45 seconds while a BBC station plays. The owner asked for it. The service is undocumented and may change.
@@ -132,7 +137,7 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
 - Songs are songs, albums are albums, playlists are playlists: a single saved song must not create a mostly empty
   album.
 - One profile per app. Until the listener chooses a picture, theirs is the SpottyFly note in soft tints of the chosen
-  accent colour: it is where the app's identity shows inside the app.
+  accent colour, the whole insect centred in the circle: it is where the app's identity shows inside the app.
 - Recommendations come from ListenBrainz ("For you"), so they reflect the listener, not a shared account.
 
 ## Downloads and offline

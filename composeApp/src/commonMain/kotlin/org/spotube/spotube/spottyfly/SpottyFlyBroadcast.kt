@@ -30,7 +30,7 @@ import okio.Path
 
 /** A live station. */
 @Serializable
-internal data class Station(val name: String, val about: String, val url: String)
+internal data class Station(val name: String, val about: String, val url: String, val art: String = "")
 
 /** A podcast, by the address of its feed. */
 @Serializable
@@ -131,6 +131,14 @@ internal class SpottyFlyBroadcast(
             s.copy(stations = if (s.stations.any { it.url == station.url }) s.stations.filter { it.url != station.url } else s.stations + station)
         }
     )
+
+    /** Gives your own stations the pictures the directory has for them, which older saves lack. */
+    fun learnArt(found: List<Station>) {
+        val art = found.filter { it.art.isNotEmpty() }.associate { it.url to it.art }
+        val now = _saved.value
+        val stations = now.stations.map { if (it.art.isEmpty()) it.copy(art = art[it.url].orEmpty()) else it }
+        if (stations != now.stations) keep(now.copy(stations = stations))
+    }
 
     fun toggle(show: Show) = keep(
         _saved.value.let { s ->
@@ -375,12 +383,17 @@ internal fun mergeStations(answers: List<String>): List<Station> {
             o.text("codec").takeIf { it != "UNKNOWN" }.orEmpty(),
             o.text("bitrate").takeIf { it != "0" && it.isNotEmpty() }?.let { "${it}k" }.orEmpty(),
         ).filter { it.isNotEmpty() }.joinToString("  ")
-        (o.text("clickcount").toIntOrNull() ?: 0) to Station(name, about, url)
+        val art = o.text("favicon").takeIf { it.startsWith("https://") || it.startsWith("http://") }.orEmpty()
+        (o.text("clickcount").toIntOrNull() ?: 0) to Station(name, about, url, art)
     }
     // Sorting is stable, so an answer already in order stays so.
     return found.sortedByDescending { it.first }.map { it.second }
         .groupBy { inDigits(it.name).lowercase() }.values
-        .map { same -> same.firstOrNull { it.url.startsWith("https://") } ?: same.first() }
+        .map { same ->
+            val kept = same.firstOrNull { it.url.startsWith("https://") } ?: same.first()
+            // Another listing of the same station may have the picture this one lacks.
+            kept.copy(art = kept.art.ifEmpty { same.firstOrNull { it.art.isNotEmpty() }?.art.orEmpty() })
+        }
 }
 
 internal fun parseShows(text: String): List<Show> {

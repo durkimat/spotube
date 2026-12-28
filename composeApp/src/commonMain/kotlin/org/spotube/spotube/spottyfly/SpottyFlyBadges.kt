@@ -68,11 +68,15 @@ private const val WING = "M0 0 C 24 -30 78 -58 122 -52 C 158 -46 162 -10 132 6 C
 private val OwnMark: ImageVector by lazy { ownMark(Color.White, Color.White.copy(alpha = 0.6f), Color.White.copy(alpha = 0.6f)) }
 
 /** [frame] is how much of the 512 square drawing is shown; under about 440 the wing tips are cut off. */
-private fun ownMark(note: Color, leftWing: Color, rightWing: Color, frame: Float = 320f): ImageVector {
+private fun ownMark(
+    note: Color, leftWing: Color, rightWing: Color, frame: Float = 320f,
+    /** The point of the drawing put in the middle: by default the insect's head, which suits the cropped badge. */
+    centreX: Float = 256f, centreY: Float = 304f,
+): ImageVector {
     val ink = SolidColor(note)
     // Framed on the drawing itself, without the margin a launcher icon needs.
     return ImageVector.Builder("SpottyFly", 24.dp, 24.dp, frame, frame).apply {
-        addGroup(translationX = frame / 2 - 256f, translationY = frame / 2 - 304f)
+        addGroup(translationX = frame / 2 - centreX, translationY = frame / 2 - centreY)
         addGroup(rotate = 8f, pivotX = 256f, pivotY = 312f)
         for ((x, turn, wing) in listOf(Triple(196f, 24f, leftWing), Triple(316f, -24f, rightWing))) {
             addGroup(rotate = turn, scaleX = if (x < 256f) -1.05f else 1.05f, scaleY = 1.05f, translationX = x, translationY = 290f)
@@ -92,7 +96,11 @@ private fun ownMark(note: Color, leftWing: Color, rightWing: Color, frame: Float
 internal fun SpottyFlyTintedMark(modifier: Modifier = Modifier) {
     val accent = MillenniumTheme.colors.accent
     val mark = remember(accent) {
-        ownMark(lerp(accent, Color.Black, 0.4f), lerp(accent, Color.White, 0.3f), accent, frame = 450f)
+        ownMark(
+            lerp(accent, Color.Black, 0.4f), lerp(accent, Color.White, 0.3f), accent, frame = 450f,
+            // Shown whole, so centred on the whole drawing, flag and all.
+            centreX = 262f, centreY = 252f,
+        )
     }
     Box(modifier.background(lerp(accent, Color.White, 0.82f)), contentAlignment = Alignment.Center) {
         Image(mark, null, Modifier.fillMaxSize(0.96f))

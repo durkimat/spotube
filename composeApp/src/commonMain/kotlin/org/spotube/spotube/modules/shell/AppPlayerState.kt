@@ -61,10 +61,19 @@ internal data class PlayerUiState(
     val isBuffering: Boolean get() = playerState == PlayerState.BUFFERING
 
     val coverModel: Any? get() = currentQueueEntry?.artworkModel
+    /**
+     * SpottyFly: a live station has no length. What the player reports for one is only the stretch it holds,
+     * which would make a progress bar jump back and forth.
+     */
+    private val isLive: Boolean get() = org.spotube.spotube.spottyfly.isLiveRadio(currentQueueEntry)
     val displayDuration: Duration
-        get() = if (actualDuration.inWholeMilliseconds > 0L) actualDuration else metadataDuration
+        get() = when {
+            isLive -> Duration.ZERO
+            actualDuration.inWholeMilliseconds > 0L -> actualDuration
+            else -> metadataDuration
+        }
     val seekDuration: Duration
-        get() = if (actualDuration.inWholeMilliseconds > 0L) actualDuration else Duration.ZERO
+        get() = if (!isLive && actualDuration.inWholeMilliseconds > 0L) actualDuration else Duration.ZERO
     val progress: Float
         get() = playbackProgress(position, seekDuration)
     val bufferedProgress: Float

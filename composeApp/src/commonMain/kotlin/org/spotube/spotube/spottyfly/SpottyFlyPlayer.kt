@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
@@ -101,11 +103,7 @@ internal fun SpottyFlyPlayerBody(
     Box(Modifier.fillMaxSize()) {
         if (glass) PlayerBackdrop(art, Modifier.fillMaxSize().hazeSource(behind))
         else ColourWash(art, Modifier.fillMaxSize(), strength = 0.45f)
-        Column(
-            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
-                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
+        val header: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RoundButton(
                     SpottyFlyIcons.Down, stringResource(Res.string.player_collapse_content_description),
@@ -130,15 +128,32 @@ internal fun SpottyFlyPlayerBody(
                     SpottyFlyIcons.Jam, stringResource(Res.string.jam_screen_title),
                     modifier = Modifier.playerGlass(RoundedCornerShape(22.dp)),
                 ) { onOpen(Routes.Jam) }
+                else if (radio != null) Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { SpottyFlyStationHeart(radio) }
                 else Spacer(Modifier.size(44.dp))
             }
+        }
+        // A station's page has nothing below its controls, so the picture shrinks until they all fit.
+        if (radio != null) FitPage(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+            header = header,
+            art = { SpottyFlyRadioArt(radio.name, onAir?.match, Modifier.fillMaxSize().artFlightEnd()) },
+            controls = {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    SpottyFlyRadioControls(onAir, state, isJamGuest, onPlayPause, onOpen, onEqualizer)
+                }
+            },
+        )
+        else         Column(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            header()
             // A swipe would skip a whole file of a book by accident.
             Box(Modifier.fillMaxWidth().aspectRatio(1f).artFlightEnd().spottyFlySwipeTracks(!isJamGuest && spoken == null && radio == null, onNext, onPrevious)) {
-                if (radio != null) SpottyFlyRadioArt(radio.name, onAir?.match, Modifier.fillMaxSize())
-                else Cover(state.coverModel, Modifier.fillMaxSize(), RoundedCornerShape(8.dp))
+                Cover(state.coverModel, Modifier.fillMaxSize(), RoundedCornerShape(8.dp))
             }
             if (spoken != null) SpottyFlySpokenControls(spoken, state, isJamGuest, onPlayPause, onEqualizer)
-            else if (radio != null) SpottyFlyRadioControls(onAir, state, isJamGuest, onPlayPause, onOpen, onEqualizer)
             else {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -271,5 +286,39 @@ private fun PlayerBackdrop(model: Any?, modifier: Modifier) {
             alpha = 0.7f,
         )
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, background.copy(alpha = 0.75f)))))
+    }
+}
+
+/** A header, a square picture and controls; the picture gives up height, and only then does the page scroll. */
+@Composable
+private fun FitPage(
+    modifier: Modifier,
+    header: @Composable () -> Unit,
+    art: @Composable () -> Unit,
+    controls: @Composable () -> Unit,
+) {
+    BoxWithConstraints(modifier) {
+        val tall = constraints.maxHeight
+        Layout(
+            contents = listOf(header, art, controls),
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
+        ) { (top, picture, bottom), limits ->
+            val wide = limits.maxWidth
+            val loose = limits.copy(minHeight = 0)
+            val gap = 16.dp.roundToPx()
+            val tops = top.map { it.measure(loose) }
+            val bottoms = bottom.map { it.measure(loose) }
+            val used = tops.sumOf { it.height } + bottoms.sumOf { it.height } + gap * 2
+            val side = (tall - 16.dp.roundToPx() - used).coerceIn(minOf(160.dp.roundToPx(), wide), wide)
+            val squares = picture.map { it.measure(Constraints.fixed(side, side)) }
+            layout(wide, used + side) {
+                var y = 0
+                tops.forEach { it.place(0, y); y += it.height }
+                y += gap
+                squares.forEach { it.place((wide - side) / 2, y) }
+                y += side + gap
+                bottoms.forEach { it.place(0, y); y += it.height }
+            }
+        }
     }
 }

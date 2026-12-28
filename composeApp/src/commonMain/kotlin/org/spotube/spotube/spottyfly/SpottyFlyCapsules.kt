@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.core.audioplayer.QueueEntry
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Brush
@@ -99,7 +100,10 @@ internal fun CalmFloatingPlayer(
                 ),
         ) {
             Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Cover(state.coverModel, Modifier.size(40.dp).then(artModifier).artFlightStart(state.coverModel), Capsule)
+                val picture = Modifier.size(40.dp).then(artModifier).artFlightStart(state.coverModel)
+                val entry = state.currentQueueEntry
+                if (entry is QueueEntry.LocalTrack && isLiveRadio(entry)) SpottyFlyRadioCover(entry, picture, Capsule)
+                else Cover(state.coverModel, picture, Capsule)
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     Words(state.title, 14, weight = FontWeight.Bold)
                     val speaker = speakerLine()

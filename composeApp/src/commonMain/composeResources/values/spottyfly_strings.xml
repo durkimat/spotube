@@ -519,6 +519,7 @@
     <string name="spottyfly_on_air_looking">Looking for this song…</string>
     <string name="spottyfly_on_air_none">No sure match, so there’s nothing to save.</string>
     <string name="spottyfly_on_air_search">Search for this text</string>
+    <string name="spottyfly_on_air_playlist">Playlist</string>
     <string name="spottyfly_on_air_earlier">Heard earlier</string>
     <string name="spottyfly_on_air_sleep">Sleep</string>
     <string name="spottyfly_on_air_stop">Stop</string>

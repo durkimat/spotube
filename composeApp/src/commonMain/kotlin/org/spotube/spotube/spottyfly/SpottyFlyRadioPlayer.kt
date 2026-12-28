@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -71,6 +72,58 @@ internal fun SpottyFlyRadioArt(station: String, match: MetadataTrack?, modifier:
     }
 }
 
+/** Whether the station's song is liked, and what tapping its heart does. */
+private class RadioLike(val liked: Boolean, val toggle: (onAdded: () -> Unit) -> Unit)
+
+@Composable
+private fun rememberRadioLike(station: String, onAir: OnAir?): RadioLike? {
+    val playlists: SpottyFlyPlaylists = koinInject()
+    val favourites: SavedTracksRepository = koinInject()
+    val keeps: SpottyFlyRadioKeeps = koinInject()
+    val lists by playlists.playlists.collectAsState()
+    val saved by favourites.savedTracksIdsFlow.collectAsState()
+    val scope = rememberCoroutineScope()
+    val likedName = stringResource(Res.string.spottyfly_liked_radio)
+    val match = onAir?.match ?: return null
+    val onRadioList = lists.firstOrNull { it.id == RADIO_PLAYLIST_ID }?.songs.orEmpty().any { it.track.id == match.id }
+    val liked = onRadioList || match.id in saved
+    return RadioLike(liked) { onAdded ->
+        scope.launch {
+            if (liked) {
+                if (onRadioList) keeps.unlike(match.id)
+                if (match.id in saved) favourites.toggleSavedTrack(match.id, true)
+            } else {
+                keeps.like(keeps.heard(match, station, onAir.said), likedName)
+                onAdded()
+            }
+        }
+    }
+}
+
+/** The heart beside a station's name: keeps it among your stations, as the heart in the list does. */
+@Composable
+internal fun SpottyFlyStationHeart(entry: QueueEntry.LocalTrack) {
+    val broadcast: SpottyFlyBroadcast = koinInject()
+    val saved by broadcast.saved.collectAsState()
+    val liked = saved.stations.any { it.url == entry.url }
+    SpottyFlyLikeButton(
+        liked = liked,
+        enabled = true,
+        description = stringResource(if (liked) Res.string.spottyfly_menu_unlike else Res.string.spottyfly_menu_like),
+    ) { broadcast.toggle(stationOf(entry)) }
+}
+
+/** The small player's picture for a station: its own, else the song's, else the music note. */
+@Composable
+internal fun SpottyFlyRadioCover(entry: QueueEntry.LocalTrack, modifier: Modifier, shape: Shape) {
+    val onAir: SpottyFlyOnAir = koinInject()
+    val now by onAir.now.collectAsState()
+    val station = entry.art.orEmpty()
+    var broken by remember(station) { mutableStateOf(false) }
+    val song = now?.takeIf { it.url == entry.url }?.match?.art()
+    Cover(if (station.isNotEmpty() && !broken) station else song, modifier, shape) { broken = true }
+}
+
 /** The player's controls for a live station: what is on, what can be done with it, and other stations. */
 @Composable
 internal fun ColumnScope.SpottyFlyRadioControls(
@@ -84,17 +137,12 @@ internal fun ColumnScope.SpottyFlyRadioControls(
     val colors = MillenniumTheme.colors
     val broadcast: SpottyFlyBroadcast = koinInject()
     val queue: AudioPlayerQueue = koinInject()
-    val history: SpottyFlyHistory = koinInject()
-    val playlists: SpottyFlyPlaylists = koinInject()
-    val favourites: SavedTracksRepository = koinInject()
     val keeps: SpottyFlyRadioKeeps = koinInject()
     val downloads: DownloadManager = koinInject()
     val request: SpottyFlyHistoryRequest = koinInject()
     val options: PlayerOptionsViewModel = koinViewModel()
     val optionsState by options.uiState.collectAsState()
     val saved by broadcast.saved.collectAsState()
-    val lists by playlists.playlists.collectAsState()
-    val liked by favourites.savedTracksIdsFlow.collectAsState()
     val scope = rememberCoroutineScope()
     val current = state.currentQueueEntry as? QueueEntry.LocalTrack ?: return
     val station = current.name
@@ -110,9 +158,8 @@ internal fun ColumnScope.SpottyFlyRadioControls(
             added = false
         }
     }
-    val onRadioList = lists.firstOrNull { it.id == RADIO_PLAYLIST_ID }?.songs.orEmpty().any { it.track.id == match?.id }
-    val isLiked = match != null && (onRadioList || match.id in liked)
-    val likedName = stringResource(Res.string.spottyfly_liked_radio)
+    val like = rememberRadioLike(station, onAir)
+    val isLiked = like?.liked == true
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -133,24 +180,19 @@ internal fun ColumnScope.SpottyFlyRadioControls(
     }
 
     if (match != null) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+        // Wraps onto a second line rather than cutting a word off on a narrow screen or with large text.
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             RoundButton(
                 if (isLiked) SpottyFlyIcons.Liked else SpottyFlyIcons.Like,
                 stringResource(if (isLiked) Res.string.spottyfly_menu_unlike else Res.string.spottyfly_menu_like),
                 Modifier.playerGlass(RoundedCornerShape(22.dp), colors.raised),
                 tint = if (isLiked) colors.accent else colors.text,
-            ) {
-                scope.launch {
-                    if (isLiked) {
-                        if (onRadioList) keeps.unlike(match.id)
-                        if (match.id in liked) favourites.toggleSavedTrack(match.id, true)
-                    } else {
-                        keeps.like(keeps.heard(match, station, said), likedName)
-                        added = true
-                    }
-                }
-            }
-            RadioPill(SpottyFlyIcons.Add, stringResource(Res.string.spottyfly_menu_add_playlist)) { adding = match }
+            ) { like?.toggle { added = true } }
+            RadioPill(SpottyFlyIcons.Add, stringResource(Res.string.spottyfly_on_air_playlist)) { adding = match }
             RadioPill(SpottyFlyIcons.Download, stringResource(Res.string.spottyfly_menu_download)) {
                 scope.launch {
                     val play = keeps.heard(match, station, said)

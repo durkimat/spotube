@@ -158,7 +158,14 @@ private fun rememberPlay(): (List<QueueEntry>, Int) -> Unit {
     return remember(queue) { { entries, at -> scope.launch { queue.load(entries, autoPlay = true, startPosition = at) } } }
 }
 
-internal fun radioEntry(station: Station) = entry(station.name, station.about.ifEmpty { "Radio" }, LIVE_RADIO, station.url)
+internal fun radioEntry(station: Station) =
+    entry(station.name, station.about.ifEmpty { NO_ABOUT }, LIVE_RADIO, station.url, art = station.art)
+
+/** The station a queued [radioEntry] was made from. */
+internal fun stationOf(entry: QueueEntry.LocalTrack) =
+    Station(entry.name, entry.artists.firstOrNull()?.takeIf { it != NO_ABOUT }.orEmpty(), entry.url, entry.art.orEmpty())
+
+private const val NO_ABOUT = "Radio"
 
 internal fun entry(title: String, by: String, from: String, url: String, seconds: Long = 0, art: String = "") =
     QueueEntry.LocalTrack(
@@ -188,6 +195,7 @@ private fun RadioTab(broadcast: SpottyFlyBroadcast = koinInject()) {
         )
     }
     val shown = (found as? Answer.Got)?.items.orEmpty()
+    LaunchedEffect(shown) { broadcast.learnArt(shown) }
     fun tune(station: Station) = play(listOf(radioEntry(station)), 0)
     // The dial holds your own stations, or the popular ones until you have some.
     val dial = saved.stations.ifEmpty { shown.take(20) }
