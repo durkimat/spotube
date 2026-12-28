@@ -44,6 +44,38 @@ replace the old line.
 - Categories live on Search; the listener chooses which also show on Home.
 - Radio, podcasts and audiobooks share one area, with a horizontal tuner-style selector.
 
+## Services, sign-ins and keys
+
+- **All configuration of an outside service lives on the Plugins page.** User names, passwords, server addresses,
+  tokens and API keys are entered there and nowhere else: not on the screen that uses the service, and not in the
+  side menu or general Settings.
+- This applies to services built into the app as much as to real plugins. A built-in one is presented like a plugin,
+  as HolyArrs is (`BuiltInPlugins.kt`, `SpottyFlyRecommended.kt`).
+- Each is offered in **Recommended plugins**, and appears in the section for what it does. A new kind of service gets
+  its own section (audiobooks: an "Audiobooks" section).
+- The screen that uses a service shows its content. When it isn't set up, it may say so and lead to the Plugins
+  page, but it has no sign-in form of its own.
+- Secrets are never logged or shown back, and are kept no longer than needed (Audiobookshelf's password isn't kept).
+  New ones must be covered by backup and restore.
+- **Not yet met:** Audiobookshelf signs in from Radio > Audiobooks (`ShelfSignInForm` in
+  `SpottyFlyBroadcastScreen.kt`). It should move to the Plugins page as above.
+
+## Source logos
+
+- **Every source has a logo**, built-in ones and ones added later included. Adding a source isn't finished until it
+  has one.
+- The same logo is used everywhere the source appears: the Plugins page and Recommended plugins, song and list
+  marks, the player, and the Source badges settings.
+- The listener can replace any source's mark with their own PNG in **Source badges** (and reset it), so every source
+  must be listed there.
+- A plugin ships `logo.png`; a built-in service has a drawable returned by `builtInPluginLogo`. Marks are drawn by
+  `SpottyFlySourceBadge`: square art that still reads at about 14 dp, shown in a circle.
+- A letter in a circle is only a fallback for a plugin that ships no logo, not a design for a source we add.
+- Use a service's own artwork only if we have the right to. Otherwise draw our own mark (Spotify's is our green "S"
+  in a ring, on black).
+- The listener's own things carry the SpottyFly note; files on the phone carry a phone mark.
+- **Not yet met:** Audiobookshelf has no logo and isn't in Source badges.
+
 ## Sources and library
 
 - The app joins several sources. The listener sets their order; a later one is used when an earlier one can't
