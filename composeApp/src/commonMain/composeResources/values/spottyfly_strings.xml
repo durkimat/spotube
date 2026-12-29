@@ -132,7 +132,9 @@
     <string name="spottyfly_quality_section">Download quality</string>
     <string name="spottyfly_quality">Quality</string>
     <string name="spottyfly_lossless_title">If a song only comes in lossless</string>
-    <string name="spottyfly_lossless_convert">Convert it to my quality</string>
+    <string name="spottyfly_lossless_convert_short">Convert</string>
+    <string name="spottyfly_lossless_keep_short">Keep</string>
+    <string name="spottyfly_lossless_skip_short">Skip</string>
     <string name="spottyfly_lossless_convert_to">Convert it to %1$d kbps</string>
     <string name="spottyfly_lossless_convert_help">Downloads the lossless file, then makes it smaller on the phone</string>
     <string name="spottyfly_lossless_keep">Keep it lossless</string>

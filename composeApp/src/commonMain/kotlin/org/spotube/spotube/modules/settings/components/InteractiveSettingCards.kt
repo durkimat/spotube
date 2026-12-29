@@ -28,6 +28,7 @@ import org.spotube.millennium.composables.MillenniumDialogClose
 import org.spotube.millennium.composables.MillenniumDialogBody
 import org.spotube.millennium.composables.MillenniumDialogFooter
 import org.spotube.millennium.composables.MillenniumDialogDescription
+import org.spotube.millennium.composables.MillenniumDropdownMenuLabel
 import androidx.compose.foundation.layout.Box
 import com.composeunstyled.currentWindowWidthBreakpoint
 import org.spotube.millennium.adaptive.WindowBreakpoints
@@ -36,7 +37,6 @@ import org.spotube.spotube.core.ui.theming.AppIcon
 import org.spotube.millennium.composables.MillenniumButton
 import org.spotube.millennium.composables.MillenniumButtonStyle
 import org.spotube.millennium.composables.MillenniumDialog
-import org.spotube.millennium.composables.MillenniumRadioGroup
 import org.spotube.millennium.composables.MillenniumSwitch
 import org.spotube.millennium.composables.MillenniumTextField
 import androidx.compose.foundation.layout.Arrangement
@@ -103,81 +103,59 @@ internal fun <T> SelectionSettingCard(
     dialogTitle: String = title,
     icon: (@Composable () -> Unit)? = null,
     inlineSelectorMinWidth: Dp = 700.dp,
-    filter: ((AdaptiveMenuItem, String) -> Boolean)? = null
+    filter: ((AdaptiveMenuItem, String) -> Boolean)? = null,
+    /** A line of explanation under each choice in the menu. */
+    optionHelp: (@Composable (T) -> String)? = null,
+    /** A shorter name for the button, where the menu's names are too long for it. */
+    buttonLabel: (@Composable (T) -> String) = optionLabel,
+    menuTitle: String? = null,
 ) {
-    var isDialogOpen by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(false) }
 
-    Box {
-        val isWideLayout = currentWindowWidthBreakpoint() isAtLeast WindowBreakpoints.Medium
-
-        SettingCardItem(
-            title = title,
-            subtitle = subtitle,
-            icon = icon,
-            trailingContent = {
-                AdaptiveDropdownBottomSheet(
-                    items = options.map { option ->
-                        AdaptiveMenuItem(
-                            label = optionLabel(option),
-                            onClick = { onOptionSelected(option) },
-                            selected = option == selectedOption
-                        )
-                    },
-                    trigger = { onClick ->
-                        MillenniumButton(
-                            onClick = onClick,
-                            style = MillenniumButtonStyle.Secondary
+    // The whole row opens the same menu as its button.
+    SettingCardItem(
+        title = title,
+        subtitle = subtitle,
+        icon = icon,
+        trailingContent = {
+            AdaptiveDropdownBottomSheet(
+                expanded = open,
+                onExpandedChange = { open = it },
+                items = options.map { option ->
+                    AdaptiveMenuItem(
+                        label = optionLabel(option),
+                        subtitle = optionHelp?.invoke(option),
+                        onClick = {
+                            onOptionSelected(option)
+                            open = false
+                        },
+                        selected = option == selectedOption
+                    )
+                },
+                trigger = { onClick ->
+                    MillenniumButton(
+                        onClick = onClick,
+                        style = MillenniumButtonStyle.Secondary
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(optionLabel(selectedOption))
-                                AppIcon(
-                                    imageVector = Iconsax.IconsaxArrowDown4,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
+                            Text(buttonLabel(selectedOption))
+                            AppIcon(
+                                imageVector = Iconsax.IconsaxArrowDown4,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
                         }
-                    },
-                    filter = filter
-                )
-            },
-            onClick = {
-                if (isWideLayout) {
-                    isDialogOpen = true
-                }
-            }
-        )
-
-        if (!isWideLayout && isDialogOpen) {
-            val labels = options.map { optionLabel(it) }
-            val dialogGlass = spottyFlyDialogGlass()
-            MillenniumDialog(
-                modifier = dialogGlass ?: Modifier, panelBackground = dialogGlass?.let { SolidColor(Color.Transparent) },
-                visible = true,
-                onDismissRequest = { isDialogOpen = false },
-                title = dialogTitle
-            ) {
-                MillenniumRadioGroup(
-                    value = selectedOption,
-                    onValueChange = { option ->
-                        onOptionSelected(option)
-                        isDialogOpen = false
-                    },
-                    options = options,
-                    label = dialogTitle,
-                    optionLabel = { option -> labels[options.indexOf(option)] })
-                MillenniumButton(
-                    onClick = { isDialogOpen = false },
-                    style = MillenniumButtonStyle.Quiet
-                ) {
-                    Text(stringResource(Res.string.common_close))
-                }
-            }
-        }
-    }
+                    }
+                },
+                header = menuTitle?.let { { MillenniumDropdownMenuLabel(it) } },
+                filter = filter
+            )
+        },
+        onClick = { open = true }
+    )
 }
 
 @Composable

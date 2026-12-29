@@ -23,6 +23,10 @@ replace the old line.
   Glass areas are listed in `GlassArea` (bars, top bar, menus, side menu, player) and each can be switched off, so
   always check `glassOn(area)` and paint solid otherwise. Glass bends what is behind it.
 - Settings are grouped in soft blocks with subtle theme colour.
+- **Choosing one of several in settings** uses the app's own selector (`SelectionSettingCard`): a button showing the
+  choice, which opens the standard menu with a tick on the chosen one and, where needed, a muted line of explanation
+  under each name. The whole row opens it. Never a hand-made list of text.
+- **Check every new or changed screen, menu and sheet in dark and light** before saying it is done.
 - Sheets and pop-ups are themed (`SpottyFlySheet`, `DeviceRow`, `playerGlass`), including the queue and lyrics.
 - Text is never cut off: shorten the words, or drop the least important item (for example the codec before the
   quality).

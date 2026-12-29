@@ -49,6 +49,8 @@ Never keep two of the same thing, unless each does something the other can't.
   (`SpottyFlyRadioKeeps.kt`). A radio song is scrobbled only when kept.
 - Tuning noise between stations (`SpottyFlyTuner.kt`; Android plays it, elsewhere it is silent). Hooks:
   `AudioPlayerInterface.setDuck` (`AudioPlayer.kt`, `AudioPlayer.android.kt`), and `PlaybackSection`'s list.
+- Their `SelectionSettingCard` also takes a line under each choice, a short button name and a menu title, and its
+  whole row opens the menu.
 - One header, tabs, headings and action buttons for our screens (`SpottyFlyPage.kt`). Hook: `ThemesPanel` draws its
   refresh and add buttons with our icons under SpottyFly.
 - The queue opens at the song playing (`PlayerQueueContent` and its view model).
