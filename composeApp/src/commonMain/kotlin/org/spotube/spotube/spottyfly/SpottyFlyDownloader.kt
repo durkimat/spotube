@@ -45,7 +45,7 @@ data class SpottyFlyMarkedList(
     val image: String = "",
 )
 
-enum class SpottyFlyWait { None, Connection, Wifi }
+enum class SpottyFlyWait { None, Connection, Wifi, Space }
 
 /** What has gone wrong with one song, kept so it isn't started over each time the app opens. */
 @Serializable
@@ -85,6 +85,10 @@ interface SpottyFlyDownloadPorts {
     val network: StateFlow<NetworkStatus>
     val allowMobileData: StateFlow<Boolean>
     fun isMetered(): Boolean
+    /** Downloads have no more room. */
+    suspend fun full(): Boolean = false
+    /** Lets the engine start what it has been holding back for want of room. */
+    fun resume() = Unit
     fun enqueue(track: MetadataTrack)
     fun cancel(downloadId: String)
 
@@ -268,7 +272,7 @@ class SpottyFlyDownloader(
     /** Fetches a list's songs afresh, for instance after choosing better quality. */
     suspend fun redownload(list: SpottyFlyListId) {
         // Never delete what can't be replaced.
-        if (!canFetchNow()) return
+        if (!canFetchNow() || ports.full()) return
         val marked = _lists.value.firstOrNull { it.list == list } ?: return
         turnOff(list)
         turnOn(list, marked.tracks, marked.title, marked.image)
@@ -340,8 +344,10 @@ class SpottyFlyDownloader(
             val waiting = when {
                 !online -> SpottyFlyWait.Connection
                 ports.isMetered() && !ports.allowMobileData.value -> SpottyFlyWait.Wifi
+                ports.full() -> SpottyFlyWait.Space
                 else -> SpottyFlyWait.None
             }
+            if (waiting != SpottyFlyWait.Space) ports.resume()
             val ids = wanted.mapTo(HashSet()) { it.id }
             noticeSources()
             settle(ids, online)
@@ -351,7 +357,9 @@ class SpottyFlyDownloader(
                 id in expected && id !in saved && failures.songs[id]?.let { it.rounds > 0 && !it.leftOut } == true
             }
             fun lost(id: String) = givenUpOn(id) && id !in awaited
-            if (waiting != SpottyFlyWait.None) {
+            if (waiting == SpottyFlyWait.Space) {
+                // What is on its way may finish; nothing more is started.
+            } else if (waiting != SpottyFlyWait.None) {
                 // Stop what is running rather than let it carry on over mobile data.
                 items.filter { it.track?.id in requested && it.isWaiting() }.forEach { ports.cancel(it.id) }
                 requested.clear()
@@ -388,14 +396,16 @@ class SpottyFlyDownloader(
             showProgress(
                 ids, saved = wanted.count { it.id in saved }, total = wanted.count { it.id in saved || it.id !in out },
                 left = if (waiting == SpottyFlyWait.None) coming.count { it !in awaited } else 0,
+                held = waiting == SpottyFlyWait.Space,
             )
         }
     }
 
     /** One notification for everything on its way: switched-on lists and songs picked one at a time. */
-    private fun showProgress(listed: Set<String>, saved: Int, total: Int, left: Int) {
+    private fun showProgress(listed: Set<String>, saved: Int, total: Int, left: Int, held: Boolean) {
         val others = items.filter { it.track?.id !in listed }
-        val busy = others.filter { it.isWaiting() }
+        // One held back for want of room isn't work going on.
+        val busy = others.filter { it.isWaiting() && !(held && it.status == DownloadStatus.Queued) }
         if (busy.isEmpty()) singles.clear() else singles += busy.map { it.id }
         if (left == 0 && busy.isEmpty()) {
             ports.showWork(0, null)

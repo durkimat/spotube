@@ -111,14 +111,22 @@ private fun unwrapAac(input: String, output: String): Boolean = withAudio(input)
 }
 
 /** Decodes to 16-bit sound, handing each piece to [piece] with its rate and channels. */
-private fun decode(input: String, piece: (ByteArray, rate: Int, channels: Int) -> Unit) = withAudio(input) { extractor, format ->
+private fun decode(input: String, piece: (ByteArray, rate: Int, channels: Int) -> Unit) =
+    withAudio(input) { extractor, format -> decodeSong(extractor, format, piece) }
+
+/** The same for a file already open at its audio. */
+internal fun decodeSong(extractor: MediaExtractor, format: MediaFormat, piece: (ByteArray, rate: Int, channels: Int) -> Unit) {
     val codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
     try {
         codec.configure(format, null, null, 0)
         codec.start()
         var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
         var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-        var floats = false
+        fun encodingOf(of: MediaFormat) =
+            if (of.containsKey(MediaFormat.KEY_PCM_ENCODING)) of.getInteger(MediaFormat.KEY_PCM_ENCODING)
+            else AudioFormat.ENCODING_PCM_16BIT
+        // A WAV file's own samples come through as they are, so may be wider than 16 bits.
+        var encoding = encodingOf(format)
         var fed = false
         val info = MediaCodec.BufferInfo()
         while (true) {
@@ -140,21 +148,13 @@ private fun decode(input: String, piece: (ByteArray, rate: Int, channels: Int) -
                 val now = codec.outputFormat
                 rate = now.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                 channels = now.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                floats = now.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
-                    now.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
+                encoding = encodingOf(now)
             } else if (slot >= 0) {
                 val data = codec.getOutputBuffer(slot)!!
                 data.position(info.offset)
                 data.limit(info.offset + info.size)
                 data.order(ByteOrder.nativeOrder())
-                val bytes = if (floats) {
-                    val all = data.asFloatBuffer()
-                    val out = ByteBuffer.allocate(all.remaining() * 2).order(ByteOrder.LITTLE_ENDIAN)
-                    while (all.hasRemaining()) out.putShort((all.get().coerceIn(-1f, 1f) * 32767).toInt().toShort())
-                    out.array()
-                } else {
-                    ByteArray(data.remaining()).also { data.get(it) }
-                }
+                val bytes = to16Bit(data, encoding)
                 codec.releaseOutputBuffer(slot, false)
                 if (bytes.isNotEmpty()) piece(bytes, rate, channels)
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
@@ -163,6 +163,30 @@ private fun decode(input: String, piece: (ByteArray, rate: Int, channels: Int) -
     } finally {
         codec.release()
     }
+}
+
+/** [data] as 16-bit little-endian samples, whatever it came as. */
+private fun to16Bit(data: ByteBuffer, encoding: Int): ByteArray {
+    if (encoding == AudioFormat.ENCODING_PCM_16BIT) return ByteArray(data.remaining()).also { data.get(it) }
+    // The wider whole-number forms keep their two most telling bytes last.
+    val width = when (encoding) {
+        AudioFormat.ENCODING_PCM_FLOAT, AudioFormat.ENCODING_PCM_32BIT -> 4
+        AudioFormat.ENCODING_PCM_24BIT_PACKED -> 3
+        else -> error("Sound of a kind not handled: $encoding")
+    }
+    val out = ByteBuffer.allocate(data.remaining() / width * 2).order(ByteOrder.LITTLE_ENDIAN)
+    if (encoding == AudioFormat.ENCODING_PCM_FLOAT) {
+        val all = data.asFloatBuffer()
+        while (all.hasRemaining()) out.putShort((all.get().coerceIn(-1f, 1f) * 32767).toInt().toShort())
+    } else {
+        var at = data.position() + width - 2
+        while (at + 1 < data.limit()) {
+            out.put(data.get(at))
+            out.put(data.get(at + 1))
+            at += width
+        }
+    }
+    return out.array()
 }
 
 private fun writeWav(input: String, output: String) {

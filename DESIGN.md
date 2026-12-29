@@ -172,7 +172,24 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
 - Get HolyArrs copy does it by hand for a song, album or playlist, and may ask HolyArrs for what it lacks. A playlist
   asks for more albums only this way, after saying how many.
 - On playlist and album pages the rarely used actions (Edit, Remove download, Get HolyArrs copy) are behind a ···.
-- FLAC is kept as FLAC. Parked for next: managing storage, going back to smaller copies, converting or compressing.
+- A lossless copy that would be converted on arrival counts only for what it becomes (320 or 128 kbps). A converted
+  file can be fetched again as it was once download quality is Lossless.
+
+## Download quality and space
+
+- Download quality is Data saver (128), High (320 kbps, the usual) or Lossless. 320 so that a 320 kbps library is
+  never made smaller. These are rules for downloads only: listening has its own settings, and podcasts, audiobooks
+  and the listener's own files are never converted.
+- Below Lossless, one three-way choice says what to do with a song that only comes in lossless, from any source:
+  convert it on the phone (the usual), keep it lossless, or don't take it from there. It is judged on the file that
+  arrives, not on what the source says. Only lossless files are ever converted, to AAC (M4A). A conversion that fails
+  keeps the original, and the original goes only once the new file is saved.
+- A ready copy of the right size is preferred to converting one from the same source.
+- Lossless downloads already there are converted only when the listener presses the button, which says how many and
+  what it frees, and asks first.
+- Downloads may take up to the listener's limit (none by default) and never the last 1 GB of the phone. Beyond that
+  new downloads wait, with a short line saying so. Nothing is ever deleted to make room.
+- Don't repeat a setting's chosen value on its row.
 
 ## Downloads and offline
 

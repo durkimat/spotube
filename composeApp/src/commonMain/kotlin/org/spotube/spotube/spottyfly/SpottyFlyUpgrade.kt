@@ -41,16 +41,33 @@ internal interface SpottyFlyUpgradePorts {
     /** Songs the player has open, whose files must stay as they are. */
     fun inUse(): Set<String>
     fun freeBytes(location: String): Long?
-    /** Downloads are set to Data saver, so nothing is made larger without being asked for. */
-    fun savingData(): Boolean
-    /** Swaps the download for [owned], keeping the old file unless all of the new one arrives. */
-    suspend fun replace(track: MetadataTrack, have: DownloadedTrack, owned: SpottyFlyOwnedSong, mayPlace: () -> Boolean): Boolean
+    /** The quality downloads are set to. */
+    fun level(): SpottyFlyLevel
+    /** What is done with songs that only come in lossless. */
+    fun lossless(): SpottyFlyLossless
+    /** Downloads have no more room. */
+    suspend fun full(): Boolean
+    /**
+     * Swaps the download for [owned], keeping the old file unless all of the new one arrives.
+     * The size of the new file, or null if it was left as it was.
+     */
+    suspend fun replace(track: MetadataTrack, have: DownloadedTrack, owned: SpottyFlyOwnedSong, mayPlace: () -> Boolean): Long?
+    /** Whether the downloaded file is stored without loss. */
+    fun isLossless(have: DownloadedTrack, durationMs: Long): Boolean
+    /** Swaps the download for a copy of itself at [bitrate]. False if it was left as it was. */
+    suspend fun convert(track: MetadataTrack, have: DownloadedTrack, bitrate: Int, mayPlace: () -> Boolean): Boolean
     /** Asks HolyArrs for the album the song is on. */
     suspend fun wish(track: MetadataTrack)
 }
 
 /** What has been done, for Library > HolyArrs. */
 internal data class SpottyFlyUpgradeState(val replaced: Int = 0, val extraBytes: Long = 0, val lowSpace: Boolean = false)
+
+/** The lossless downloads that could be made smaller. */
+internal class SpottyFlyConvertible(val tracks: List<MetadataTrack>, val frees: Long, val bitrate: Int)
+
+/** How far making them smaller has got. */
+internal data class SpottyFlyConverting(val done: Int, val total: Int, val running: Boolean, val left: Int = 0)
 
 /** What asking for HolyArrs copies of some songs would do. */
 internal class SpottyFlyUpgradeLook(
@@ -69,16 +86,33 @@ internal class SpottyFlyUpgradeLook(
 
 /**
  * Whether HolyArrs' copy is clearly the better one, and so worth the space: lossless in place of
- * lossy, or half as much again in bit rate. A little better isn't worth fetching again.
+ * lossy, or half as much again in bit rate. A little better isn't worth fetching again. A lossless
+ * copy that would be converted on arrival is judged on what it would become.
  */
-internal fun spottyFlyIsBetter(have: DownloadedTrack, owned: SpottyFlyOwnedSong, durationMs: Long): Boolean {
+internal fun spottyFlyIsBetter(
+    have: DownloadedTrack,
+    owned: SpottyFlyOwnedSong,
+    durationMs: Long,
+    level: SpottyFlyLevel = SpottyFlyLevel.High,
+    choice: SpottyFlyLossless = SpottyFlyLossless.Convert,
+): Boolean {
     if (owned.bytes <= 0 || owned.bytes == have.sizeBytes) return false
     val old = spottyFlyFileCopy(have.contentType, have.sizeBytes, durationMs)
-    if (old.codec == "flac" || old.codec == "wav") return false
-    if (owned.copy.codec == "flac" || owned.copy.codec == "wav") return true
+    if (old.isLossless) return false
+    val bitrate = level.bitrate
+    if (owned.copy.isLossless && bitrate == null) return true
+    // One already converted would only come out the same again.
+    if (owned.copy.isLossless && (have.converted || choice != SpottyFlyLossless.Convert)) return false
     val was = old.kbps ?: return false
-    val now = owned.copy.kbps ?: return false
+    val now = (if (owned.copy.isLossless) bitrate!! / 1_000 else owned.copy.kbps) ?: return false
     return now * 2 >= was * 3
+}
+
+/** About how large the download of [owned] will end up. */
+internal fun spottyFlyExpectedBytes(owned: SpottyFlyOwnedSong, durationMs: Long, level: SpottyFlyLevel): Long {
+    val bitrate = level.bitrate
+    return if (owned.copy.isLossless && bitrate != null && durationMs > 0) durationMs * bitrate / 8_000
+    else owned.bytes
 }
 
 @Serializable
@@ -89,8 +123,6 @@ private data class Upgrades(
     val wanted: Set<String> = emptySet(),
 )
 
-/** Room left on the phone below which nothing is replaced by something larger. */
-private const val SPARE_BYTES = 1_000_000_000L
 private const val SETTLE_MILLIS = 5_000L
 private const val AGAIN_MILLIS = 6 * 60 * 60_000L
 
@@ -165,19 +197,19 @@ internal class SpottyFlyUpgrader(
                 if (!ports.holyReady() || !ports.mayRun()) return
                 val asked = id in held.wanted
                 if (!asked && !byItself()) continue
-                if (ports.source(id) == HOLYARRS_ID) {
+                if (kotlinx.atomicfu.locks.synchronized(lock) { id in seen } || id in ports.inUse()) continue
+                val have = ports.have(track) ?: continue
+                if (ports.source(id) == HOLYARRS_ID && !mayFetchOriginal(have)) {
                     if (asked) change { it.copy(wanted = it.wanted - id) }
                     continue
                 }
-                if (kotlinx.atomicfu.locks.synchronized(lock) { id in seen } || id in ports.inUse()) continue
-                val have = ports.have(track) ?: continue
                 val owned = ports.owned(track)
                 if (owned == null) {
                     if (!ports.holyReady()) return
                     looked(id)
                     continue
                 }
-                if (!spottyFlyIsBetter(have, owned, track.durationMs)) {
+                if (!spottyFlyIsBetter(have, owned, track.durationMs, ports.level(), ports.lossless())) {
                     looked(id)
                     if (asked) change { it.copy(wanted = it.wanted - id) }
                     continue
@@ -189,11 +221,13 @@ internal class SpottyFlyUpgrader(
                     return
                 }
                 lowSpace = false
+                if (ports.full()) return
                 // Looked at again at once: the song may have been started, or removed, while its copy came.
                 val mayPlace = { id !in ports.inUse() && ports.downloads().any { it.id == id } && ports.mayRun() }
-                if (ports.replace(track, have, owned, mayPlace)) {
+                val size = ports.replace(track, have, owned, mayPlace)
+                if (size != null) {
                     change {
-                        it.copy(replaced = it.replaced + (id to owned.bytes - have.sizeBytes), wanted = it.wanted - id)
+                        it.copy(replaced = it.replaced + (id to size - have.sizeBytes), wanted = it.wanted - id)
                     }
                 } else if (id !in ports.inUse()) looked(id)
             }
@@ -211,13 +245,13 @@ internal class SpottyFlyUpgrader(
         val missing = ArrayList<MetadataTrack>()
         var extra = 0L
         for (track in tracks.distinctBy { it.id }) {
-            if (ports.source(track.id) == HOLYARRS_ID) continue
             val have = ports.have(track) ?: continue
+            if (ports.source(track.id) == HOLYARRS_ID && !mayFetchOriginal(have)) continue
             val owned = ports.owned(track)
             if (owned == null) missing += track
-            else if (spottyFlyIsBetter(have, owned, track.durationMs)) {
+            else if (spottyFlyIsBetter(have, owned, track.durationMs, ports.level(), ports.lossless())) {
                 better += track
-                extra += owned.bytes - have.sizeBytes
+                extra += spottyFlyExpectedBytes(owned, track.durationMs, ports.level()) - have.sizeBytes
             }
         }
         return SpottyFlyUpgradeLook(better, missing, extra.coerceAtLeast(0))
@@ -226,7 +260,54 @@ internal class SpottyFlyUpgrader(
     fun mayRunNow() = ports.mayRun()
 
     /** Whether better copies are taken without being asked for. */
-    fun byItself() = automatic.value && !ports.savingData()
+    fun byItself() = automatic.value && ports.level() != SpottyFlyLevel.DataSaver
+
+    /** A converted file may be fetched again as it was, once Lossless is asked for. */
+    private fun mayFetchOriginal(have: DownloadedTrack) = have.converted && ports.level() == SpottyFlyLevel.Lossless
+
+    /** Every lossless download there is, unless downloads are meant to be lossless. */
+    suspend fun convertible(): SpottyFlyConvertible? {
+        val bitrate = ports.level().bitrate ?: return null
+        val files = HashSet<String>()
+        val tracks = ArrayList<MetadataTrack>()
+        var frees = 0L
+        for (track in ports.downloads()) {
+            val have = ports.have(track) ?: continue
+            if (!ports.isLossless(have, track.durationMs) || !files.add(have.location)) continue
+            tracks += track
+            // With no length there is no telling what it will come to.
+            if (track.durationMs > 0) frees += (have.sizeBytes - track.durationMs * bitrate / 8_000).coerceAtLeast(0)
+        }
+        return SpottyFlyConvertible(tracks, frees, bitrate)
+    }
+
+    private val _converting = MutableStateFlow<SpottyFlyConverting?>(null)
+
+    /** Null until making downloads smaller has been asked for. */
+    val converting: StateFlow<SpottyFlyConverting?> = _converting.asStateFlow()
+
+    /** Makes [songs] smaller, carrying on whatever becomes of the screen that asked for it. */
+    fun launchConvert(songs: SpottyFlyConvertible) {
+        if (_converting.value?.running == true) return
+        _converting.value = SpottyFlyConverting(0, songs.tracks.size, true)
+        scope.launch { convert(songs) }
+    }
+
+    /** One at a time, and never while a download is being swapped for another. */
+    suspend fun convert(songs: SpottyFlyConvertible): Unit = passing.withLock {
+        var left = 0
+        try {
+            songs.tracks.forEachIndexed { at, track ->
+                _converting.value = SpottyFlyConverting(at, songs.tracks.size, true)
+                val have = ports.have(track) ?: return@forEachIndexed
+                if (!ports.isLossless(have, track.durationMs)) return@forEachIndexed
+                val mayPlace = { track.id !in ports.inUse() && ports.downloads().any { it.id == track.id } }
+                if (!mayPlace() || !ports.convert(track, have, songs.bitrate, mayPlace)) left++
+            }
+        } finally {
+            _converting.value = SpottyFlyConverting(songs.tracks.size, songs.tracks.size, false, left)
+        }
+    }
 
     /** [take], carried through whatever becomes of the screen that asked for it. */
     fun launchTake(look: SpottyFlyUpgradeLook) {

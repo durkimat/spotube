@@ -308,9 +308,12 @@ val sharedModules = module {
             downloadFolder = { settings.userSettings.value.downloadFolderPath(paths) })
     }
     single {
-        DownloadManager(get(), get(), get(), get(), get()) {
-            get<LocalMediaLibraryCoordinator>().scheduleRefresh(reason = "download_completed")
-        }
+        DownloadManager(
+            get(), get(), get(), get(), get(),
+            onDownloadSaved = { get<LocalMediaLibraryCoordinator>().scheduleRefresh(reason = "download_completed") },
+            shrink = getOrNull(),
+            mayStart = { getOrNull<org.spotube.spotube.spottyfly.SpottyFlySpace>()?.check() == null },
+        )
     }
     viewModelOf(::DownloadsViewModel)
 

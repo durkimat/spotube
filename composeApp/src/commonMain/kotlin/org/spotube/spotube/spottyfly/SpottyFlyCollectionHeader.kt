@@ -294,6 +294,7 @@ private fun DownloadStatusLine(progress: SpottyFlyListProgress, onRetry: () -> U
         settled && failed == 0 -> stringResource(Res.string.spottyfly_download_left_out, done, total, leftOut)
         waiting == SpottyFlyWait.Wifi -> stringResource(Res.string.spottyfly_waiting_wifi, done, total)
         waiting == SpottyFlyWait.Connection -> stringResource(Res.string.spottyfly_waiting_connection, done, total)
+        waiting == SpottyFlyWait.Space -> stringResource(Res.string.spottyfly_waiting_space, done, total)
         settled -> stringResource(Res.string.spottyfly_download_failed, done, total)
         else -> stringResource(Res.string.spottyfly_downloading_count, done, total)
     }

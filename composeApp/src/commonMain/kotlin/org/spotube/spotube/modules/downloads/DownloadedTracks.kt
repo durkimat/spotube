@@ -34,6 +34,7 @@ import kotlinx.io.buffered
 import kotlinx.io.readAtMostTo
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.time.Clock
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
@@ -48,7 +49,9 @@ data class DownloadedTrack(
     /** A filesystem path, or a `content://` URI for a user-picked Android folder. */
     val location: String,
     val sizeBytes: Long,
-    val contentType: String
+    val contentType: String,
+    /** SpottyFly: made smaller from a lossless file, so a lossless copy may be fetched again. */
+    val converted: Boolean = false,
 ) {
     /** Writes [length] bytes starting at [start] to [channel]. */
     suspend fun copyTo(channel: ByteWriteChannel, start: Long, length: Long) {
@@ -71,7 +74,12 @@ data class DownloadedTrack(
 }
 
 @Serializable
-private data class DownloadRecord(val location: String, val sizeBytes: Long, val contentType: String)
+private data class DownloadRecord(
+    val location: String,
+    val sizeBytes: Long,
+    val contentType: String,
+    val converted: Boolean = false,
+)
 
 /**
  * Remembers which file holds each downloaded track, across restarts, so playback can use it
@@ -91,7 +99,7 @@ class DownloadedTracks(
     private var records: Map<String, DownloadRecord>? = null
 
     /** Call once a download for [trackId] has been written to [location]. */
-    suspend fun record(trackId: String, location: String, contentType: String) = locked {
+    suspend fun record(trackId: String, location: String, contentType: String, converted: Boolean = false) = locked {
         val size = sizeOf(location)
         if (size == null || size <= 0) {
             logger.w { "Not indexing $trackId: $location is missing or empty" }
@@ -99,18 +107,24 @@ class DownloadedTracks(
         }
         // The same song on two releases shares one file, so earlier records for it stay. One whose
         // file has since been overwritten by something else no longer matches on size.
-        save(load() + (trackId to DownloadRecord(location, size, contentType)))
+        save(load() + (trackId to DownloadRecord(location, size, contentType, converted)))
     }
 
     /**
      * SpottyFly: the file at [from] has been replaced by the one at [to]. Returns every track it
      * now serves, [trackId] among them, or none if the new file can't be read.
      */
-    suspend fun moved(trackId: String, from: String, to: String, contentType: String): Set<String> = locked {
+    suspend fun moved(
+        trackId: String,
+        from: String,
+        to: String,
+        contentType: String,
+        converted: Boolean = false,
+    ): Set<String> = locked {
         val size = sizeOf(to)?.takeIf { it > 0 } ?: return@locked emptySet()
         val records = load()
         val ids = records.filterValues { it.location == from }.keys + trackId
-        save(records + ids.associateWith { DownloadRecord(to, size, contentType) })
+        save(records + ids.associateWith { DownloadRecord(to, size, contentType, converted) })
         ids
     }
 
@@ -121,12 +135,24 @@ class DownloadedTracks(
     suspend fun find(trackId: String, track: MetadataTrack? = null): DownloadedTrack? = locked {
         val record = load()[trackId]
         if (record != null && sizeOf(record.location) == record.sizeBytes) {
-            return@locked DownloadedTrack(record.location, record.sizeBytes, record.contentType)
+            return@locked DownloadedTrack(record.location, record.sizeBytes, record.contentType, record.converted)
         }
         val found = track?.let(::findByFileName) ?: return@locked null
         save(load() + (trackId to DownloadRecord(found.location, found.sizeBytes, found.contentType)))
         found
     }
+
+    /** SpottyFly: the space the downloads that are still there take, a shared file counted once. */
+    suspend fun totalBytes(): Long = locked {
+        val now = Clock.System.now().toEpochMilliseconds()
+        // Looking at every file takes a while, so the answer is kept until something is saved here.
+        total?.takeIf { now - it.second < TOTAL_KEPT_MILLIS }?.first
+            ?: load().values.distinctBy { it.location }
+                .sumOf { record -> record.sizeBytes.takeIf { sizeOf(record.location) == it } ?: 0L }
+                .also { total = it to now }
+    }
+
+    private var total: Pair<Long, Long>? = null
 
     private fun findByFileName(track: MetadataTrack): DownloadedTrack? {
         val folder = downloadFolder()
@@ -172,6 +198,7 @@ class DownloadedTracks(
 
     private fun save(updated: Map<String, DownloadRecord>) {
         records = updated
+        total = null
         try {
             indexFile.parent?.let { fileSystem.createDirectories(it) }
             val staged = "$indexFile.tmp".toPath()
@@ -184,6 +211,8 @@ class DownloadedTracks(
         }
     }
 }
+
+private const val TOTAL_KEPT_MILLIS = 30_000L
 
 private val AUDIO_EXTENSIONS = listOf("m4a", "webm", "mp3", "opus", "ogg", "flac", "mp4", "aac", "wav", "ts")
 

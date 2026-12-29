@@ -98,6 +98,9 @@ class SpottyFlySources(
 
     fun level(download: Boolean) = levelFor(download)
 
+    /** What downloads do about songs that only come in lossless. Set by whoever builds this. */
+    var lossless: () -> SpottyFlyLossless = { SpottyFlyLossless.Convert }
+
     /** The sources that are switched on, in order. The one picked on the plugins page leads. */
     suspend fun candidates(trackId: String, main: PluginService): List<SpottyFlySupplier> {
         if (kotlinx.atomicfu.locks.synchronized(lock) { trackId in pinned }) {
@@ -294,6 +297,12 @@ class SpottyFlySources(
     val kept: MutableStateFlow<Map<String, SpottyFlyCopy>> by lazy { MutableStateFlow(readCopies(keptFile)) }
 
     fun keeping(trackId: String, copy: SpottyFlyCopy) = note(kept, keptFile, trackId, copy, 20_000)
+
+    /** The download of [trackId] is now an AAC file at [bitrate], still from the same source. */
+    fun converted(trackId: String, bitrate: Int?) {
+        val copy = kept.value[trackId] ?: return
+        keeping(trackId, copy.copy(codec = "aac", kbps = bitrate?.div(1_000)))
+    }
 
     private fun readCopies(file: Path?): Map<String, SpottyFlyCopy> = lines(file).mapNotNull { line ->
         val parts = line.split(' ')

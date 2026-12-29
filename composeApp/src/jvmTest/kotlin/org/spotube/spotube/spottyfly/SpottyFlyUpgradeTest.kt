@@ -47,22 +47,36 @@ private class Phone : SpottyFlyUpgradePorts {
     val wished = ArrayList<String>()
 
     override fun downloads() = songs
-    override suspend fun have(track: MetadataTrack) = file(128)
+    override suspend fun have(track: MetadataTrack) = files[track.id] ?: file(128)
     override fun source(trackId: String) = sources[trackId]
     override suspend fun owned(track: MetadataTrack) = held[track.id]
     override fun holyReady() = ready
     override fun mayRun() = unmetered
     override fun inUse() = playing
     override fun freeBytes(location: String) = free
-    var saving = false
-    override fun savingData() = saving
+    var quality = SpottyFlyLevel.High
+    var rule = SpottyFlyLossless.Convert
+    var noRoom = false
+    var files = mutableMapOf<String, DownloadedTrack>()
+    val converted = ArrayList<String>()
+    override fun level() = quality
+    override fun lossless() = rule
+    override suspend fun full() = noRoom
+    override fun isLossless(have: DownloadedTrack, durationMs: Long) = have.contentType == "audio/flac"
+    override suspend fun convert(
+        track: MetadataTrack, have: DownloadedTrack, bitrate: Int, mayPlace: () -> Boolean,
+    ): Boolean {
+        converted += track.id
+        files[track.id] = DownloadedTrack("/music/${track.id}.m4a", bitrate / 8L * MINUTES / 1000, "audio/mp4", true)
+        return true
+    }
     override suspend fun replace(
         track: MetadataTrack, have: DownloadedTrack, owned: SpottyFlyOwnedSong, mayPlace: () -> Boolean,
-    ): Boolean {
-        if (!mayPlace()) return false
+    ): Long? {
+        if (!mayPlace()) return null
         replaced += track.id
         sources[track.id] = HOLYARRS_ID
-        return true
+        return spottyFlyExpectedBytes(owned, track.durationMs, quality)
     }
 
     override suspend fun wish(track: MetadataTrack) {
@@ -80,7 +94,7 @@ class SpottyFlyUpgradeTest {
     @Test
     fun onlyAClearlyBetterCopyCounts() {
         assertTrue(spottyFlyIsBetter(file(128), owned(320), MINUTES))
-        assertTrue(spottyFlyIsBetter(file(320, "audio/mpeg"), owned(900, "flac"), MINUTES))
+        assertTrue(spottyFlyIsBetter(file(320, "audio/mpeg"), owned(900, "flac"), MINUTES, SpottyFlyLevel.Lossless))
         assertFalse(spottyFlyIsBetter(file(256), owned(320), MINUTES))
         assertFalse(spottyFlyIsBetter(file(900, "audio/flac"), owned(1000, "flac"), MINUTES))
         assertFalse(spottyFlyIsBetter(file(128), owned(96), MINUTES))
@@ -94,7 +108,8 @@ class SpottyFlyUpgradeTest {
         upgrader.pass()
         assertEquals(listOf("one", "two"), phone.replaced)
         assertEquals(2, upgrader.state.value.replaced)
-        assertEquals(2 * (900 - 128) * MINUTES / 8, upgrader.state.value.extraBytes)
+        // Converted on arrival, so it costs what a 320 kbps file does.
+        assertEquals(2 * (320 - 128) * MINUTES / 8, upgrader.state.value.extraBytes)
         // Kept for after a restart.
         assertEquals(2, upgrader().state.value.replaced)
     }
@@ -129,7 +144,7 @@ class SpottyFlyUpgradeTest {
 
     @Test
     fun dataSaverDownloadsAreNotMadeLargerByThemselves() = runTest {
-        phone.saving = true
+        phone.quality = SpottyFlyLevel.DataSaver
         upgrader().pass()
         assertTrue(phone.replaced.isEmpty())
     }
@@ -155,5 +170,51 @@ class SpottyFlyUpgradeTest {
         upgrader.take(SpottyFlyUpgradeLook(emptyList(), listOf(song("two"))))
         upgrader.pass()
         assertEquals("two", phone.replaced.last())
+    }
+
+    @Test
+    fun aLosslessCopyIsJudgedOnWhatItWouldBecome() {
+        val flac = owned(900, "flac")
+        fun better(kbps: Int, level: SpottyFlyLevel, choice: SpottyFlyLossless = SpottyFlyLossless.Convert) =
+            spottyFlyIsBetter(file(kbps), flac, MINUTES, level, choice)
+        assertTrue(better(128, SpottyFlyLevel.High))
+        assertFalse(better(256, SpottyFlyLevel.High))
+        assertTrue(better(256, SpottyFlyLevel.Lossless))
+        assertFalse(better(128, SpottyFlyLevel.High, SpottyFlyLossless.Keep))
+        assertFalse(better(128, SpottyFlyLevel.High, SpottyFlyLossless.Skip))
+        assertTrue(better(128, SpottyFlyLevel.Lossless, SpottyFlyLossless.Skip))
+    }
+
+    @Test
+    fun aConvertedFileIsFetchedAgainOnceLosslessIsWanted() = runTest {
+        phone.songs = listOf(song("one"))
+        phone.sources["one"] = HOLYARRS_ID
+        phone.files["one"] = DownloadedTrack("/music/a.m4a", 320 * MINUTES / 8, "audio/mp4", true)
+        upgrader().pass()
+        assertTrue(phone.replaced.isEmpty())
+        phone.quality = SpottyFlyLevel.Lossless
+        upgrader().pass()
+        assertEquals(listOf("one"), phone.replaced)
+    }
+
+    @Test
+    fun nothingIsSwappedWithNoRoom() = runTest {
+        phone.noRoom = true
+        upgrader().pass()
+        assertTrue(phone.replaced.isEmpty())
+    }
+
+    @Test
+    fun theLosslessDownloadsCanBeMadeSmaller() = runTest {
+        phone.files["one"] = file(900, "audio/flac")
+        val upgrader = upgrader()
+        val found = upgrader.convertible()!!
+        assertEquals(listOf("one"), found.tracks.map { it.id })
+        assertEquals((900 - 320) * MINUTES / 8, found.frees)
+        upgrader.convert(found)
+        assertEquals(listOf("one"), phone.converted)
+        assertEquals(0, upgrader.converting.value?.left)
+        phone.quality = SpottyFlyLevel.Lossless
+        assertEquals(null, upgrader.convertible())
     }
 }

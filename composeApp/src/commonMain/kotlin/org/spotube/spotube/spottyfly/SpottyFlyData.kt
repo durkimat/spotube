@@ -43,7 +43,7 @@ internal fun LazyListScope.spottyFlyDataSection(settings: UserSettings, settings
             UsageRow(stringResource(Res.string.spottyfly_data_downloaded), folder)
         }, {
             UsageRow(stringResource(Res.string.spottyfly_data_episodes), koinInject<SpottyFlyEpisodes>().folder.toString())
-        }, {
+        }, { SpottyFlySpaceRow() }, {
             val prefs: SpottyFlyPrefs = koinInject()
             val mobile by prefs.mobileDownloads.collectAsState()
             SwitchSettingCard(
@@ -52,9 +52,12 @@ internal fun LazyListScope.spottyFlyDataSection(settings: UserSettings, settings
                 checked = mobile,
                 onCheckedChange = prefs::setMobileDownloads,
             )
-        }, { QualityChoice(2, stringResource(Res.string.spottyfly_quality_downloads)) })
+        })
     )
     downloadsSection(settings, settingsViewModel, includeHeader = false)
+
+    settingsSectionHeader(Res.string.spottyfly_quality_section)
+    settingsSectionCard(items = listOf({ SpottyFlyQualityRows() }))
 
     settingsSectionHeader(Res.string.spottyfly_data_cache)
     settingsSectionCard(

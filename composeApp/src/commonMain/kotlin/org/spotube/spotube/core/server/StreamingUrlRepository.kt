@@ -23,6 +23,7 @@ import org.spotube.spotube.spottyfly.SpottyFlyOffer
 import org.spotube.spotube.spottyfly.spottyFlyPick
 import io.github.reactivecircus.cache4k.Cache
 import org.spotube.spotube.core.diagnostics.Breadcrumbs
+import org.spotube.spotube.spottyfly.isLossless
 import org.spotube.plugin_interfaces.plugin_apis.audio.AudioSource
 import org.spotube.plugin_interfaces.plugin_apis.audio.AudioFormat
 import org.spotube.plugin_interfaces.plugin_apis.audio.AudioQuality
@@ -189,6 +190,8 @@ class StreamingUrlRepository(
         val trackId = track.id
         val settings = settingsRepository.userSettings.value
         val level = sources.level(download = request != null)
+        // Only downloads have rules about lossless files.
+        val lossless = if (request?.keep == true) sources.lossless() else null
         val format = request?.format ?: settings.streamingMusicFormat
         val candidates = sources.candidates(trackId, main)
         if (request == null && !forceRefresh) {
@@ -206,7 +209,7 @@ class StreamingUrlRepository(
             else -> GRACE_MILLIS
         }
         val offer = sources.choose(trackId, level, candidates, grace, { found: Found -> found.willDo }) { supplier ->
-            val plugin = supplier.plugin ?: return@choose askOwned(sources, track, level, request)
+            val plugin = supplier.plugin ?: return@choose askOwned(sources, track, level, lossless, request)
             var chosen: Triple<AudioSource.Streamed, AudioStream, org.spotube.spotube.spottyfly.SpottyFlyRank>? = null
             var answered = false
             // An error is not the same as not having the song.
@@ -236,9 +239,9 @@ class StreamingUrlRepository(
                             // A whole file is the surer thing, so pieces only where they are better.
                             val whole = spottyFlyPick(
                                 streams.filter { request?.pieces != true || it.protocol == StreamProtocol.PROGRESSIVE },
-                                level, request?.format?.container,
+                                level, request?.format?.container, lossless,
                             )
-                            val any = spottyFlyPick(streams, level, request?.format?.container)
+                            val any = spottyFlyPick(streams, level, request?.format?.container, lossless)
                             val picked = whole?.takeIf { any == null || it.second.tier <= any.second.tier } ?: any
                             logger.i {
                                 "[Resolve $trackId] ${plugin.pluginId} ($origin) offers for $level: " +
@@ -291,6 +294,7 @@ class StreamingUrlRepository(
         sources: SpottyFlySources,
         track: MetadataTrack,
         level: org.spotube.spotube.spottyfly.SpottyFlyLevel,
+        lossless: org.spotube.spotube.spottyfly.SpottyFlyLossless?,
         request: StreamRequest?
     ): SpottyFlyOffer<Found>? {
         val find = owned ?: return null
@@ -312,7 +316,10 @@ class StreamingUrlRepository(
             }
         )
         if (song == null || request?.containers?.contains(song.container) == false) return null
-        val rank = org.spotube.spotube.spottyfly.spottyFlyOwnRank(song.copy, level)
+        if (lossless == org.spotube.spotube.spottyfly.SpottyFlyLossless.Skip &&
+            level != org.spotube.spotube.spottyfly.SpottyFlyLevel.Lossless && song.copy.isLossless
+        ) return null
+        val rank = org.spotube.spotube.spottyfly.spottyFlyOwnRank(song.copy, level, lossless)
         logger.i { "[Resolve ${track.id}] HolyArrs has it: ${song.copy.codec} ${song.copy.kbps ?: "lossless"} tier=${rank.tier}" }
         val info = StreamInfo(song.url, StreamProtocol.PROGRESSIVE, song.copy.codec ?: song.container, song.container)
         // One too big for Data saver waits until the others have all had their say.
@@ -360,6 +367,11 @@ class StreamingUrlRepository(
         chosen?.let { return it.toCopy(plugin.pluginId) }
         if (broke) error("${plugin.pluginId} could not be asked")
         return null
+    }
+
+    /** SpottyFly: the download of [trackId] was made smaller, to AAC at [bitrate]. */
+    fun convertedDownload(trackId: String, bitrate: Int?) {
+        sources?.converted(trackId, bitrate)
     }
 
     /** SpottyFly: the song is being read from the phone's own download. */

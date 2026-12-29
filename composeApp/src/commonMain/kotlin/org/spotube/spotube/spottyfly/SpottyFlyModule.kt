@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.modules.settings.downloadFolderPath
+import org.spotube.spotube.modules.downloads.DownloadedTracks
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.spotube.spotube.modules.search.SearchRepository
@@ -105,6 +107,22 @@ val spottyFlyModule = module {
         )
     }
     single { SpottyFlyPrefs("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
+    single {
+        val prefs = get<SpottyFlyPrefs>()
+        val device = getOrNull<SpottyFlyDevice>()
+        val files = get<DownloadedTracks>()
+        val settings = get<SettingsRepository>()
+        val paths = get<Paths>()
+        SpottyFlySpace(
+            limit = { prefs.downloadSpace.value },
+            used = files::totalBytes,
+            free = { device?.freeBytes(settings.userSettings.value.downloadFolderPath(paths)) },
+        )
+    }
+    single {
+        val prefs = get<SpottyFlyPrefs>()
+        SpottyFlyShrink(getOrNull<SpottyFlyConverter>(), { prefs.levels.value[2] }, { prefs.lossless.value })
+    }
     single(createdAtStart = true) {
         val dir = "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -143,6 +161,7 @@ val spottyFlyModule = module {
             it.start(
                 changes = listOf(index.tracks, get<AudioPlayerQueue>().currentQueueEntryFlow),
                 again = listOf(
+                    prefs.levels.map { it[2] }.distinctUntilChanged(), prefs.lossless, prefs.downloadSpace,
                     prefs.holyUpgrades, holyArrs.reachable, get<NetworkMonitor>().status,
                     // Something may have arrived.
                     holyArrs.wishes.map { wishes -> wishes.map { wish -> wish.id to (wish.stage to wish.held) } }
@@ -267,6 +286,7 @@ val spottyFlyModule = module {
             dir = "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath(),
             offline = { !network.isOnline },
         ).also { sources ->
+            sources.lossless = { prefs.lossless.value }
             val cache = get<CacheManager>()
             CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { cache.committed.collect(sources::stored) }
         }

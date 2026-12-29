@@ -277,6 +277,7 @@ internal fun SpottyFlyMissingBanner(what: SpottyFlyWhat, missing: SpottyFlyMissi
         when (missing.waiting) {
             SpottyFlyWait.Wifi -> stringResource(Res.string.spottyfly_banner_wifi)
             SpottyFlyWait.Connection -> stringResource(Res.string.spottyfly_banner_connection)
+            SpottyFlyWait.Space -> stringResource(Res.string.spottyfly_banner_space)
             SpottyFlyWait.None -> null
         },
         stringResource(Res.string.spottyfly_retry_all).takeIf { missing.retryable },

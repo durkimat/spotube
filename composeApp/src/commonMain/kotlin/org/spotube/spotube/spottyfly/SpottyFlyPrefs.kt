@@ -240,6 +240,39 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
         _levels.value = value
     }
 
+    private val losslessFile = dir / "lossless_downloads"
+    private val _lossless = MutableStateFlow(
+        readText(losslessFile).let { saved -> SpottyFlyLossless.entries.firstOrNull { it.name == saved } }
+            ?: SpottyFlyLossless.Convert
+    )
+
+    /** What is done with a song that only comes in lossless, when downloads aren't set to Lossless. */
+    val lossless: StateFlow<SpottyFlyLossless> = _lossless.asStateFlow()
+
+    fun setLossless(value: SpottyFlyLossless) {
+        writeText(losslessFile, value.name)
+        _lossless.value = value
+    }
+
+    private val spaceFile = dir / "download_space"
+    private val _downloadSpace = MutableStateFlow(readText(spaceFile).toLongOrNull() ?: 0L)
+
+    /** The most that downloads may take, in bytes, or 0 for no limit. */
+    val downloadSpace: StateFlow<Long> = _downloadSpace.asStateFlow()
+
+    fun setDownloadSpace(bytes: Long) {
+        writeText(spaceFile, bytes.toString())
+        _downloadSpace.value = bytes
+    }
+
+    private fun readText(file: Path): String =
+        if (fileSystem.exists(file)) fileSystem.read(file) { readUtf8() }.trim() else ""
+
+    private fun writeText(file: Path, text: String) {
+        fileSystem.createDirectories(dir)
+        fileSystem.write(file) { writeUtf8(text) }
+    }
+
     private val assistant = dir / "music_assistant"
     private val _musicAssistant = MutableStateFlow(
         if (fileSystem.exists(assistant)) {

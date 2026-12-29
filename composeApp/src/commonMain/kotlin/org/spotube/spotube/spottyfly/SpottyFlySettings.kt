@@ -315,17 +315,19 @@ internal fun SpottyFlyFoldHeader(title: String, summary: String?, open: Boolean,
 }
 
 @Composable
+internal fun spottyFlyLevelNames(): Map<SpottyFlyLevel, String> = mapOf(
+    SpottyFlyLevel.DataSaver to stringResource(Res.string.spottyfly_level_saver),
+    SpottyFlyLevel.High to stringResource(Res.string.spottyfly_level_high),
+    SpottyFlyLevel.Lossless to stringResource(Res.string.spottyfly_level_lossless),
+)
+
+@Composable
 internal fun QualityChoice(at: Int, title: String) {
     val prefs: SpottyFlyPrefs = koinInject()
     val levels by prefs.levels.collectAsState()
-    val names = mapOf(
-        SpottyFlyLevel.DataSaver to stringResource(Res.string.spottyfly_level_saver),
-        SpottyFlyLevel.High to stringResource(Res.string.spottyfly_level_high),
-        SpottyFlyLevel.Lossless to stringResource(Res.string.spottyfly_level_lossless),
-    )
+    val names = spottyFlyLevelNames()
     SelectionSettingCard(
         title = title,
-        subtitle = names.getValue(levels[at]),
         selectedOption = levels[at],
         options = SpottyFlyLevel.entries,
         optionLabel = { names.getValue(it) },

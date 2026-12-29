@@ -53,7 +53,29 @@ internal class AppUpgradePorts(private val koin: Scope) : SpottyFlyUpgradePorts 
     override fun mayRun() = koin.get<NetworkMonitor>().isOnline && device?.isMetered() != true
     override fun freeBytes(location: String) = device?.freeBytes(location)
     override suspend fun wish(track: MetadataTrack) = holyArrs.wish(track)
-    override fun savingData() = sources.level(download = true) == SpottyFlyLevel.DataSaver
+    override fun level() = sources.level(download = true)
+    override fun lossless() = sources.lossless()
+    override suspend fun full() = koin.get<SpottyFlySpace>().check() != null
+
+    // Looked up when first needed: the download manager isn't built until something downloads.
+    private val converter = koin.getOrNull<SpottyFlyConverter>()
+
+    override fun isLossless(have: DownloadedTrack, durationMs: Long): Boolean {
+        val converter = converter ?: return false
+        val copy = spottyFlyFileCopy(have.contentType, have.sizeBytes, durationMs)
+        // An M4A may hold Apple's lossless form, which only the file itself can say.
+        return copy.isLossless || (copy.codec != "mp3" && (copy.kbps ?: Int.MAX_VALUE) > 500 && converter.isLossless(have.location))
+    }
+
+    override suspend fun convert(
+        track: MetadataTrack, have: DownloadedTrack, bitrate: Int, mayPlace: () -> Boolean,
+    ): Boolean {
+        val made = koin.get<DownloadManager>()
+            .shrinkDownload(track, have, bitrate, converter ?: return false, mayPlace) ?: return false
+        made.ids.forEach { sources.converted(it, made.bitrate) }
+        retire(have)
+        return true
+    }
 
     // The player opens the next song early, and a speaker may be reading it.
     override fun inUse(): Set<String> {
@@ -66,10 +88,19 @@ internal class AppUpgradePorts(private val koin: Scope) : SpottyFlyUpgradePorts 
 
     override suspend fun replace(
         track: MetadataTrack, have: DownloadedTrack, owned: SpottyFlyOwnedSong, mayPlace: () -> Boolean,
-    ): Boolean {
-        val moved = koin.get<DownloadManager>()
-            .replaceDownload(track, owned.url, owned.container, owned.bytes, have, mayPlace) ?: return false
-        moved.forEach { sources.keeping(it, owned.copy) }
+    ): Long? {
+        val made = koin.get<DownloadManager>()
+            .replaceDownload(track, owned.url, owned.container, owned.bytes, have, mayPlace) ?: return null
+        made.ids.forEach {
+            sources.keeping(it, owned.copy)
+            if (made.converted) sources.converted(it, made.bitrate)
+        }
+        retire(have)
+        return made.bytes
+    }
+
+    /** Removes the file that has been replaced. */
+    private suspend fun retire(have: DownloadedTrack) {
         deleteDownload(have.location, device)
         if (!have.location.startsWith("content:")) {
             val old = have.location.toPath()
@@ -79,7 +110,6 @@ internal class AppUpgradePorts(private val koin: Scope) : SpottyFlyUpgradePorts 
             // So that the phone's own list of music drops it.
             addToMediaLibrary(have.location)
         }
-        return true
     }
 }
 
@@ -104,6 +134,8 @@ internal class AppDownloadPorts(private val koin: Scope) : SpottyFlyDownloadPort
     override val allowMobileData: StateFlow<Boolean> = koin.get<SpottyFlyPrefs>().mobileDownloads
 
     override fun isMetered() = device?.isMetered() == true
+    override suspend fun full() = koin.get<SpottyFlySpace>().check() != null
+    override fun resume() = manager.resume()
     override fun enqueue(track: MetadataTrack) {
         manager.enqueue(track)
     }

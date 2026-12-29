@@ -120,7 +120,11 @@ class DownloadManager(
     private val streamingUrlRepository: StreamingUrlRepository,
     private val httpClientFactory: HttpClientFactory,
     private val downloadedTracks: DownloadedTracks,
-    private val onDownloadSaved: () -> Unit
+    private val onDownloadSaved: () -> Unit,
+    /** SpottyFly: the listener's rules about lossless files. */
+    private val shrink: org.spotube.spotube.spottyfly.SpottyFlyShrink? = null,
+    /** SpottyFly: false while downloads have no more room, so that new ones wait. */
+    private val mayStart: suspend () -> Boolean = { true },
 ) {
     companion object {
         const val MAX_CONCURRENT_DOWNLOADS = 4
@@ -224,7 +228,14 @@ class DownloadManager(
         }
     }
 
+    /** SpottyFly: starts what has been waiting for room. */
+    fun resume() {
+        if (downloadsMap.value.values.any { it.status == DownloadStatus.Queued }) scope.launch { processQueue() }
+    }
+
     private suspend fun processQueue() {
+        // SpottyFly: asked outside the lock, as it looks at the files.
+        if (downloadsMap.value.values.none { it.status == DownloadStatus.Queued } || !mayStart()) return
         queueMutex.withLock {
             while (true) {
                 val activeCount = activeJobs.values.count { it.isActive }
@@ -343,10 +354,13 @@ class DownloadManager(
                         }
                         fetched = Fetched(filename, targetFolder, extension, stagedPath)
                     }
+                    // SpottyFly: a lossless file may have to be made smaller, or got from elsewhere.
+                    fetched = fetched?.let { shrunk(it) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     if (source == null) throw e
+                    fetched = null
                     logger.w(e) { "[Download ${item.id}] $source did not deliver; trying another source" }
                     refusal = e
                     streamingUrlRepository.sourceFailed(track.id)
@@ -356,13 +370,15 @@ class DownloadManager(
                     }
                 }
             }
-            val (filename, targetFolder, extension, stagedPath) = fetched
+            val (filename, targetFolder, extension, stagedPath, converted, cover, bitrate) = fetched
             val tempDir = stagedPath.parent!!
 
             // Write native metadata & cover art onto the local staged file BEFORE copying to the
             // destination so SAF content:// folders on Android also receive embedded tags (#3238, #3243).
-            applyMetadata(item, stagedPath.name, tempDir)
+            applyMetadata(item, stagedPath.name, tempDir, cover)
 
+            // SpottyFly: what is noted about the download has to describe the smaller file.
+            if (converted) streamingUrlRepository.convertedDownload(track.id, bitrate)
             val savedLocation = saveDownloadFile(
                 sourceFile = stagedPath,
                 targetFolder = targetFolder,
@@ -381,7 +397,7 @@ class DownloadManager(
                 runCatching { fileSystem.delete(stagedSidecar) }
             }
             runCatching { fileSystem.delete(stagedPath) }
-            downloadedTracks.record(track.id, savedLocation, mimeTypeForExtension(extension))
+            downloadedTracks.record(track.id, savedLocation, mimeTypeForExtension(extension), converted)
 
             publish(savedLocation, settings)
             logger.i { "[Download ${item.id}] completed '${item.title}' -> $savedLocation" }
@@ -431,12 +447,14 @@ class DownloadManager(
         }
     }
 
+    /** SpottyFly: [converted] if the new file was made smaller from a lossless one, at [bitrate]. */
+    class Replaced(val ids: Set<String>, val bytes: Long, val converted: Boolean, val bitrate: Int?)
+
     /**
      * SpottyFly: fetches another copy of a download and gives it [old]'s place. The old file is not
      * touched: the caller deletes it once this has returned the tracks now served by the new one.
      * Null, and nothing changed, unless all [expectedBytes] arrive and [mayPlace] still agrees.
      */
-    @OptIn(ExperimentalAtomicApi::class)
     suspend fun replaceDownload(
         track: MetadataTrack,
         url: String,
@@ -444,17 +462,45 @@ class DownloadManager(
         expectedBytes: Long,
         old: DownloadedTrack,
         mayPlace: () -> Boolean,
-    ): Set<String>? {
+    ): Replaced? = swap(track, old, mayPlace) { item, tempDir ->
+        val staged = tempDir / "${item.id}_staged.$extension".toPath()
+        executeSingleConnectionDownload(url, staged, item)
+        if (fileSystem.metadataOrNull(staged)?.size != expectedBytes) null
+        else shrink?.apply(staged) ?: org.spotube.spotube.spottyfly.SpottyFlyShrunk(staged, false)
+    }
+
+    /** SpottyFly: the same for a smaller copy made from the download itself, by [convert]. */
+    suspend fun shrinkDownload(
+        track: MetadataTrack,
+        old: DownloadedTrack,
+        bitrate: Int,
+        convert: org.spotube.spotube.spottyfly.SpottyFlyConverter,
+        mayPlace: () -> Boolean,
+    ): Replaced? = swap(track, old, mayPlace) { item, tempDir ->
+        val staged = tempDir / "${item.id}_staged.m4a".toPath()
+        val cover = convert.cover(old.location)
+        convert.toAac(old.location, staged.toString(), bitrate)
+        org.spotube.spotube.spottyfly.SpottyFlyShrunk(staged, true, bitrate, cover)
+    }
+
+    @OptIn(ExperimentalAtomicApi::class)
+    private suspend fun swap(
+        track: MetadataTrack,
+        old: DownloadedTrack,
+        mayPlace: () -> Boolean,
+        produce: suspend (DownloadItem, Path) -> org.spotube.spotube.spottyfly.SpottyFlyShrunk?,
+    ): Replaced? {
         val id = "upgrade_${Clock.System.now().toEpochMilliseconds()}_${enqueueSequence.addAndFetch(1L)}"
         val item = DownloadItem(
             id, track.title, track.artists.joinToString(", ") { it.name }, track.album?.title, track = track)
         val tempDir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "spotube_downloads".toPath()
-        val staged = tempDir / "${id}_staged.$extension".toPath()
         try {
             fileSystem.createDirectories(tempDir)
-            executeSingleConnectionDownload(url, staged, item)
-            if (fileSystem.metadataOrNull(staged)?.size != expectedBytes) return null
-            applyMetadata(item, staged.name, tempDir)
+            val made = produce(item, tempDir) ?: return null
+            val staged = made.file
+            val extension = staged.name.substringAfterLast('.')
+            val size = fileSystem.metadataOrNull(staged)?.size?.takeIf { it > 0 } ?: return null
+            applyMetadata(item, staged.name, tempDir, made.cover)
 
             val settings = settingsRepository.userSettings.value
             val folder = if (old.location.startsWith("content:")) settings.downloadFolderPath(paths)
@@ -480,10 +526,10 @@ class DownloadManager(
             if (!folder.startsWith("content:") && fileSystem.exists(sidecar)) {
                 runCatching { fileSystem.copy(sidecar, folder.toPath() / ".$filename.spotube-tags.json") }
             }
-            val moved = downloadedTracks.moved(track.id, old.location, saved, mimeType)
+            val moved = downloadedTracks.moved(track.id, old.location, saved, mimeType, made.converted)
             if (moved.isEmpty()) return null
             publish(saved, settings)
-            return moved
+            return Replaced(moved, size, made.converted, made.bitrate)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -492,7 +538,9 @@ class DownloadManager(
             return null
         } finally {
             cleanupTempFiles(id)
-            runCatching { fileSystem.delete(tempDir / ".${staged.name}.spotube-tags.json".toPath(), mustExist = false) }
+            runCatching {
+                fileSystem.list(tempDir).filter { it.name.startsWith(".$id") }.forEach { fileSystem.delete(it) }
+            }
         }
     }
 
@@ -672,7 +720,13 @@ class DownloadManager(
         }
     }
 
-    private suspend fun applyMetadata(item: DownloadItem, filename: String, downloadDir: Path) {
+    private suspend fun applyMetadata(
+        item: DownloadItem,
+        filename: String,
+        downloadDir: Path,
+        /** SpottyFly: the picture the file came with, used if no other can be had. */
+        fallbackCover: ByteArray? = null,
+    ) {
         val filePath = downloadDir / filename.toPath()
         if (!fileSystem.exists(filePath)) {
             logger.w { "[Download ${item.id}] skipping metadata: $filePath does not exist" }
@@ -713,7 +767,8 @@ class DownloadManager(
         try {
             saveDownloadedTrackTags(PlatformFile(downloadDir.toString()), PlatformFile(filePath.toString()),
                 LocalTrackTags(item.title, track.artists.joinToString("; ") { it.name },
-                    item.album.orEmpty(), track.durationMs, track.trackNumber, track.discNumber, coverBytes, releaseYear))
+                    item.album.orEmpty(), track.durationMs, track.trackNumber, track.discNumber,
+                    coverBytes ?: fallbackCover, releaseYear))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -744,7 +799,33 @@ class DownloadManager(
         if (info.codec.equals("aac", ignoreCase = true) && info.container.equals("mp4", ignoreCase = true)) "m4a"
         else info.container
 
-    private data class Fetched(val filename: String, val targetFolder: String, val extension: String, val stagedPath: Path)
+    private data class Fetched(
+        val filename: String,
+        val targetFolder: String,
+        val extension: String,
+        val stagedPath: Path,
+        val converted: Boolean = false,
+        val cover: ByteArray? = null,
+        val bitrate: Int? = null,
+    )
+
+    /** SpottyFly: [fetched] as it is to be kept. */
+    private suspend fun shrunk(fetched: Fetched): Fetched {
+        val made = try {
+            shrink?.apply(fetched.stagedPath) ?: return fetched
+        } catch (e: org.spotube.spotube.spottyfly.SpottyFlyUnwanted) {
+            throw DownloadException(getString(Res.string.spottyfly_download_only_lossless))
+        }
+        if (!made.converted) return fetched
+        return fetched.copy(
+            filename = "${fetched.filename.substringBeforeLast('.')}.m4a",
+            extension = "m4a",
+            stagedPath = made.file,
+            converted = true,
+            cover = made.cover,
+            bitrate = made.bitrate,
+        )
+    }
 
     private data class Segment(val index: Int, val start: Long, val end: Long)
 }

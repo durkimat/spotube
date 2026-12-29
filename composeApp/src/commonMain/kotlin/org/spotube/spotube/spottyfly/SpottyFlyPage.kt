@@ -79,10 +79,17 @@ internal fun SpottyFlySectionTitle(text: String, modifier: Modifier = Modifier) 
 
 /** Something that happens when tapped. Its icon sets it apart from the choices, which have none. */
 @Composable
-internal fun SpottyFlyAction(label: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun SpottyFlyAction(
+    label: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    /** For one that sits on a card of the usual colour, where it wouldn't show. */
+    onCard: Boolean = false,
+    onClick: () -> Unit,
+) {
     val colors = MillenniumTheme.colors
     Row(
-        modifier.clip(CircleShape).background(colors.raised).clickable(role = Role.Button, onClick = onClick)
+        modifier.clip(CircleShape).background(if (onCard) colors.surface else colors.raised).clickable(role = Role.Button, onClick = onClick)
             .padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

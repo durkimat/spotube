@@ -65,6 +65,9 @@ Never keep two of the same thing, unless each does something the other can't.
 - Downloads replaced by better HolyArrs copies (`SpottyFlyUpgrade.kt`, `SpottyFlyUpgradeUi.kt`). Hooks:
   `DownloadManager.replaceDownload`, `DownloadedTracks.moved`, and `SpottyFlyTrackSheet` in `TrackOptions.kt`.
   Downloads saved through Android's media library are deleted through it (`SpottyFlyDevice.deleteContent`).
+- Download quality, lossless files and space (`SpottyFlyLossless.kt`, `SpottyFlySpace.kt`, `SpottyFlyDataChoices.kt`,
+  `AndroidSpottyFlyConverter.kt`). Hooks: `DownloadManager` (`shrink`, `mayStart`, `resume`, `shrinkDownload`),
+  `DownloadedTracks` (`converted`, `totalBytes`) and `StreamingUrlRepository.resolveByLevel`.
 - Lyrics sources and saved lyrics, equaliser, sleep timer.
 - Full backup and restore.
 
@@ -85,6 +88,7 @@ Never keep two of the same thing, unless each does something the other can't.
 - A downloaded song starts at once when the phone is online but the server can't be reached.
 - A download's source mark is the source that fetched it, or nothing: never a guess.
 - A replacement that fails, or is cut short, leaves the old download playing.
+- A conversion that fails, or is cut short, leaves the lossless file as it was. A lossy file is never converted.
 - With HolyArrs set up but out of reach, songs start as fast as without it, and nothing is asked for just by playing.
 - A saved log has no passwords and no server names.
 - Plugins load: their definitions (`plugin_interfaces`) stay the same as Spotube's.

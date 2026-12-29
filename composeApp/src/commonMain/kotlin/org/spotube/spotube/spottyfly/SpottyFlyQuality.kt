@@ -13,7 +13,7 @@ internal const val SPOTTYFLY_LEVELS = true
 /** How good a copy to look for. Codecs don't matter: the player handles them all. */
 enum class SpottyFlyLevel(internal val lowest: Int, internal val highest: Int, val nominal: AudioQuality) {
     DataSaver(112_000, 170_000, AudioQuality.Lossy(128_000)),
-    High(224_000, 330_000, AudioQuality.Lossy(256_000)),
+    High(224_000, 330_000, AudioQuality.Lossy(320_000)),
     Lossless(0, 0, AudioQuality.Lossless(44_100, 2)),
 }
 
@@ -23,13 +23,22 @@ enum class SpottyFlyLevel(internal val lowest: Int, internal val highest: Int, v
  */
 data class SpottyFlyRank(val tier: Int, val distance: Long)
 
-internal fun spottyFlyRank(stream: AudioStream, level: SpottyFlyLevel): SpottyFlyRank = when (stream) {
+internal fun spottyFlyRank(
+    stream: AudioStream,
+    level: SpottyFlyLevel,
+    lossless: SpottyFlyLossless? = null,
+): SpottyFlyRank = when (stream) {
     is AudioStream.Lossless ->
         // CD quality before hi-res, which is far bigger.
         if (level == SpottyFlyLevel.Lossless) {
             val rate = stream.sampleRate
             SpottyFlyRank(0, if (rate <= 48_000) 48_000L - rate else rate.toLong())
-        } else SpottyFlyRank(2, 10_000_000L + stream.sampleRate)
+        } else SpottyFlyRank(
+            // To be converted, it is as good as any, though a ready copy from the same source comes first.
+            // Data saver still waits: it would be a lot to fetch.
+            if (lossless == SpottyFlyLossless.Convert && level == SpottyFlyLevel.High) 0 else 2,
+            10_000_000L + stream.sampleRate,
+        )
 
     is AudioStream.Lossy -> {
         // Some sources count in kilobits.
@@ -47,8 +56,17 @@ internal fun spottyFlyRank(stream: AudioStream, level: SpottyFlyLevel): SpottyFl
  * How well the listener's own file suits a level. A song they own is what they want to hear, as good as
  * they chose to keep it, so it always will do. Only Data saver still means what it says: there a big
  * file is used when nobody else has the song.
+ *
+ * [lossless] is given for downloads, whose rules about lossless files hold for this one too.
  */
-internal fun spottyFlyOwnRank(copy: SpottyFlyCopy, level: SpottyFlyLevel): SpottyFlyRank {
+internal fun spottyFlyOwnRank(
+    copy: SpottyFlyCopy,
+    level: SpottyFlyLevel,
+    lossless: SpottyFlyLossless? = null,
+): SpottyFlyRank {
+    if (lossless == SpottyFlyLossless.Keep && level != SpottyFlyLevel.Lossless && copy.isLossless) {
+        return SpottyFlyRank(2, 10_000_000L)
+    }
     if (level != SpottyFlyLevel.DataSaver) return SpottyFlyRank(0, 0)
     return spottyFlyRank(
         copy.kbps?.let { AudioStream.Lossy(url = "", codec = "", bitrate = it * 1_000, container = "") }
@@ -65,11 +83,18 @@ internal fun spottyFlyPick(
     streams: List<AudioStream>,
     level: SpottyFlyLevel,
     preferContainer: String? = null,
+    lossless: SpottyFlyLossless? = null,
 ): Pair<AudioStream, SpottyFlyRank>? = streams
+    .filterNot {
+        lossless == SpottyFlyLossless.Skip && level != SpottyFlyLevel.Lossless && it is AudioStream.Lossless
+    }
     .map { stream ->
-        val rank = spottyFlyRank(stream, level)
+        val rank = spottyFlyRank(stream, level, lossless)
         val preferred = stream is AudioStream.Lossy && stream.container.equals(preferContainer, ignoreCase = true)
         Triple(stream, rank, if (preferred) rank.distance - 48_000 else rank.distance)
     }
     .minWithOrNull(compareBy<Triple<AudioStream, SpottyFlyRank, Long>> { it.second.tier }.thenBy { it.third })
     ?.let { it.first to it.second }
+
+/** Whether this is a copy stored without loss. */
+internal val SpottyFlyCopy.isLossless: Boolean get() = codec == "flac" || codec == "wav" || codec == "alac"

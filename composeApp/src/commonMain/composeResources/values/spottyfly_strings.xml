@@ -128,7 +128,45 @@
     <string name="spottyfly_quality_mobile">Streaming quality on mobile data</string>
     <string name="spottyfly_quality_downloads">Download quality</string>
     <string name="spottyfly_level_saver">Data saver (about 128 kbps)</string>
-    <string name="spottyfly_level_high">High (256 kbps)</string>
+    <string name="spottyfly_level_high">High (320 kbps)</string>
+    <string name="spottyfly_quality_section">Download quality</string>
+    <string name="spottyfly_quality">Quality</string>
+    <string name="spottyfly_lossless_title">If a song only comes in lossless</string>
+    <string name="spottyfly_lossless_convert">Convert it to my quality</string>
+    <string name="spottyfly_lossless_convert_to">Convert it to %1$d kbps</string>
+    <string name="spottyfly_lossless_convert_help">Downloads the lossless file, then makes it smaller on the phone</string>
+    <string name="spottyfly_lossless_keep">Keep it lossless</string>
+    <string name="spottyfly_lossless_keep_help">Sounds the same as the source and takes about three times the space</string>
+    <string name="spottyfly_lossless_skip">Don't download it from there</string>
+    <string name="spottyfly_lossless_skip_help">Another source is tried. If none has it smaller, it stays missing</string>
+    <plurals name="spottyfly_convert_button">
+        <item quantity="one">Convert %1$d lossless download</item>
+        <item quantity="other">Convert %1$d lossless downloads</item>
+    </plurals>
+    <plurals name="spottyfly_convert_title">
+        <item quantity="one">Convert %1$d lossless download?</item>
+        <item quantity="other">Convert %1$d lossless downloads?</item>
+    </plurals>
+    <plurals name="spottyfly_convert_body">
+        <item quantity="one">It becomes a %2$d kbps file and frees about %3$s.</item>
+        <item quantity="other">They become %2$d kbps files and free about %3$s.</item>
+    </plurals>
+    <string name="spottyfly_convert_note">Getting lossless back means downloading again, which needs a source that still has the song.</string>
+    <string name="spottyfly_convert_frees">Frees about %1$s</string>
+    <string name="spottyfly_convert_go">Convert</string>
+    <string name="spottyfly_convert_running">Converting %1$d of %2$d</string>
+    <plurals name="spottyfly_convert_left">
+        <item quantity="one">%1$d was left as it was: it couldn't be converted, or is playing or next in the queue.</item>
+        <item quantity="other">%1$d were left as they were: they couldn't be converted, or are playing or next in the queue.</item>
+    </plurals>
+    <string name="spottyfly_space_title">Most space for downloads</string>
+    <string name="spottyfly_space_none">No limit</string>
+    <string name="spottyfly_space_gb">%1$d GB</string>
+    <string name="spottyfly_space_limit">Limit reached. New downloads are waiting.</string>
+    <string name="spottyfly_space_phone">Phone nearly full. New downloads are waiting.</string>
+    <string name="spottyfly_waiting_space">%1$d of %2$d downloaded. No more room.</string>
+    <string name="spottyfly_banner_space">Waiting for room. See Data settings.</string>
+    <string name="spottyfly_download_only_lossless">Only there in lossless</string>
     <string name="spottyfly_level_lossless">Lossless</string>
     <string name="spottyfly_again">Download these again, for instance after changing quality</string>
     <string name="spottyfly_offline_mode">Offline mode</string>
