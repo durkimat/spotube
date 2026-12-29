@@ -292,7 +292,11 @@ private fun OrderedSources(ability: PluginAbility, open: Boolean, onToggle: () -
 
 /** A heading that opens and shuts what is under it. */
 @Composable
-internal fun SpottyFlyFoldHeader(title: String, summary: String?, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SpottyFlyFoldHeader(
+    title: String, summary: String?, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier,
+    /** Something to do with the whole section, beside the arrow. */
+    action: (@Composable () -> Unit)? = null,
+) {
     Row(
         modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -307,6 +311,7 @@ internal fun SpottyFlyFoldHeader(title: String, summary: String?, open: Boolean,
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        action?.invoke()
         AppIcon(
             if (open) FeatherIcons.ChevronUp else FeatherIcons.ChevronDown, null,
             Modifier.size(20.dp), tint = AppTheme.colors.onSurfaceVariant,

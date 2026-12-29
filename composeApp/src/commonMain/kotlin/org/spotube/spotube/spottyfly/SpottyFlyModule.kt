@@ -87,6 +87,7 @@ val spottyFlyModule = module {
     single {
         val prefs = get<SpottyFlyPrefs>()
         val device = getOrNull<SpottyFlyDevice>()
+        val koin = this
         SpottyFlyEpisodes(
             // Episodes are long, so only connecting is given a limit.
             get<HttpClientFactory>().create { install(HttpTimeout) { connectTimeoutMillis = 15_000 } },
@@ -95,6 +96,7 @@ val spottyFlyModule = module {
             allowed = { device?.isMetered() != true || prefs.mobileDownloads.value },
             relayed = get<SpottyFlyAudiobookshelf>()::playAddress,
             unrelayed = get<SpottyFlyAudiobookshelf>()::chapterAddress,
+            room = { koin.get<SpottyFlySpace>().check() == null },
         )
     }
     single {
@@ -119,9 +121,11 @@ val spottyFlyModule = module {
         val files = get<DownloadedTracks>()
         val settings = get<SettingsRepository>()
         val paths = get<Paths>()
+        val episodes = get<SpottyFlyEpisodes>()
         SpottyFlySpace(
             limit = { prefs.downloadSpace.value },
-            used = files::totalBytes,
+            // Music, podcasts and books together.
+            used = { files.totalBytes() + episodes.bytes() },
             free = { device?.freeBytes(settings.userSettings.value.downloadFolderPath(paths)) },
         )
     }

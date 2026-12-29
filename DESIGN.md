@@ -111,6 +111,19 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
 - Coming back rewinds a little, more after a longer break. This can be switched off.
 - The sleep timer has no shake to add time: the owner decided against it.
 
+## Podcasts and audiobooks: finding and downloading
+
+- Podcasts has four pages, as small choices: Following, Continue, Downloaded, Discover (the popular chart and its
+  topics). Audiobooks has the same without Following. All four must fit across a narrow phone.
+- Lists of podcasts, books and stations offer Library's list or grid button and share its setting. Episodes and
+  chapters stay lists. The tuning dial is unchanged.
+- Every episode in a feed is listed, under fold headings by series (by year when a long feed numbers none), newest
+  or oldest first. An i button shows what the feed says about an episode; the header's search looks through an open
+  podcast's episodes.
+- Downloading and removing work on an episode, a series or a whole podcast or book. More than five at once is asked
+  about first, with the number and rough size; removing more than one is too. Downloading a lot can be stopped.
+- The download space limit counts music, podcasts and books together. Nothing is downloaded or removed by itself.
+
 ## Podcast feeds
 
 - A podcast the directory doesn't have is added by its feed address, under Podcasts on the Plugins page, and then

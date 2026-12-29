@@ -210,7 +210,7 @@ internal fun SpottyFlyRowMark(state: SpottyFlyRowState) {
     val colors = MillenniumTheme.colors
     val place = Modifier.size(28.dp)
     when {
-        state.retry != null -> SpottyFlySubChip(stringResource(Res.string.common_retry), false, state.retry)
+        state.retry != null -> SpottyFlySubChip(stringResource(Res.string.common_retry), false, onClick = state.retry)
         state.progress != null -> DownloadRing(
             state.progress, colors.accent, stringResource(Res.string.spottyfly_download_active), place, pulsing = true,
         )
@@ -224,13 +224,18 @@ internal fun SpottyFlyRowMark(state: SpottyFlyRowState) {
 
 /** A choice within what is already chosen: outlined, so it reads as belonging to the row above. */
 @Composable
-internal fun SpottyFlySubChip(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun SpottyFlySubChip(
+    label: String, selected: Boolean,
+    /** Less where several must fit across a narrow phone. */
+    side: androidx.compose.ui.unit.Dp = 12.dp,
+    onClick: () -> Unit,
+) {
     val colors = MillenniumTheme.colors
     Box(
         Modifier.clip(CircleShape)
             .background(if (selected) colors.accent.copy(alpha = 0.28f) else colors.background)
             .border(1.dp, if (selected) colors.accent else colors.muted.copy(alpha = 0.5f), CircleShape)
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 5.dp),
+            .clickable(onClick = onClick).padding(horizontal = side, vertical = 5.dp),
     ) { Words(label, 12, weight = FontWeight.Medium) }
 }
 

@@ -352,7 +352,6 @@
     <string name="spottyfly_backup_restart_help">Ready. SpottyFly needs to restart to finish.</string>
     <string name="spottyfly_backup_restart">Restart now</string>
     <string name="spottyfly_broadcast_saved">Saved on this phone</string>
-    <string name="spottyfly_broadcast_save_all">Save every chapter</string>
     <string name="spottyfly_data_episodes">Saved podcasts and books</string>
     <string name="spottyfly_status_finding">Finding song\u2026</string>
     <string name="spottyfly_status_trying">Trying %1$s\u2026</string>
@@ -644,4 +643,40 @@
         <item quantity="other">%1$d songs replaced with HolyArrs copies, using %2$s more</item>
     </plurals>
     <string name="spottyfly_holy_low_space">Replacing is paused because this phone is low on space</string>
+    <string name="spottyfly_pod_continue">Continue</string>
+    <string name="spottyfly_pod_downloaded">Downloaded</string>
+    <string name="spottyfly_pod_discover">Discover</string>
+    <string name="spottyfly_pod_none_continue">Nothing part heard yet.</string>
+    <string name="spottyfly_pod_none_downloaded">Nothing downloaded yet.</string>
+    <string name="spottyfly_pod_search_episodes">Search these episodes</string>
+    <string name="spottyfly_pod_no_match">No episodes match.</string>
+    <string name="spottyfly_pod_series">Series %1$d</string>
+    <string name="spottyfly_pod_series_episode">Series %1$d, episode %2$d</string>
+    <string name="spottyfly_pod_episode">Episode %1$d</string>
+    <string name="spottyfly_pod_other">Other episodes</string>
+    <string name="spottyfly_pod_newest">Newest first</string>
+    <string name="spottyfly_pod_oldest">Oldest first</string>
+    <string name="spottyfly_pod_download_all">Download all</string>
+    <string name="spottyfly_pod_stop">Stop downloading</string>
+    <string name="spottyfly_pod_remove_all">Remove all downloads</string>
+    <string name="spottyfly_pod_remove_played">Remove played</string>
+    <string name="spottyfly_pod_info">About this</string>
+    <string name="spottyfly_pod_play">Play</string>
+    <string name="spottyfly_pod_downloaded_count">%1$d downloaded</string>
+    <string name="spottyfly_pod_to_go">%1$d to download</string>
+    <string name="spottyfly_pod_confirm_size">About %1$s.</string>
+    <string name="spottyfly_pod_confirm_free">This frees %1$s.</string>
+    <string name="spottyfly_pod_remove">Remove</string>
+    <string name="spottyfly_pod_full_limit">Download limit reached. Raise it in Settings to download more.</string>
+    <string name="spottyfly_pod_full_phone">Phone nearly full, so nothing more can be downloaded.</string>
+    <plurals name="spottyfly_pod_episodes">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <plurals name="spottyfly_pod_chapters">
+        <item quantity="one">%1$d chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plurals>
+    <string name="spottyfly_pod_confirm_download">Download %1$s?</string>
+    <string name="spottyfly_pod_confirm_remove">Remove %1$s?</string>
 </resources>

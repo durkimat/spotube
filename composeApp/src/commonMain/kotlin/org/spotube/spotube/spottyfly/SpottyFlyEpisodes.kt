@@ -39,10 +39,15 @@ internal data class Kept(
     val order: Int,
     val file: String,
     val bytes: Long,
+    /** As the feed had them; empty on ones saved before these were kept. */
+    val date: String = "",
+    val season: Int = 0,
+    val number: Int = 0,
+    val about: String = "",
 )
 
 /** How one that was asked for is getting on; [percent] is null until the size is known. */
-internal data class Fetching(val percent: Int? = null, val failed: Boolean = false)
+internal data class Fetching(val percent: Int? = null, val failed: Boolean = false, val originId: String = "")
 
 private val json = Json { ignoreUnknownKeys = true }
 private val ENDINGS = setOf("mp3", "m4a", "mp4", "aac", "ogg", "opus", "flac", "wav")
@@ -63,6 +68,8 @@ internal class SpottyFlyEpisodes(
     /** Another address to ask for [String] by, for what needs signing in to; null for everything else. */
     private val relayed: (String) -> String? = { null },
     private val unrelayed: (String) -> String? = { null },
+    /** False when downloads may take no more space. */
+    private val room: suspend () -> Boolean = { true },
 ) {
     private val index = folder / "kept.json"
     private val _kept = MutableStateFlow(
@@ -83,11 +90,24 @@ internal class SpottyFlyEpisodes(
         if (address.startsWith("http")) unrelayed(address) ?: address
         else _kept.value.firstOrNull { (folder / it.file).toString() == address }?.url ?: address
 
-    fun keep(origin: Origin, episode: Episode, order: Int) {
-        if (_kept.value.any { it.url == episode.url } || _fetching.value[episode.url]?.failed == false) return
-        _fetching.update { it + (episode.url to Fetching()) }
-        scope.launch { oneAtATime.withLock { fetch(origin.copy(urls = emptyList()), episode, order) } }
+    fun keep(origin: Origin, episode: Episode, order: Int) = keepAll(origin, listOf(episode to order))
+
+    /** Saves each of these (with its place in the podcast or book) that isn't saved or on its way. */
+    fun keepAll(origin: Origin, episodes: List<Pair<Episode, Int>>) {
+        val have = _kept.value.mapTo(HashSet()) { it.url }
+        val new = episodes.filter { (episode) -> episode.url !in have && _fetching.value[episode.url]?.failed != false }
+        if (new.isEmpty()) return
+        _fetching.update { it + new.associate { (episode) -> episode.url to Fetching(originId = origin.id) } }
+        val from = origin.copy(urls = emptyList(), marks = emptyMap())
+        // Taken in turn one by one, so that something else asked for doesn't wait for the whole lot.
+        scope.launch { for ((episode, order) in new) oneAtATime.withLock { fetch(from, episode, order) } }
     }
+
+    /** What the saved ones take up. */
+    fun bytes(): Long = _kept.value.sumOf { it.bytes }
+
+    /** Gives up on any of these still waiting or arriving; what is already saved stays. */
+    fun stop(urls: Set<String>) = _fetching.update { it - urls }
 
     fun remove(urls: Set<String>) {
         _fetching.update { it - urls }
@@ -101,6 +121,11 @@ internal class SpottyFlyEpisodes(
         val url = episode.url
         // Taken off the list while it waited its turn.
         if (url !in _fetching.value) return
+        // No room: the rest of the queue would only meet the same answer.
+        if (!room()) {
+            _fetching.update { all -> all.filterValues { it.failed } }
+            return
+        }
         val name = episodeFileName(url)
         val part = folder / "$name.part"
         try {
@@ -119,14 +144,19 @@ internal class SpottyFlyEpisodes(
                         sink.write(buffer, 0, read)
                         bytes += read
                         val percent = size?.takeIf { it > 0 }?.let { (bytes * 100 / it).toInt().coerceAtMost(99) }
-                        if (_fetching.value[url]?.percent != percent) _fetching.update { it + (url to Fetching(percent)) }
+                        if (_fetching.value[url]?.percent != percent) _fetching.update { it + (url to Fetching(percent, originId = origin.id)) }
                     }
                 }
                 check(url !in _fetching.value || (bytes > 0 && (size == null || bytes >= size))) { "It arrived incomplete" }
             }
             if (url in _fetching.value) {
                 fileSystem.atomicMove(part, folder / name)
-                _kept.update { it + Kept(url, episode.title, episode.seconds, origin, order, name, bytes) }
+                _kept.update {
+                    it + Kept(
+                        url, episode.title, episode.seconds, origin, order, name, bytes,
+                        episode.date, episode.season, episode.number, episode.about.take(2_000),
+                    )
+                }
                 save()
                 _fetching.update { it - url }
             }
@@ -134,7 +164,7 @@ internal class SpottyFlyEpisodes(
             throw e
         } catch (e: Exception) {
             Logger.withTag("SpottyFly").w(e) { "Couldn't save an episode" }
-            _fetching.update { if (url in it) it + (url to Fetching(failed = true)) else it }
+            _fetching.update { if (url in it) it + (url to Fetching(failed = true, originId = origin.id)) else it }
         } finally {
             runCatching { fileSystem.delete(part) }
         }

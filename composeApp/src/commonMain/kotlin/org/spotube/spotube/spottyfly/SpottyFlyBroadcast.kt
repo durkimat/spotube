@@ -16,6 +16,8 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -51,6 +53,13 @@ internal data class Episode(
     val title: String, val url: String, val seconds: Long, val date: String = "",
     /** The chapters inside it, where it holds more than the one its name says. */
     val marks: List<Mark> = emptyList(),
+    /** What the feed says about it, as plain text. */
+    val about: String = "",
+    /** Its series and number in that, where the feed says; 0 otherwise. */
+    val season: Int = 0,
+    val number: Int = 0,
+    /** Of its file, as the feed gives it; 0 when it doesn't. */
+    val bytes: Long = 0,
 )
 
 /** A chapter inside one file. */
@@ -117,12 +126,13 @@ internal data class Saved(
     /** Which podcast directories are searched. Podcast Index also needs its key. */
     val apple: Boolean = true,
     val podcastIndex: Boolean = true,
+    /** The feeds listed oldest episode first. */
+    val oldestFirst: Set<String> = emptySet(),
 )
 
 private const val AGENT = "SpottyFly/1.0"
-private const val MAX_EPISODES = 100
-/** A feed added by hand is often a whole archive, so more of it is listed. */
-private const val MAX_OWN_EPISODES = 500
+/** More than any real podcast has; only there so that a broken feed can't go on for ever. */
+private const val MAX_EPISODES = 10_000
 private val json = Json { ignoreUnknownKeys = true }
 
 /**
@@ -299,10 +309,13 @@ internal class SpottyFlyBroadcast(
     }?.let(::parseArchiveBooks)
 
     suspend fun episodes(show: Show): List<Episode>? {
-        // "Continue listening" knows a show only by its address, so the saved one is looked at.
-        val own = show.byAddress || _saved.value.shows.any { it.feed == show.feed && it.byAddress }
-        return ask(show.feed) {}?.let { parseFeed(it, if (own) MAX_OWN_EPISODES else MAX_EPISODES) }
+        val feed = ask(show.feed) {} ?: return null
+        // A long archive takes a moment to read.
+        return withContext(Dispatchers.Default) { parseFeed(feed, MAX_EPISODES) }
     }
+
+    fun oldestFirst(feed: String, on: Boolean) =
+        keep(_saved.value.let { it.copy(oldestFirst = if (on) it.oldestFirst + feed else it.oldestFirst - feed) })
 
     /** Follows the podcast whose feed is at [typed], if there is one there. */
     suspend fun addFeed(typed: String): FeedAdd {
@@ -474,7 +487,7 @@ internal fun parseChapters(text: String): List<Episode> {
 
 /**
  * The episodes in a podcast's RSS feed, newest first as the feed has them. A small reader of its own:
- * only four fields are wanted, and nothing in the feed is expanded or followed.
+ * only a few fields are wanted, and nothing in the feed is expanded or followed.
  */
 internal fun parseFeed(xml: String, limit: Int): List<Episode> {
     val out = mutableListOf<Episode>()
@@ -492,6 +505,14 @@ internal fun parseFeed(xml: String, limit: Int): List<Episode> {
             url = url,
             seconds = duration(element(item, "itunes:duration")),
             date = element(item, "pubDate").substringAfter(", ").split(' ').take(3).joinToString(" "),
+            about = plainText(
+                element(item, "description").ifEmpty { element(item, "itunes:summary") }.ifEmpty { element(item, "content:encoded") },
+            ),
+            season = element(item, "itunes:season").toIntOrNull()?.coerceAtLeast(0) ?: 0,
+            number = element(item, "itunes:episode").toIntOrNull()?.coerceAtLeast(0) ?: 0,
+            bytes = Regex("\\blength\\s*=\\s*[\"'](\\d+)[\"']").find(enclosure)?.groupValues?.get(1)?.toLongOrNull()
+                // Some feeds put a token figure here.
+                ?.takeIf { it > 100_000 } ?: 0,
         )
     }
     return out
@@ -535,13 +556,14 @@ private fun element(xml: String, name: String): String {
     else unescape(body)
 }
 
-private fun unescape(text: String): String = Regex("&(#x?[0-9a-fA-F]+|amp|lt|gt|quot|apos);").replace(text) {
+internal fun unescape(text: String): String = Regex("&(#x?[0-9a-fA-F]+|amp|lt|gt|quot|apos|nbsp);").replace(text) {
     when (val name = it.groupValues[1]) {
         "amp" -> "&"
         "lt" -> "<"
         "gt" -> ">"
         "quot" -> "\""
         "apos" -> "'"
+        "nbsp" -> " "
         else -> {
             val code = if (name.startsWith("#x")) name.drop(2).toIntOrNull(16) else name.drop(1).toIntOrNull()
             code?.takeIf { c -> c in 1..0xFFFF }?.toChar()?.toString() ?: it.value
