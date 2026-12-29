@@ -92,6 +92,8 @@ internal class LibraryRow(
     val queue: (() -> Unit)? = null,
     /** How it stands, on a line of its own so that it has room to be read. */
     val note: String? = null,
+    /** What holding a row does where it has its own choices instead of a list's. */
+    val menu: (() -> Unit)? = null,
 )
 
 private fun item(kind: SpottyFlyItemKind, id: String, title: String, image: Any?) =
@@ -142,6 +144,10 @@ internal fun spottyFlyWheres(
 @Composable
 internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
     val toolbar by libraryState.uiState.collectAsStateWithLifecycle()
+    DisposableEffect(libraryState) {
+        libraryState.searchDownloads = true
+        onDispose { libraryState.searchDownloads = false }
+    }
     val navigation: NavigationCommands = koinInject()
     val offline = spottyFlyOffline()
     val prefs: SpottyFlyPrefs = koinInject()
@@ -910,6 +916,9 @@ private fun ColumnScope.RequestedRows(
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf<HolyWish?>(null) }
     picked?.let { SpottyFlyRequestSheet(it, { picked = null }) }
+    val collection: SpottyFlyCollection = koinInject()
+    val shelf = collection.shelf?.library?.collectAsState()?.value
+    val albums = remember(shelf) { shelf?.albums.orEmpty().map { it.album } }
     Words(
         stringResource(Res.string.spottyfly_holyarrs_requested_about), 13, Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         color = MillenniumTheme.colors.muted, lines = 3,
@@ -922,7 +931,12 @@ private fun ColumnScope.RequestedRows(
             source = HOLYARRS_ID,
             state = if (stuck) SpottyFlyRowState(error = text, retry = { scope.launch { holyArrs.again(wish.id) } })
             else SpottyFlyRowState(done = wish.stage == HolyStage.Arrived, queued = wish.stage != HolyStage.Arrived),
-            play = { picked = wish }, note = text.takeUnless { stuck },
+            // One that has come opens like any album; holding it still offers the request's own choices.
+            play = {
+                val album = if (wish.stage == HolyStage.Arrived) spottyFlyArrivedAlbum(wish, albums) else null
+                if (album == null) picked = wish else navigation.navigateTo(Routes.Album(album.id))
+            },
+            note = text.takeUnless { stuck }, menu = { picked = wish },
         )
     }
     CompositionLocalProvider(LocalPull provides { holyArrs.nudge() }) {
@@ -972,6 +986,7 @@ private fun Entries(
         if (route == null) onSpecial(row) else navigation.navigateTo(route)
     }
     fun hold(row: LibraryRow) {
+        row.menu?.let { return it() }
         if (row.folder != null) ui?.menuFolder = row.folder else ui?.menuItem = row.item
     }
     fun subtitle(row: LibraryRow) =

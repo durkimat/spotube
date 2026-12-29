@@ -34,7 +34,14 @@ internal data class Station(val name: String, val about: String, val url: String
 
 /** A podcast, by the address of its feed. */
 @Serializable
-internal data class Show(val title: String, val author: String, val feed: String, val art: String = "")
+internal data class Show(
+    val title: String, val author: String, val feed: String, val art: String = "",
+    /** Added by the listener from its address, not found in the directory. */
+    val byAddress: Boolean = false,
+)
+
+/** What came of adding a feed by its address. */
+internal enum class FeedAdd { Added, NotAFeed, Unreachable }
 
 /** One thing to listen to: a podcast episode or a chapter of a book. */
 internal data class Episode(
@@ -108,6 +115,8 @@ internal data class Saved(
 
 private const val AGENT = "SpottyFly/1.0"
 private const val MAX_EPISODES = 100
+/** A feed added by hand is often a whole archive, so more of it is listed. */
+private const val MAX_OWN_EPISODES = 500
 private val json = Json { ignoreUnknownKeys = true }
 
 /**
@@ -266,8 +275,20 @@ internal class SpottyFlyBroadcast(
         parameter("output", "json")
     }?.let(::parseArchiveBooks)
 
-    suspend fun episodes(show: Show): List<Episode>? =
-        ask(show.feed) {}?.let { parseFeed(it, MAX_EPISODES) }
+    suspend fun episodes(show: Show): List<Episode>? {
+        // "Continue listening" knows a show only by its address, so the saved one is looked at.
+        val own = show.byAddress || _saved.value.shows.any { it.feed == show.feed && it.byAddress }
+        return ask(show.feed) {}?.let { parseFeed(it, if (own) MAX_OWN_EPISODES else MAX_EPISODES) }
+    }
+
+    /** Follows the podcast whose feed is at [typed], if there is one there. */
+    suspend fun addFeed(typed: String): FeedAdd {
+        val address = feedAddress(typed) ?: return FeedAdd.NotAFeed
+        val text = ask(address) {} ?: return FeedAdd.Unreachable
+        val show = parseShow(text, address) ?: return FeedAdd.NotAFeed
+        keep(_saved.value.copy(shows = _saved.value.shows.filter { it.feed != show.feed } + show))
+        return FeedAdd.Added
+    }
 
     suspend fun books(title: String): List<Book>? = ask("https://librivox.org/api/feed/audiobooks/") {
         // The ^ makes LibriVox match the start of the title.
@@ -451,6 +472,32 @@ internal fun parseFeed(xml: String, limit: Int): List<Episode> {
         )
     }
     return out
+}
+
+/** A feed's address as typed or pasted, made whole; null if it can't be one. */
+internal fun feedAddress(typed: String): String? {
+    val text = typed.trim().replaceFirst(Regex("^(feed|pcast|podcast):(//)?", RegexOption.IGNORE_CASE), "")
+    if (text.isEmpty() || text.any { it.isWhitespace() }) return null
+    val whole = if ("://" in text) text else "https://$text"
+    val scheme = whole.substringBefore("://").lowercase()
+    if (scheme != "http" && scheme != "https" || feedHost(whole).isEmpty()) return null
+    return whole
+}
+
+/** Who a feed is from, for showing: the rest of an address can hold a subscriber's key. */
+internal fun feedHost(address: String): String =
+    address.substringAfter("://").takeWhile { it != '/' && it != '?' && it != '#' }.substringAfterLast('@')
+
+/** The podcast a feed describes, or null if it has nothing that can be played. */
+internal fun parseShow(xml: String, address: String): Show? {
+    if (parseFeed(xml, 1).isEmpty()) return null
+    val about = xml.substringBefore("<item")
+    val art = Regex("<itunes:image\\b[^>]*\\bhref\\s*=\\s*[\"']([^\"']+)[\"']").find(about)?.groupValues?.get(1)
+        ?.let(::unescape) ?: element(element(about, "image"), "url")
+    return Show(
+        element(about, "title").ifEmpty { feedHost(address) }, element(about, "itunes:author"), address,
+        art.takeIf { it.startsWith("http") }.orEmpty(), byAddress = true,
+    )
 }
 
 /** "1:02:03", "62:03" or "3723" as seconds. */

@@ -2,6 +2,7 @@ package org.spotube.spotube.spottyfly
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SpottyFlyBroadcastTest {
@@ -20,6 +21,27 @@ class SpottyFlyBroadcastTest {
         assertEquals("25 Dec 2026", episodes[0].date)
         assertEquals(90, episodes[1].seconds)
         assertEquals(1, parseFeed(xml, 1).size)
+    }
+
+    @Test
+    fun aFeedAddedByItsAddressDescribesItself() {
+        val xml = """<rss><channel><title>A Clue &amp; Co</title><itunes:author>Someone</itunes:author>
+            <image><url>https://example.org/small.png</url><title>x</title></image>
+            <itunes:image href="https://example.org/art.png"/>
+            <item><title>One</title><enclosure url="https://example.org/1.mp3" type="audio/mpeg"/></item></channel></rss>"""
+        val show = parseShow(xml, "https://example.org/feed")
+        assertEquals(Show("A Clue & Co", "Someone", "https://example.org/feed", "https://example.org/art.png", true), show)
+        assertNull(parseShow("<html><title>A web page</title></html>", "https://example.org"))
+    }
+
+    @Test
+    fun aFeedAddressAsPasted() {
+        assertEquals("https://example.org/rss", feedAddress("  example.org/rss "))
+        assertEquals("https://example.org/rss", feedAddress("feed://example.org/rss"))
+        assertEquals("http://example.org/rss", feedAddress("feed:http://example.org/rss"))
+        assertNull(feedAddress("ftp://example.org/rss"))
+        assertNull(feedAddress("two words"))
+        assertEquals("example.org", feedHost("https://key@example.org/private/abc?token=1"))
     }
 
     @Test

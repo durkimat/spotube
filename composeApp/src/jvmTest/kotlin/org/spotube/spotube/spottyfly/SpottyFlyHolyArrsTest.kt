@@ -328,6 +328,14 @@ class SpottyFlyHolyArrsTest {
         holyArrs.step()
         assertEquals(2, came.size)
         assertEquals(1, library.asked.size)
+
+        // It stays in the list for a week after coming.
+        time += 6 * 24 * 60 * 60_000L
+        holyArrs.step()
+        assertEquals(1, holyArrs.wishes.value.size)
+        time += 2 * 24 * 60 * 60_000L
+        holyArrs.step()
+        assertEquals(emptyList(), holyArrs.wishes.value)
     }
 
     @Test

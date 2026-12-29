@@ -71,6 +71,9 @@ data class LibraryToolbarUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryState : ViewModel() {
     private val searchMode = MutableStateFlow(false)
+    /** SpottyFly's Songs sits on the Downloads tab, and is searched like the others. */
+    var searchDownloads = false
+    private fun searchable(tab: LibraryTab) = tab != LibraryTab.Downloads || searchDownloads
     val currentTab = MutableStateFlow(LibraryTab.Playlists)
     private val searchStates = LibraryTab.entries.associateWith { TextFieldState() }
     private val createPlaylistVisible = MutableStateFlow(false)
@@ -96,7 +99,7 @@ class LibraryState : ViewModel() {
     ) { (tab, query), searching, creating, (modes, filters), refreshing ->
         LibraryToolbarUiState(
             currentTab = tab,
-            searchMode = tab != LibraryTab.Downloads && (searching || query.isNotEmpty()),
+            searchMode = searchable(tab) && (searching || query.isNotEmpty()),
             searchState = searchStates.getValue(tab),
             canFilter = tab != LibraryTab.Downloads,
             canCreatePlaylist = tab == LibraryTab.Playlists,
@@ -122,11 +125,11 @@ class LibraryState : ViewModel() {
     fun onTabSelected(tab: LibraryTab) {
         currentTab.value = tab
         createPlaylistVisible.value = false
-        if (tab == LibraryTab.Downloads) searchMode.value = false
+        if (!searchable(tab)) searchMode.value = false
     }
 
     fun openSearch() {
-        if (currentTab.value != LibraryTab.Downloads) searchMode.value = true
+        if (searchable(currentTab.value)) searchMode.value = true
     }
 
     fun closeSearch() {

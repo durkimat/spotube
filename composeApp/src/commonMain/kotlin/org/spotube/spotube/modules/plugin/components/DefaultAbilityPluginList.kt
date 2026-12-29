@@ -113,6 +113,7 @@ import spotube.composeapp.generated.resources.settings_plugins_no_plugins
 import spotube.composeapp.generated.resources.plugin_selection_none
 
 private const val FOLD_AUDIOBOOKS = "sources_AUDIOBOOKS"
+private const val FOLD_PODCASTS = "sources_podcasts"
 
 /** The accent color used for a plugin ability across the whole plugin UI. */
 internal fun PluginAbility.accentColor(): Color = when (this) {
@@ -197,6 +198,11 @@ internal fun DefaultAbilityPluginList(
                     open = unfolded || FOLD_AUDIOBOOKS in folds,
                     onToggle = { prefs.toggleFold(FOLD_AUDIOBOOKS) },
                     onSetUp = onAudiobooks)
+            }
+            if (group === scrobble) PluginListPanel {
+                org.spotube.spotube.spottyfly.SpottyFlyPodcastSources(
+                    open = unfolded || FOLD_PODCASTS in folds,
+                    onToggle = { prefs.toggleFold(FOLD_PODCASTS) })
             }
             PluginListPanel {
                 group.forEachIndexed { index, selection ->

@@ -25,6 +25,16 @@
     <string name="spottyfly_tuning_noise_about">The sound of an old radio dial, as one station fades into the next</string>
     <string name="spottyfly_broadcast_search_stations">Search stations</string>
     <string name="spottyfly_broadcast_search_podcasts">Search podcasts</string>
+    <string name="spottyfly_podcasts_directory">Apple’s directory</string>
+    <string name="spottyfly_podcasts_help">Search finds podcasts in Apple’s directory. One that isn’t there can be added by its feed address. It then shows under Radio > Podcasts.</string>
+    <string name="spottyfly_podcasts_add">Add a feed</string>
+    <string name="spottyfly_podcasts_add_about">Paste the address of the podcast’s RSS feed.</string>
+    <string name="spottyfly_podcasts_address">Feed address</string>
+    <string name="spottyfly_podcasts_add_go">Add</string>
+    <string name="spottyfly_podcasts_reading">Reading the feed…</string>
+    <string name="spottyfly_podcasts_not_a_feed">That address isn’t a podcast feed.</string>
+    <string name="spottyfly_podcasts_unreachable">Couldn’t reach that address.</string>
+    <string name="spottyfly_podcasts_remove">Remove this feed</string>
     <string name="spottyfly_broadcast_search_books">Start of a book\u2019s title</string>
     <string name="spottyfly_broadcast_books_about">Free public-domain books read by volunteers at LibriVox.</string>
     <string name="spottyfly_broadcast_looking">Looking\u2026</string>
@@ -462,7 +472,7 @@
     <string name="spottyfly_holyarrs_key_entered">Entered. Tap Connect to use it.</string>
     <string name="spottyfly_holyarrs_connect">Connect</string>
     <string name="spottyfly_holyarrs_requested">Requested</string>
-    <string name="spottyfly_holyarrs_requested_about">What SpottyFly has asked HolyArrs for: albums you save or download, and those with songs you like or that can’t be found elsewhere.</string>
+    <string name="spottyfly_holyarrs_requested_about">What SpottyFly has asked HolyArrs for</string>
     <string name="spottyfly_holyarrs_help">How to get an API key</string>
     <string name="spottyfly_holyarrs_help_hide">Hide the instructions</string>
     <string name="spottyfly_holyarrs_help_quick">Quick way: a key for your own account</string>

@@ -25,6 +25,7 @@ import org.koin.compose.koinInject
 import org.spotube.millennium.composables.MillenniumButton
 import org.spotube.millennium.composables.MillenniumButtonStyle
 import org.spotube.millennium.theme.MillenniumTheme
+import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbum
 import org.spotube.spotube.core.ui.theming.AppTheme
 import org.spotube.spotube.modules.plugin.components.PluginCallout
 import org.spotube.spotube.modules.plugin.components.PluginPanel
@@ -164,6 +165,13 @@ private const val SHOWN = 100
 internal fun spottyFlyRequested(wishes: List<HolyWish>): List<HolyWish> = wishes
     .sortedBy { listOf(HolyStage.Unmatched, HolyStage.Waiting, HolyStage.Queued, HolyStage.Arrived).indexOf(it.stage) }
     .take(SHOWN)
+
+/** The album in the HolyArrs library that a request that has arrived asked for, or null if none surely is. */
+internal fun spottyFlyArrivedAlbum(wish: HolyWish, albums: List<MetadataAlbum.Detailed>): MetadataAlbum.Detailed? {
+    val theirs = albums.filter { album -> album.artists.any { holyArtist(it.name) == holyArtist(wish.artist) } }
+    return theirs.firstOrNull { holyPlain(it.title) == holyPlain(wish.album) }
+        ?: theirs.firstOrNull { sameAlbum(it.title, wish.album) }
+}
 
 /** What can be done about one request. */
 @Composable

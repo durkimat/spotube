@@ -111,6 +111,11 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
 - Coming back rewinds a little, more after a longer break. This can be switched off.
 - The sleep timer has no shake to add time: the owner decided against it.
 
+## Podcast feeds
+
+- A podcast the directory doesn't have is added by its feed address, under Podcasts on the Plugins page, and then
+  sits with the followed ones. Only the address's server is shown back: the rest can hold a subscriber's key.
+
 ## Live radio
 
 - The player shows the song a station says it is playing. Actions (heart, add to playlist, download) appear only for
@@ -167,6 +172,7 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
 
 ## HolyArrs copies of downloads
 
+- A request that has arrived opens its album with a tap, and leaves the Requested list a week after arriving.
 - A download that HolyArrs already holds in clearly better quality (lossless for lossy, or half as much again in bit
   rate) is replaced by itself, playlists and albums saved before included. Only certain matches, on Wi-Fi, keeping the
   old file until the new one has arrived, and never the song playing. It pauses when the phone is nearly full.

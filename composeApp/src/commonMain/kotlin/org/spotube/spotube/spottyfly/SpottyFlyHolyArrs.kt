@@ -113,6 +113,8 @@ internal data class HolyWish(
     val total: Int = 0,
     val at: Long = 0,
     val nextTry: Long = 0,
+    /** When it was first seen to have come. */
+    val arrivedAt: Long = 0,
 )
 
 /** A song's file in the HolyArrs library, ready to be played. */
@@ -498,9 +500,17 @@ internal class SpottyFlyHolyArrs(
             }
         }
         for (wish in _wishes.value.filter { it.stage == HolyStage.Waiting }) look(wish)
-        val old = now() - KEEP_MILLIS
-        if (_wishes.value.any { it.stage == HolyStage.Arrived && it.at < old }) {
-            change { all -> all.filterNot { it.stage == HolyStage.Arrived && it.at < old } }
+        // One that has come stays for a week, counted from when it came.
+        val time = now()
+        change { all ->
+            all.mapNotNull {
+                when {
+                    it.stage != HolyStage.Arrived -> if (it.arrivedAt == 0L) it else it.copy(arrivedAt = 0)
+                    it.arrivedAt == 0L -> it.copy(arrivedAt = time)
+                    time - it.arrivedAt > KEEP_MILLIS -> null
+                    else -> it
+                }
+            }
         }
     }
 
@@ -784,7 +794,7 @@ internal class SpottyFlyHolyArrs(
         const val IDLE_MILLIS = 5 * 60_000L
         const val RETRY_MILLIS = 10 * 60_000L
         const val DAY_MILLIS = 24 * 60 * 60_000L
-        const val KEEP_MILLIS = 30 * DAY_MILLIS
+        const val KEEP_MILLIS = 7 * DAY_MILLIS
         const val AT_ONCE = 3
         const val NAMESAKES = 3
         const val MOST = 500
