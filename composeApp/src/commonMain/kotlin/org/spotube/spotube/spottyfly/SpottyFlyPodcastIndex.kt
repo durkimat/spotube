@@ -41,6 +41,8 @@ internal const val PODCAST_INDEX_SIGN_UP = "https://api.podcastindex.org/"
 private const val SEARCH = "https://api.podcastindex.org/api/1.0/search/byterm"
 private const val TRENDING = "https://api.podcastindex.org/api/1.0/podcasts/trending"
 private const val TRENDING_COUNT = 200
+// Searches episodes' names and descriptions too, despite its name.
+private const val EPISODES = "https://api.podcastindex.org/api/1.0/search/byperson"
 // The directory can't be asked by country, so it is asked for English.
 private const val ENGLISH = "en,en-gb,en-us,en-au,en-ca,en-ie,en-nz"
 private val json = Json { ignoreUnknownKeys = true }
@@ -84,6 +86,17 @@ internal class SpottyFlyPodcastIndex(
             parameter("lang", ENGLISH)
             if (categories != null) parameter("cat", categories)
         }.second?.let(::parseIndexShows)
+    }
+
+    /** Episodes mentioning [term]; null when it can't be asked. */
+    suspend fun episodes(term: String): List<EpisodeFind>? {
+        val account = _account.value
+        if (!account.ready) return null
+        return ask(account, EPISODES) {
+            parameter("q", term)
+            parameter("max", "100")
+            parameter("fulltext", "")
+        }.second?.let(::parseIndexEpisodes)
     }
 
     private suspend fun searching(account: IndexAccount, term: String) = ask(account, SEARCH) {

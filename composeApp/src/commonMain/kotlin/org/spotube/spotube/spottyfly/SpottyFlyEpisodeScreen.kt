@@ -211,32 +211,13 @@ internal fun SpottyFlyEpisodesPage(
     }
 
     about?.let { episode ->
-        SpottyFlySheet(episode.title, { about = null }) {
-            val facts = listOfNotNull(
-                numbering(episode), episode.date.ifEmpty { null },
-                episode.seconds.takeIf { it > 0 }?.let { "${it / 60} min" },
-            ).joinToString("  •  ")
-            if (facts.isNotEmpty()) Words(facts, 13, color = MillenniumTheme.colors.muted, lines = 3)
-            SpottyFlyActions(Modifier.padding(vertical = 10.dp)) {
-                SpottyFlyAction(stringResource(Res.string.spottyfly_pod_play), SpottyFlyIcons.Play) {
-                    val among = found ?: listed
-                    about = null
-                    play(among, among.indexOfFirst { it.url == episode.url }.coerceAtLeast(0))
-                }
-                when {
-                    episode.url in keptUrls -> SpottyFlyAction(
-                        stringResource(Res.string.spottyfly_download_remove), SpottyFlyIcons.Trash,
-                    ) { saving.remove(setOf(episode.url)) }
-                    fetching[episode.url]?.failed == false -> SpottyFlyAction(
-                        stringResource(Res.string.spottyfly_pod_stop), SpottyFlyIcons.Stop,
-                    ) { saving.stop(setOf(episode.url)) }
-                    else -> SpottyFlyAction(download, SpottyFlyIcons.Download) {
-                        saving.keep(origin, episode, order[episode.url] ?: 0)
-                    }
-                }
-            }
-            Words(episode.about, 14, Modifier.padding(bottom = 8.dp), lines = Int.MAX_VALUE)
-        }
+        EpisodeSheet(
+            origin, episode, order[episode.url] ?: 0, numbering(episode), onDismiss = { about = null },
+            play = {
+                val among = found ?: listed
+                play(among, among.indexOfFirst { it.url == episode.url }.coerceAtLeast(0))
+            },
+        )
     }
 
     if (settingAuto) AutoSheet(origin.id, onDismiss = { settingAuto = false })
@@ -269,6 +250,51 @@ internal fun SpottyFlyEpisodesPage(
                 SpottyFlyAction(stringResource(Res.string.spottyfly_cancel), SpottyFlyIcons.Close) { asking = null }
             }
         }
+    }
+}
+
+/** What is said about one episode, with what can be done to it. */
+@Composable
+internal fun EpisodeSheet(
+    origin: Origin,
+    episode: Episode,
+    /** Where it comes in its podcast or book. */
+    order: Int,
+    /** Its series and number, or whatever else places it. */
+    place: String?,
+    onDismiss: () -> Unit,
+    play: () -> Unit,
+    saving: SpottyFlyEpisodes = koinInject(),
+    /** Anything else that can be done. */
+    more: @Composable () -> Unit = {},
+) {
+    val kept by saving.kept.collectAsState()
+    val fetching by saving.fetching.collectAsState()
+    val download = stringResource(Res.string.spottyfly_menu_download)
+    SpottyFlySheet(episode.title, onDismiss) {
+        val facts = listOfNotNull(
+            place, episode.date.ifEmpty { null },
+            episode.seconds.takeIf { it > 0 }?.let { "${it / 60} min" },
+        ).joinToString("  •  ")
+        if (facts.isNotEmpty()) Words(facts, 13, color = MillenniumTheme.colors.muted, lines = 3)
+        SpottyFlyActions(Modifier.padding(vertical = 10.dp)) {
+            SpottyFlyAction(stringResource(Res.string.spottyfly_pod_play), SpottyFlyIcons.Play) {
+                onDismiss()
+                play()
+            }
+            when {
+                kept.any { it.url == episode.url } -> SpottyFlyAction(
+                    stringResource(Res.string.spottyfly_download_remove), SpottyFlyIcons.Trash,
+                ) { saving.remove(setOf(episode.url)) }
+                fetching[episode.url]?.failed == false -> SpottyFlyAction(
+                    stringResource(Res.string.spottyfly_pod_stop), SpottyFlyIcons.Stop,
+                ) { saving.stop(setOf(episode.url)) }
+                else -> SpottyFlyAction(download, SpottyFlyIcons.Download) { saving.keep(origin, episode, order) }
+            }
+            more()
+        }
+        // A long description scrolls within the sheet.
+        Words(episode.about, 14, Modifier.padding(bottom = 8.dp), lines = Int.MAX_VALUE)
     }
 }
 
@@ -355,6 +381,10 @@ internal fun Line(
     /** A cover's address, empty for one with no picture; null for a line that never has one. */
     art: String? = null,
     onMark: () -> Unit = {},
+    /** A second line of detail, where one isn't enough to hold it all. */
+    more: String = "",
+    /** A further remark under the detail, such as the words that matched a search. */
+    note: String = "",
     onInfo: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
@@ -370,6 +400,8 @@ internal fun Line(
         Column(Modifier.weight(1f)) {
             Words(title, 16, color = if (current) colors.accent else colors.text, weight = FontWeight.Medium, lines = 2)
             if (detail.isNotEmpty()) Words(detail, 13, color = colors.muted, lines = 2)
+            if (more.isNotEmpty()) Words(more, 13, color = colors.muted, lines = 2)
+            if (note.isNotEmpty()) Words(note, 12, color = colors.text, lines = 3)
         }
         if (onInfo != null) RoundButton(
             SpottyFlyIcons.Info, stringResource(Res.string.spottyfly_pod_info), iconSize = 20.dp, tint = colors.muted,

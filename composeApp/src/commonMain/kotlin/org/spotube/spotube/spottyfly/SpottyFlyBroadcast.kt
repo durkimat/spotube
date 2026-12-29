@@ -302,6 +302,30 @@ internal class SpottyFlyBroadcast(
         if (asked.isNotEmpty() && asked.all { it == null }) null else mergeShows(asked.filterNotNull())
     }
 
+    /**
+     * Episodes mentioning [term], one list for each directory switched on that answered; null when none
+     * of them can be reached.
+     */
+    suspend fun episodesAbout(term: String): List<List<EpisodeFind>>? = coroutineScope {
+        val on = _saved.value
+        val asked = listOfNotNull(
+            if (on.apple) async { appleEpisodes(term) } else null,
+            index?.takeIf { on.podcastIndex && it.account.value.ready }?.let { async { it.episodes(term) } },
+        ).awaitAll()
+        if (asked.isNotEmpty() && asked.all { it == null }) null else asked.filterNotNull()
+    }
+
+    private suspend fun appleEpisodes(term: String): List<EpisodeFind>? {
+        val found = ask("https://itunes.apple.com/search") {
+            parameter("media", "podcast")
+            parameter("entity", "podcastEpisode")
+            parameter("term", term)
+            parameter("limit", "200")
+            parameter("country", "GB")
+        } ?: return null
+        return withContext(Dispatchers.Default) { parseAppleEpisodes(found) }
+    }
+
     private suspend fun appleShows(term: String): List<Show>? = ask("https://itunes.apple.com/search") {
         parameter("media", "podcast")
         parameter("term", term)

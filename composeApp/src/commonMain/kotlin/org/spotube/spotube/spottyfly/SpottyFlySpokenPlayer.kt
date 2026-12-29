@@ -212,11 +212,13 @@ internal fun ColumnScope.SpottyFlySpokenControls(
         ) { parts.getOrNull(at + 1)?.let { go(it.file, it.startMs) } }
     }
 
-    // The speakers button sits here too, so that the whole player fits on the screen.
+    // The speakers button sits here too, so that the whole player fits on the screen: on the left, as it is
+    // on the music and radio players.
     Row(
-        Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(Modifier.weight(1f)) { SpottyFlyDevicesButton() }
         // A speaker plays at its own pace.
         if (remote == null) GlassChip(null, speedLabel(speed), speed != 1f) { sheet = SpokenSheet.Speed }
         val sleeping = optionsState.sleepTimerRemainingMs
@@ -231,7 +233,6 @@ internal fun ColumnScope.SpottyFlySpokenControls(
             stringResource(if (origin.book) Res.string.spottyfly_spoken_chapters else Res.string.spottyfly_spoken_episodes),
             false,
         ) { sheet = SpokenSheet.Chapters }
-        SpottyFlyDevicesButton(Modifier.weight(1f, fill = false))
     }
 
     fun close() {

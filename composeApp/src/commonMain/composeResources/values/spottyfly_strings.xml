@@ -24,7 +24,7 @@
     <string name="spottyfly_tuning_noise">Tuning noise between stations</string>
     <string name="spottyfly_tuning_noise_about">The sound of an old radio dial, as one station fades into the next</string>
     <string name="spottyfly_broadcast_search_stations">Search stations</string>
-    <string name="spottyfly_broadcast_search_podcasts">Search podcasts</string>
+    <string name="spottyfly_broadcast_search_podcasts">Search podcasts and episodes</string>
     <string name="spottyfly_podcasts_help">Search looks in the directories switched on here. A podcast that isn’t in them can be added by its feed address. It then shows under Radio &gt; Podcasts.</string>
     <string name="spottyfly_podcasts_on">Searched</string>
     <string name="spottyfly_podcasts_needs_key">Needs a free key</string>
@@ -647,6 +647,9 @@
     <string name="spottyfly_pod_downloaded">Downloaded</string>
     <string name="spottyfly_pod_discover">Discover</string>
     <string name="spottyfly_pod_load_more">Load more</string>
+    <string name="spottyfly_pod_found_episodes">Episodes</string>
+    <string name="spottyfly_pod_show_all">Show all %1$d</string>
+    <string name="spottyfly_pod_open">Open podcast</string>
     <string name="spottyfly_pod_none_continue">Nothing part heard yet.</string>
     <string name="spottyfly_pod_none_downloaded">Nothing downloaded yet.</string>
     <string name="spottyfly_pod_search_episodes">Search these episodes</string>
