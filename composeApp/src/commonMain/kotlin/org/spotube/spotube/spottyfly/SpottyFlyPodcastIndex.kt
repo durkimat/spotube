@@ -5,6 +5,7 @@
 package org.spotube.spotube.spottyfly
 
 import io.ktor.client.HttpClient
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -38,6 +39,10 @@ internal enum class IndexCheck { Ok, Refused, Unreachable }
 internal const val PODCAST_INDEX_SIGN_UP = "https://api.podcastindex.org/"
 
 private const val SEARCH = "https://api.podcastindex.org/api/1.0/search/byterm"
+private const val TRENDING = "https://api.podcastindex.org/api/1.0/podcasts/trending"
+private const val TRENDING_COUNT = 200
+// The directory can't be asked by country, so it is asked for English.
+private const val ENGLISH = "en,en-gb,en-us,en-au,en-ca,en-ie,en-nz"
 private val json = Json { ignoreUnknownKeys = true }
 
 /** Search of podcastindex.org, an open directory of podcasts, with the listener's own key. */
@@ -56,7 +61,7 @@ internal class SpottyFlyPodcastIndex(
     suspend fun connect(key: String, secret: String): IndexCheck {
         val tried = IndexAccount(key.trim(), secret.trim())
         if (!tried.ready) return IndexCheck.Refused
-        val (check, _) = ask(tried, "podcast")
+        val (check, _) = searching(tried, "podcast")
         if (check == IndexCheck.Ok) keep(tried)
         return check
     }
@@ -67,18 +72,37 @@ internal class SpottyFlyPodcastIndex(
     suspend fun search(term: String): List<Show>? {
         val account = _account.value
         if (!account.ready) return null
-        return ask(account, term).second?.let(::parseIndexShows)
+        return searching(account, term).second?.let(::parseIndexShows)
     }
 
-    private suspend fun ask(account: IndexAccount, term: String): Pair<IndexCheck, String?> = try {
+    /** What is trending in [categories], given by the directory's numbers, or overall; null when it can't be asked. */
+    suspend fun trending(categories: String?): List<Show>? {
+        val account = _account.value
+        if (!account.ready) return null
+        return ask(account, TRENDING) {
+            parameter("max", TRENDING_COUNT.toString())
+            parameter("lang", ENGLISH)
+            if (categories != null) parameter("cat", categories)
+        }.second?.let(::parseIndexShows)
+    }
+
+    private suspend fun searching(account: IndexAccount, term: String) = ask(account, SEARCH) {
+        parameter("q", term)
+        parameter("max", "25")
+    }
+
+    private suspend fun ask(
+        account: IndexAccount,
+        url: String,
+        query: HttpRequestBuilder.() -> Unit,
+    ): Pair<IndexCheck, String?> = try {
         val time = now()
-        val response = client.get(SEARCH) {
+        val response = client.get(url) {
             header(HttpHeaders.UserAgent, "SpottyFly/1.0")
             header("X-Auth-Date", time.toString())
             header("X-Auth-Key", account.key)
             header(HttpHeaders.Authorization, indexSignature(account.key, account.secret, time))
-            parameter("q", term)
-            parameter("max", "25")
+            query()
         }
         when {
             response.status.isSuccess() -> IndexCheck.Ok to response.bodyAsText()

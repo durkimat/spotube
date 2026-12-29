@@ -30,8 +30,8 @@
     <string name="spottyfly_podcasts_needs_key">Needs a free key</string>
     <string name="spottyfly_podcasts_none_on">No podcast directory is switched on. See Plugins &gt; Podcasts.</string>
     <string name="spottyfly_podcasts_search">Search this directory</string>
-    <string name="spottyfly_podcasts_search_apple">Also shows Apple’s popular podcasts under Radio &gt; Podcasts.</string>
-    <string name="spottyfly_podcasts_search_index">Its finds are listed alongside the others.</string>
+    <string name="spottyfly_podcasts_search_apple">Its popular chart is shown under Radio &gt; Podcasts &gt; Discover.</string>
+    <string name="spottyfly_podcasts_search_index">Its finds, and what is trending there, are listed alongside the others.</string>
     <string name="spottyfly_podcasts_key_how">Make a free account at Podcast Index. It gives you an API key and a secret: enter both here.</string>
     <string name="spottyfly_podcasts_key_get">Get a free key</string>
     <string name="spottyfly_podcasts_key">API key</string>
@@ -646,6 +646,7 @@
     <string name="spottyfly_pod_continue">Continue</string>
     <string name="spottyfly_pod_downloaded">Downloaded</string>
     <string name="spottyfly_pod_discover">Discover</string>
+    <string name="spottyfly_pod_load_more">Load more</string>
     <string name="spottyfly_pod_none_continue">Nothing part heard yet.</string>
     <string name="spottyfly_pod_none_downloaded">Nothing downloaded yet.</string>
     <string name="spottyfly_pod_search_episodes">Search these episodes</string>

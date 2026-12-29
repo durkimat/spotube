@@ -309,12 +309,24 @@ internal class SpottyFlyBroadcast(
         parameter("country", "GB")
     }?.let(::parseShows)
 
-    /** The most followed podcasts in the UK, on the topic with Apple's number [genre] or overall. */
-    suspend fun popularShows(genre: Int?): List<Show>? {
-        // The chart is Apple's, so it goes with its switch.
-        if (!_saved.value.apple) return emptyList()
+    /**
+     * Popular podcasts on the topic with Apple's number [genre] or overall, from every directory switched on: Apple's
+     * UK chart and what is trending in Podcast Index. Null when none of them can be reached.
+     */
+    suspend fun popularShows(genre: Int?): List<Show>? = coroutineScope {
+        val on = _saved.value
+        val asked = listOfNotNull(
+            if (on.apple) async { appleChart(genre) } else null,
+            index?.takeIf { on.podcastIndex && it.account.value.ready }
+                ?.let { async { it.trending(genre?.let(indexCategories::get)) } },
+        ).awaitAll()
+        if (asked.isNotEmpty() && asked.all { it == null }) null else mergeShows(asked.filterNotNull())
+    }
+
+    private suspend fun appleChart(genre: Int?): List<Show>? {
         val topic = genre?.let { "/genre=$it" }.orEmpty()
-        val chart = ask("https://itunes.apple.com/gb/rss/toppodcasts/limit=30$topic/json") {} ?: return null
+        // 200 is as long as Apple's chart goes.
+        val chart = ask("https://itunes.apple.com/gb/rss/toppodcasts/limit=200$topic/json") {} ?: return null
         val ids = parseChart(chart)
         if (ids.isEmpty()) return emptyList()
         // The chart doesn't carry the feeds; a second request gets them all.
@@ -389,6 +401,12 @@ internal class SpottyFlyBroadcast(
 }
 
 private const val ARCHIVE = "ia:"
+
+/** Apple's topic numbers, with the Podcast Index category numbers that cover the same. */
+private val indexCategories = mapOf(
+    1303 to "16", 1489 to "55", 1488 to "103", 1487 to "28", 1533 to "67", 1324 to "77,78", 1545 to "86",
+    1309 to "104,105", 1321 to "9", 1301 to "1", 1305 to "36", 1310 to "53",
+)
 
 /** The podcast numbers in one of Apple's charts, best first. */
 internal fun parseChart(text: String): List<String> {

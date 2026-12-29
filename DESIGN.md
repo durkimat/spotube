@@ -115,8 +115,10 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
 
 ## Podcasts and audiobooks: finding and downloading
 
-- Podcasts has four pages, as small choices: Following, Continue, Downloaded, Discover (the popular chart and its
-  topics). Audiobooks has the same without Following. All four must fit across a narrow phone.
+- Podcasts has four pages, as small choices: Following, Continue, Downloaded, Discover (what is popular, overall and by
+  topic, from every directory switched on). Audiobooks has the same without Following. All four must fit across a narrow phone.
+- Podcast Discover takes Apple's UK chart and Podcast Index's trending list (English; it has no country) in turn,
+  without repeats. It shows 100, then "Load more"; the place in the list is kept on coming back from a podcast.
 - Lists of podcasts, books and stations offer Library's list or grid button and share its setting. Episodes and
   chapters stay lists. The tuning dial is unchanged.
 - Every episode in a feed is listed, under fold headings by series (by year when a long feed numbers none), newest

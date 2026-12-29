@@ -221,6 +221,8 @@ private val podcastTopics = listOf(
     "Kids" to 1305, "Music" to 1310,
 )
 
+private const val DISCOVER_PAGE = 100
+
 private val bookCategories = listOf(
     "Popular" to null, "Mystery" to "mystery", "Science fiction" to "science fiction", "Adventure" to "adventure",
     "Children's" to "children", "Romance" to "romance", "History" to "history", "Poetry" to "poetry",
@@ -408,10 +410,14 @@ private fun PodcastTab(
     var topic by rememberSaveable { mutableStateOf<Int?>(null) }
     var popular by remember { mutableStateOf<Answer<Show>>(Answer.Asking) }
     var popularAttempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(topic, popularAttempt, saved.apple) {
+    val charted = saved.apple || (saved.podcastIndex && indexReady)
+    LaunchedEffect(topic, popularAttempt, saved.apple, saved.podcastIndex, indexReady) {
         popular = Answer.Asking
         popular = answer(broadcast.popularShows(topic))
     }
+    var shown by rememberSaveable(topic) { mutableIntStateOf(DISCOVER_PAGE) }
+    // Kept here, so that coming back from a podcast doesn't lose the place in a long list.
+    val discovering = rememberLazyListState()
     // An episode picked from "Continue", to be played once its podcast's list has arrived.
     var wanted by remember { mutableStateOf<String?>(null) }
     fun originOf(show: Show) = Origin(false, show.feed, show.title, show.author, show.art)
@@ -469,7 +475,7 @@ private fun PodcastTab(
         SectionChips(Section.entries, section) { section = it }
     }
     WithViewButton(grid) {
-        if (!searching && section == Section.Discover && saved.apple) SpottyFlyFilters {
+        if (!searching && section == Section.Discover && charted) SpottyFlyFilters {
             items(podcastTopics) { (label, value) -> SpottyFlySubChip(label, topic == value) { topic = value } }
         }
     }
@@ -482,11 +488,15 @@ private fun PodcastTab(
             onOpen(OpenShow(Show(origin.title, origin.by, origin.id, origin.art), false))
         }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 24.dp)) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        state = if (!searching && section == Section.Discover) discovering else rememberLazyListState(),
+        contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 24.dp),
+    ) {
         if (searching) {
             status(
                 found,
-                stringNone = if (saved.apple || (saved.podcastIndex && indexReady)) Res.string.spottyfly_broadcast_none
+                stringNone = if (charted) Res.string.spottyfly_broadcast_none
                 else Res.string.spottyfly_podcasts_none_on,
             ) {}
             covers(tiles((found as? Answer.Got)?.items.orEmpty()), grid)
@@ -504,10 +514,18 @@ private fun PodcastTab(
                 covers(downloaded, grid)
             }
             Section.Discover -> {
-                if (saved.apple) status(popular, stringNone = Res.string.spottyfly_broadcast_none) { popularAttempt++ }
+                if (charted) status(popular, stringNone = Res.string.spottyfly_broadcast_none) { popularAttempt++ }
                 // With no chart there is nothing here but the way to find one.
                 else item { Note(stringResource(Res.string.spottyfly_broadcast_podcasts_about)) }
-                covers(tiles((popular as? Answer.Got)?.items.orEmpty()), grid)
+                val all = (popular as? Answer.Got)?.items.orEmpty()
+                covers(tiles(all.take(shown)), grid)
+                if (all.size > shown) item {
+                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        SpottyFlyAction(stringResource(Res.string.spottyfly_pod_load_more), SpottyFlyIcons.Add) {
+                            shown += DISCOVER_PAGE
+                        }
+                    }
+                }
             }
         }
     }
