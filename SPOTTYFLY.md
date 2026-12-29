@@ -39,7 +39,7 @@ Never keep two of the same thing, unless each does something the other can't.
 - Home, Search categories, "For you" mixes from ListenBrainz.
 - Radio, podcasts and audiobooks (Audiobookshelf). Audiobookshelf is set up on the Plugins page as
   `AUDIOBOOKSHELF_PLUGIN` (never in `BUILT_IN_PLUGINS`), listed under Audiobooks (`SpottyFlyShelfScreen.kt`).
-- Podcast feeds added by address (`SpottyFlyPodcastSources.kt`). Hook: `DefaultAbilityPluginList`.
+- Podcast directories and feeds added by address (`SpottyFlyPodcastSources.kt`, `SpottyFlyPodcastIndex.kt`). Hooks: `BuiltInPlugins`, `PluginCard`, `PluginScreen`. Hook: `DefaultAbilityPluginList`.
 - Spoken listening (`SpottyFlySpoken.kt`, `SpottyFlySpokenPlayer.kt`): chapters, skips, speed per book, rewind on
   resume, sleep to the end of a chapter, fade out. Hooks: the sleep timer in `PlayerOptionsViewModel`
   (`SpottyFlySleepExtras`) and `SpottyFlyPlayerBody`.

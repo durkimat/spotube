@@ -76,6 +76,12 @@ val spottyFlyModule = module {
         SpottyFlyBroadcast(
             get<HttpClientFactory>().default, "${get<Paths>().getApplicationDataDirPath()}/spottyfly/broadcast.json".toPath(),
             webAddress = episodes::webAddress,
+            index = get(),
+        )
+    }
+    single {
+        SpottyFlyPodcastIndex(
+            get<HttpClientFactory>().default, "${get<Paths>().getApplicationDataDirPath()}/spottyfly/podcastindex.json".toPath(),
         )
     }
     single {

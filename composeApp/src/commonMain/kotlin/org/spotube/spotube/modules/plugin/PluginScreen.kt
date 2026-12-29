@@ -146,6 +146,11 @@ import androidx.compose.runtime.mutableStateOf
 import org.spotube.spotube.spottyfly.SpottyFlyHolyArrs
 import org.spotube.spotube.spottyfly.SpottyFlyHolyArrsFields
 import org.spotube.spotube.spottyfly.SpottyFlyShelfFields
+import org.spotube.spotube.spottyfly.SpottyFlyAppleFields
+import org.spotube.spotube.spottyfly.SpottyFlyPodcastIndex
+import org.spotube.spotube.spottyfly.SpottyFlyPodcastIndexFields
+import org.spotube.spotube.modules.plugin.APPLE_PODCASTS_PLUGIN
+import org.spotube.spotube.modules.plugin.PODCAST_INDEX_PLUGIN
 import org.spotube.spotube.spottyfly.SpottyFlyAudiobookshelf
 import org.spotube.spotube.spottyfly.SpottyFlyPrefs
 import org.spotube.spotube.spottyfly.SpottyFlyAssistantFields
@@ -315,6 +320,24 @@ internal fun PluginScreenContent(
         onAccount = { holyArrs.disconnect() },
         onDismiss = { holyArrsShown = false })
 
+    // SpottyFly: and the podcast directories.
+    var podcastPage by remember { mutableStateOf<PluginEntry?>(null) }
+    val podcastIndex: SpottyFlyPodcastIndex = koinInject()
+    val indexReady = podcastIndex.account.collectAsStateWithLifecycle().value.ready
+    podcastPage?.let { page ->
+        PluginInfoDialog(
+            plugin = page,
+            cookieDomains = emptyList(),
+            logoPath = null,
+            supportText = null,
+            isLoadingSupport = false,
+            onRemove = null,
+            // Its own fields take the key, so there is only ever removing it to offer.
+            account = PluginAuthState(requiresAuth = page.id == PODCAST_INDEX_PLUGIN.id && indexReady, isLoggedIn = true),
+            onAccount = { podcastIndex.disconnect() },
+            onDismiss = { podcastPage = null })
+    }
+
     val state = uiState
     if (state is PluginUiState.Data) {
         if (state.installDialogRepo != null) {
@@ -465,7 +488,8 @@ internal fun PluginScreenContent(
                                             viewModel.login(plugin)
                                         },
                                         onHolyArrs = { holyArrsShown = true },
-                                        onShelf = { shelfShown = true })
+                                        onShelf = { shelfShown = true },
+                                        onPodcastIndex = { podcastPage = PODCAST_INDEX_PLUGIN })
                                     // Someone setting up a new phone may have all of this saved already.
                                     val backup = if (onboarding) KoinPlatform.getKoin().getOrNull<SpottyFlyBackup>() else null
                                     if (backup != null) {
@@ -493,7 +517,8 @@ internal fun PluginScreenContent(
                                     onLogout = viewModel::logout,
                                     onConfigure = viewModel::configurePlugin,
                                     unfolded = unfolded,
-                                    onAudiobooks = { shelfShown = true })
+                                    onAudiobooks = { shelfShown = true },
+                                    onPodcasts = { podcastPage = it })
                             }
 
                             item {
@@ -563,8 +588,21 @@ internal fun PluginScreenContent(
                                             onInfo = { shelfShown = true },
                                             onRemove = {})
                                     }
-                                    data.plugins.forEachIndexed { index, item ->
+                                    val directories = listOfNotNull(APPLE_PODCASTS_PLUGIN, PODCAST_INDEX_PLUGIN.takeIf { indexReady })
+                                    directories.forEachIndexed { index, directory ->
                                         if (index > 0 || holyArrsReady || shelfReady) PluginRowSeparator()
+                                        PluginCard(
+                                            item = PluginListItem(
+                                                plugin = directory,
+                                                isSelected = false,
+                                                authState = PluginAuthState(),
+                                                logoPath = null,
+                                                isBuiltIn = true),
+                                            onInfo = { podcastPage = directory },
+                                            onRemove = {})
+                                    }
+                                    data.plugins.forEachIndexed { index, item ->
+                                        PluginRowSeparator()
                                         PluginCard(
                                             item = item,
                                             onInfo = { viewModel.showPluginInfo(item.plugin) },
@@ -964,6 +1002,8 @@ private fun PluginInfoDialog(
 
             if (plugin.id == HOLYARRS_PLUGIN.id) SpottyFlyHolyArrsFields()
             if (plugin.id == AUDIOBOOKSHELF_PLUGIN.id) SpottyFlyShelfFields()
+            if (plugin.id == APPLE_PODCASTS_PLUGIN.id) SpottyFlyAppleFields()
+            if (plugin.id == PODCAST_INDEX_PLUGIN.id) SpottyFlyPodcastIndexFields()
 
             // SpottyFly: nothing to show for a plugin that asks for nothing.
             if (!supportText.isNullOrBlank()) PluginSupportSection(supportText = supportText, isLoading = isLoadingSupport)

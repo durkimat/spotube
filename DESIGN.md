@@ -116,6 +116,10 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
 - A podcast the directory doesn't have is added by its feed address, under Podcasts on the Plugins page, and then
   sits with the followed ones. Only the address's server is shown back: the rest can hold a subscriber's key.
 
+Podcast directories (Apple Podcasts, Podcast Index) are shown like plugins: a row each with a switch under
+Podcasts, a page of their own, and a place under Installed. Their marks are ours, not the services' logos.
+Podcast Index takes the listener's own key: its terms forbid one built into open source. Never ship one.
+
 ## Live radio
 
 - The player shows the song a station says it is playing. Actions (heart, add to playlist, download) appear only for

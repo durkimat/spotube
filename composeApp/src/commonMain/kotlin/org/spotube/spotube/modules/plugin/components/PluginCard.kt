@@ -17,8 +17,11 @@
 
 package org.spotube.spotube.modules.plugin.components
 
+import org.spotube.spotube.modules.plugin.APPLE_PODCASTS_PLUGIN
 import org.spotube.spotube.modules.plugin.AUDIOBOOKSHELF_PLUGIN
+import org.spotube.spotube.modules.plugin.PODCAST_INDEX_PLUGIN
 import spotube.composeapp.generated.resources.spottyfly_audiobooks_title
+import spotube.composeapp.generated.resources.spottyfly_broadcast_podcasts
 import org.spotube.spotube.core.ui.theming.appRowWash
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -167,6 +170,10 @@ private fun PluginRowMeta(item: PluginListItem) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         // SpottyFly: not one of the plugin jobs, so it is named here.
+        if (plugin.id == APPLE_PODCASTS_PLUGIN.id || plugin.id == PODCAST_INDEX_PLUGIN.id) Text(
+            stringResource(Res.string.spottyfly_broadcast_podcasts),
+            style = AppTheme.typography.bodySmall,
+            color = AppTheme.colors.onSurfaceVariant)
         if (plugin.id == AUDIOBOOKSHELF_PLUGIN.id) Text(
             stringResource(Res.string.spottyfly_audiobooks_title),
             style = AppTheme.typography.bodySmall,

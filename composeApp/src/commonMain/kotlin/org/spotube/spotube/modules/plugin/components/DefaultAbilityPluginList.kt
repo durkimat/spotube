@@ -183,7 +183,8 @@ internal fun DefaultAbilityPluginList(
     installed: List<PluginListItem> = emptyList(),
     /** SpottyFly: show every list open, for the welcome pages and the tutorial. */
     unfolded: Boolean = false,
-    onAudiobooks: () -> Unit = {}) {
+    onAudiobooks: () -> Unit = {},
+    onPodcasts: (PluginEntry) -> Unit = {}) {
     val prefs: SpottyFlyPrefs = koinInject()
     val folds by prefs.folds.collectAsState()
     val holyArrs by koinInject<org.spotube.spotube.spottyfly.SpottyFlyHolyArrs>().account.collectAsState()
@@ -202,7 +203,8 @@ internal fun DefaultAbilityPluginList(
             if (group === scrobble) PluginListPanel {
                 org.spotube.spotube.spottyfly.SpottyFlyPodcastSources(
                     open = unfolded || FOLD_PODCASTS in folds,
-                    onToggle = { prefs.toggleFold(FOLD_PODCASTS) })
+                    onToggle = { prefs.toggleFold(FOLD_PODCASTS) },
+                    onSetUp = onPodcasts)
             }
             PluginListPanel {
                 group.forEachIndexed { index, selection ->

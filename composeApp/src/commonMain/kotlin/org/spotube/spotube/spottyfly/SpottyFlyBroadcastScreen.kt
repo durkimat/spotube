@@ -338,11 +338,12 @@ private fun PodcastTab(field: TextFieldState, broadcast: SpottyFlyBroadcast = ko
     val kept by saving.kept.collectAsState()
     val fetching by saving.fetching.collectAsState()
     val playingUrl = playing?.url?.let(saving::webAddress)
+    val indexReady = koinInject<SpottyFlyPodcastIndex>().account.collectAsState().value.ready
     var open by remember { mutableStateOf<Show?>(null) }
     var topic by rememberSaveable { mutableStateOf<Int?>(null) }
     var popular by remember { mutableStateOf<Answer<Show>>(Answer.Asking) }
     var popularAttempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(topic, popularAttempt) {
+    LaunchedEffect(topic, popularAttempt, saved.apple) {
         popular = Answer.Asking
         popular = answer(broadcast.popularShows(topic))
     }
@@ -376,7 +377,7 @@ private fun PodcastTab(field: TextFieldState, broadcast: SpottyFlyBroadcast = ko
     }
     SpottyFlyBack(show != null) { open = null }
 
-    if (show == null && term.length < 3) SpottyFlyFilters {
+    if (show == null && term.length < 3 && saved.apple) SpottyFlyFilters {
         items(podcastTopics) { (label, value) -> SpottyFlySubChip(label, topic == value) { topic = value } }
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 24.dp)) {
@@ -405,10 +406,14 @@ private fun PodcastTab(field: TextFieldState, broadcast: SpottyFlyBroadcast = ko
                     item { SpottyFlySectionTitle(stringResource(Res.string.spottyfly_broadcast_following)) }
                     items(saved.shows) { Line(it.title, it.author, art = it.art) { open = it } }
                 }
-                status(popular, stringNone = Res.string.spottyfly_broadcast_none) { popularAttempt++ }
+                if (saved.apple) status(popular, stringNone = Res.string.spottyfly_broadcast_none) { popularAttempt++ }
                 items((popular as? Answer.Got)?.items.orEmpty()) { Line(it.title, it.author, art = it.art) { open = it } }
             } else {
-                status(found, stringNone = Res.string.spottyfly_broadcast_none) {}
+                status(
+                    found,
+                    stringNone = if (saved.apple || (saved.podcastIndex && indexReady)) Res.string.spottyfly_broadcast_none
+                    else Res.string.spottyfly_podcasts_none_on,
+                ) {}
                 items((found as? Answer.Got)?.items.orEmpty()) { Line(it.title, it.author, art = it.art) { open = it } }
             }
         } else {

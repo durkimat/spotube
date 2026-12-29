@@ -33,6 +33,20 @@ import org.koin.compose.koinInject
 import org.spotube.millennium.composables.MillenniumTextField
 import org.spotube.millennium.theme.MillenniumTheme
 import org.spotube.spotube.core.ui.theming.AppTheme
+import org.spotube.spotube.modules.plugin.components.PluginCallout
+import org.spotube.spotube.modules.plugin.components.PluginPanel
+import org.spotube.spotube.modules.settings.components.TextInputSettingCard
+import org.spotube.spotube.modules.settings.components.SwitchSettingCard
+import org.spotube.millennium.composables.MillenniumSwitch
+import org.spotube.spotube.modules.plugin.PluginEntry
+import org.spotube.spotube.modules.plugin.components.PluginLogo
+import org.spotube.millennium.composables.MillenniumButton
+import org.spotube.millennium.composables.MillenniumButtonStyle
+import org.spotube.spotube.openUrlInBrowser
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import org.spotube.spotube.modules.plugin.APPLE_PODCASTS_PLUGIN
+import org.spotube.spotube.modules.plugin.PODCAST_INDEX_PLUGIN
 import spotube.composeapp.generated.resources.*
 
 /** Where podcasts come from, listed on the Plugins page: the directory, and feeds added by their address. */
@@ -40,17 +54,23 @@ import spotube.composeapp.generated.resources.*
 internal fun SpottyFlyPodcastSources(
     open: Boolean,
     onToggle: () -> Unit,
+    onSetUp: (PluginEntry) -> Unit,
     broadcast: SpottyFlyBroadcast = koinInject(),
+    index: SpottyFlyPodcastIndex = koinInject(),
 ) {
     val saved by broadcast.saved.collectAsState()
     val own = saved.shows.filter { it.byAddress }
     var adding by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<Show?>(null) }
-    val directory = stringResource(Res.string.spottyfly_podcasts_directory)
+    val indexReady = index.account.collectAsState().value.ready
+    val searched = listOfNotNull(
+        APPLE_PODCASTS_PLUGIN.name.takeIf { saved.apple },
+        PODCAST_INDEX_PLUGIN.name.takeIf { saved.podcastIndex && indexReady },
+    )
     Column {
         SpottyFlyFoldHeader(
             title = stringResource(Res.string.spottyfly_broadcast_podcasts),
-            summary = if (open) null else (listOf(directory) + own.map { it.title }).joinToString(", "),
+            summary = if (open) null else (searched + own.map { it.title }).joinToString(", "),
             open = open,
             onToggle = onToggle,
         )
@@ -60,6 +80,24 @@ internal fun SpottyFlyPodcastSources(
             Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             style = AppTheme.typography.bodySmall,
             color = AppTheme.colors.onSurfaceVariant,
+        )
+        DirectoryRow(
+            APPLE_PODCASTS_PLUGIN, stringResource(if (saved.apple) Res.string.spottyfly_podcasts_on else Res.string.spottyfly_sources_off),
+            checked = saved.apple, onChecked = broadcast::searchApple, onClick = { onSetUp(APPLE_PODCASTS_PLUGIN) },
+        )
+        DirectoryRow(
+            PODCAST_INDEX_PLUGIN,
+            stringResource(
+                when {
+                    !indexReady -> Res.string.spottyfly_podcasts_needs_key
+                    saved.podcastIndex -> Res.string.spottyfly_podcasts_on
+                    else -> Res.string.spottyfly_sources_off
+                }
+            ),
+            checked = (saved.podcastIndex && indexReady),
+            // Without a key there is nothing to switch on yet, so the switch leads to the page that takes it.
+            onChecked = { if (indexReady) broadcast.searchPodcastIndex(it) else onSetUp(PODCAST_INDEX_PLUGIN) },
+            onClick = { onSetUp(PODCAST_INDEX_PLUGIN) },
         )
         own.forEach { show ->
             Row(
@@ -95,6 +133,160 @@ internal fun SpottyFlyPodcastSources(
                 picked = null
             }
         }
+    }
+}
+
+/** A directory: its page on a tap, and whether it is searched on the switch. */
+@Composable
+private fun DirectoryRow(
+    plugin: PluginEntry,
+    status: String,
+    checked: Boolean,
+    onChecked: (Boolean) -> Unit,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        PluginLogo(
+            plugin = plugin, logoPath = null, contentDescription = null,
+            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)), fallback = {},
+        )
+        Column(Modifier.weight(1f)) {
+            Text(plugin.name, style = AppTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(status, style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurfaceVariant)
+        }
+        MillenniumSwitch(checked = checked, onCheckedChange = onChecked, contentSpacing = 0.dp)
+    }
+}
+
+/** Apple's page among the plugins. */
+@Composable
+internal fun SpottyFlyAppleFields(broadcast: SpottyFlyBroadcast = koinInject()) {
+    val saved by broadcast.saved.collectAsState()
+    PluginPanel {
+        SwitchSettingCard(
+            title = stringResource(Res.string.spottyfly_podcasts_search),
+            subtitle = stringResource(Res.string.spottyfly_podcasts_search_apple),
+            checked = saved.apple,
+            onCheckedChange = broadcast::searchApple,
+        )
+    }
+}
+
+/** The key to Podcast Index, for its page among the plugins. */
+@Composable
+internal fun SpottyFlyPodcastIndexFields(
+    index: SpottyFlyPodcastIndex = koinInject(),
+    broadcast: SpottyFlyBroadcast = koinInject(),
+) {
+    val account by index.account.collectAsState()
+    val saved by broadcast.saved.collectAsState()
+    val scope = rememberCoroutineScope()
+    var key by remember { mutableStateOf("") }
+    var secret by remember { mutableStateOf("") }
+    var testing by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<IndexCheck?>(null) }
+    // Left empty, what is already saved is used.
+    val usedKey = key.ifBlank { account.key }
+    val usedSecret = secret.ifBlank { account.secret }
+    val changed = key.isNotBlank() || secret.isNotBlank()
+
+    result?.let {
+        PluginCallout(
+            stringResource(
+                when (it) {
+                    IndexCheck.Ok -> Res.string.spottyfly_podcasts_key_ok
+                    IndexCheck.Refused -> Res.string.spottyfly_podcasts_key_refused
+                    IndexCheck.Unreachable -> Res.string.spottyfly_podcasts_key_unreachable
+                }
+            ),
+            isWarning = it != IndexCheck.Ok,
+        )
+    }
+
+    if (!account.ready) {
+        Text(
+            stringResource(Res.string.spottyfly_podcasts_key_how),
+            style = AppTheme.typography.bodySmall,
+            color = AppTheme.colors.onSurfaceVariant,
+        )
+    }
+    MillenniumButton(
+        onClick = { openUrlInBrowser(PODCAST_INDEX_SIGN_UP) },
+        style = MillenniumButtonStyle.Secondary,
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(stringResource(Res.string.spottyfly_podcasts_key_get)) }
+
+    PluginPanel {
+        TextInputSettingCard(
+            title = stringResource(Res.string.spottyfly_podcasts_key),
+            subtitle = stringResource(
+                when {
+                    key.isNotBlank() -> Res.string.spottyfly_holyarrs_key_entered
+                    account.ready -> Res.string.spottyfly_holyarrs_key_saved
+                    else -> Res.string.spottyfly_podcasts_key_help
+                }
+            ),
+            value = key,
+            onValueSaved = {
+                key = it
+                result = null
+            },
+        )
+        TextInputSettingCard(
+            title = stringResource(Res.string.spottyfly_podcasts_secret),
+            subtitle = stringResource(
+                when {
+                    secret.isNotBlank() -> Res.string.spottyfly_holyarrs_key_entered
+                    account.ready -> Res.string.spottyfly_holyarrs_key_saved
+                    else -> Res.string.spottyfly_podcasts_secret_help
+                }
+            ),
+            value = secret,
+            onValueSaved = {
+                secret = it
+                result = null
+            },
+        )
+        MillenniumButton(
+            onClick = {
+                testing = true
+                result = null
+                scope.launch {
+                    try {
+                        val check = index.connect(usedKey, usedSecret)
+                        result = check
+                        if (check == IndexCheck.Ok) {
+                            key = ""
+                            secret = ""
+                            broadcast.searchPodcastIndex(true)
+                        }
+                    } finally {
+                        testing = false
+                    }
+                }
+            },
+            enabled = !testing && usedKey.isNotBlank() && usedSecret.isNotBlank(),
+            loading = testing,
+            style = if (account.ready && !changed) MillenniumButtonStyle.Secondary else MillenniumButtonStyle.Primary,
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+        ) {
+            Text(stringResource(
+                if (account.ready && !changed) Res.string.spottyfly_holyarrs_test else Res.string.spottyfly_holyarrs_connect,
+            ))
+        }
+    }
+
+    if (account.ready) PluginPanel {
+        SwitchSettingCard(
+            title = stringResource(Res.string.spottyfly_podcasts_search),
+            subtitle = stringResource(Res.string.spottyfly_podcasts_search_index),
+            checked = saved.podcastIndex,
+            onCheckedChange = broadcast::searchPodcastIndex,
+        )
     }
 }
 

@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.modules.plugin.PODCAST_INDEX_PLUGIN
 import androidx.compose.runtime.*
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
@@ -53,6 +54,7 @@ internal fun SpottyFlyRecommendedRows(
     onSetUp: (PluginEntry, PluginAbility?) -> Unit,
     onHolyArrs: () -> Unit,
     onShelf: () -> Unit,
+    onPodcastIndex: () -> Unit,
     plugins: PluginManager = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
@@ -75,6 +77,16 @@ internal fun SpottyFlyRecommendedRows(
         subtitle = stringResource(if (shelf.signedIn) Res.string.spottyfly_rec_ready else Res.string.spottyfly_rec_shelf),
         trailingContent = {
             if (!shelf.signedIn) MillenniumButton(onClick = onShelf, style = MillenniumButtonStyle.Secondary) {
+                Text(stringResource(Res.string.spottyfly_rec_set_up))
+            }
+        },
+    )
+    val podcastIndex by koinInject<SpottyFlyPodcastIndex>().account.collectAsState()
+    SettingCardItem(
+        title = PODCAST_INDEX_PLUGIN.name,
+        subtitle = stringResource(if (podcastIndex.ready) Res.string.spottyfly_rec_ready else Res.string.spottyfly_rec_podcast_index),
+        trailingContent = {
+            if (!podcastIndex.ready) MillenniumButton(onClick = onPodcastIndex, style = MillenniumButtonStyle.Secondary) {
                 Text(stringResource(Res.string.spottyfly_rec_set_up))
             }
         },

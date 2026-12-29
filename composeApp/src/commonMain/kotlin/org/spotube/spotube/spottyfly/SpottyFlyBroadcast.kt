@@ -16,6 +16,9 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -111,6 +114,9 @@ internal data class Saved(
     val origins: List<Origin> = emptyList(),
     val places: List<Place> = emptyList(),
     val listening: Listening = Listening(),
+    /** Which podcast directories are searched. Podcast Index also needs its key. */
+    val apple: Boolean = true,
+    val podcastIndex: Boolean = true,
 )
 
 private const val AGENT = "SpottyFly/1.0"
@@ -129,6 +135,7 @@ internal class SpottyFlyBroadcast(
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
     /** A saved episode is played from its file, but remembered by its address. */
     private val webAddress: (String) -> String = { it },
+    private val index: SpottyFlyPodcastIndex? = null,
 ) {
     private val _saved = MutableStateFlow(
         runCatching { json.decodeFromString<Saved>(fileSystem.read(file) { readUtf8() }) }.getOrDefault(Saved())
@@ -243,7 +250,21 @@ internal class SpottyFlyBroadcast(
         return null
     }
 
-    suspend fun shows(term: String): List<Show>? = ask("https://itunes.apple.com/search") {
+    fun searchApple(on: Boolean) = keep(_saved.value.copy(apple = on))
+
+    fun searchPodcastIndex(on: Boolean) = keep(_saved.value.copy(podcastIndex = on))
+
+    /** Every directory that is switched on; null when none of them can be reached. */
+    suspend fun shows(term: String): List<Show>? = coroutineScope {
+        val on = _saved.value
+        val asked = listOfNotNull(
+            if (on.apple) async { appleShows(term) } else null,
+            index?.takeIf { on.podcastIndex && it.account.value.ready }?.let { async { it.search(term) } },
+        ).awaitAll()
+        if (asked.isNotEmpty() && asked.all { it == null }) null else mergeShows(asked.filterNotNull())
+    }
+
+    private suspend fun appleShows(term: String): List<Show>? = ask("https://itunes.apple.com/search") {
         parameter("media", "podcast")
         parameter("term", term)
         parameter("limit", "25")
@@ -252,6 +273,8 @@ internal class SpottyFlyBroadcast(
 
     /** The most followed podcasts in the UK, on the topic with Apple's number [genre] or overall. */
     suspend fun popularShows(genre: Int?): List<Show>? {
+        // The chart is Apple's, so it goes with its switch.
+        if (!_saved.value.apple) return emptyList()
         val topic = genre?.let { "/genre=$it" }.orEmpty()
         val chart = ask("https://itunes.apple.com/gb/rss/toppodcasts/limit=30$topic/json") {} ?: return null
         val ids = parseChart(chart)

@@ -21,6 +21,8 @@ import org.jetbrains.compose.resources.DrawableResource
 import spotube.composeapp.generated.resources.Res
 import spotube.composeapp.generated.resources.plugin_logo_holyarrs
 import spotube.composeapp.generated.resources.plugin_logo_audiobookshelf
+import spotube.composeapp.generated.resources.plugin_logo_apple_podcasts
+import spotube.composeapp.generated.resources.plugin_logo_podcast_index
 import spotube.composeapp.generated.resources.plugin_logo_lrclib
 import spotube.composeapp.generated.resources.plugin_logo_newpipe
 
@@ -87,6 +89,37 @@ val AUDIOBOOKSHELF_PLUGIN = PluginEntry(
     bugs = "",
     license = "GPL-3.0")
 
+/**
+ * SpottyFly: the two podcast directories. Like [AUDIOBOOKSHELF_PLUGIN] they aren't plugins and are never in
+ * [BUILT_IN_PLUGINS]; they are listed under Podcasts.
+ */
+val APPLE_PODCASTS_PLUGIN = PluginEntry(
+    name = "Apple Podcasts",
+    version = "1.0.0",
+    apiVersion = PLUGIN_API_VERSION,
+    description = "Finds podcasts, and lists what is popular, in Apple's directory. No account is needed. Your searches " +
+        "are sent to Apple.",
+    author = "SpottyFly",
+    capabilities = listOf(PluginCapability.NETWORK_REQUESTS),
+    abilities = emptyList(),
+    contact = "",
+    repository = "",
+    bugs = "",
+    license = "")
+val PODCAST_INDEX_PLUGIN = PluginEntry(
+    name = "Podcast Index",
+    version = "1.0.0",
+    apiVersion = PLUGIN_API_VERSION,
+    description = "Finds podcasts in the open directory at podcastindex.org, with your own free key. Your searches " +
+        "are sent to Podcast Index.",
+    author = "SpottyFly",
+    capabilities = listOf(PluginCapability.NETWORK_REQUESTS),
+    abilities = emptyList(),
+    contact = "",
+    repository = "",
+    bugs = "",
+    license = "")
+
 val BUILT_IN_PLUGINS = listOf(
     NEWPIPE_YOUTUBE_BUILT_IN_PLUGIN,
     LRCLIB_BUILT_IN_PLUGIN)
@@ -102,6 +135,8 @@ fun builtInPluginLogo(plugin: PluginEntry): DrawableResource? = when (plugin.id)
     LRCLIB_BUILT_IN_PLUGIN.id -> Res.drawable.plugin_logo_lrclib
     HOLYARRS_PLUGIN.id -> Res.drawable.plugin_logo_holyarrs
     AUDIOBOOKSHELF_PLUGIN.id -> Res.drawable.plugin_logo_audiobookshelf
+    APPLE_PODCASTS_PLUGIN.id -> Res.drawable.plugin_logo_apple_podcasts
+    PODCAST_INDEX_PLUGIN.id -> Res.drawable.plugin_logo_podcast_index
     else -> null
 }
 
