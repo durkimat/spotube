@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.spotube.spotube.modules.search.SearchRepository
 import org.spotube.spotube.core.audioplayer.AudioPlayerInterface
@@ -128,6 +129,27 @@ val spottyFlyModule = module {
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
             online = { network.isOnline },
         )
+    }
+    single(createdAtStart = true) {
+        val prefs = get<SpottyFlyPrefs>()
+        val holyArrs = get<SpottyFlyHolyArrs>()
+        val index = get<SpottyFlyDownloadIndex>()
+        SpottyFlyUpgrader(
+            AppUpgradePorts(this),
+            "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath(),
+            prefs.holyUpgrades,
+            CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        ).also {
+            it.start(
+                changes = listOf(index.tracks, get<AudioPlayerQueue>().currentQueueEntryFlow),
+                again = listOf(
+                    prefs.holyUpgrades, holyArrs.reachable, get<NetworkMonitor>().status,
+                    // Something may have arrived.
+                    holyArrs.wishes.map { wishes -> wishes.map { wish -> wish.id to (wish.stage to wish.held) } }
+                        .distinctUntilChanged(),
+                ),
+            )
+        }
     }
     single(createdAtStart = true) {
         SpottyFlyHolyArrsFeed(

@@ -62,6 +62,9 @@ Never keep two of the same thing, unless each does something the other can't.
   there start with `holyarrs:` and must never be sent to a service (`ofHolyArrs`, checked in the repositories).
   A song picked from its list whose cached copy came from elsewhere is fetched again once HolyArrs can supply it
   (`isCachedElsewhere`). HolyArrs names only FLAC, MP3 and M4A; other kinds are told by their file names, or failing that by their first bytes (`sniffedType`).
+- Downloads replaced by better HolyArrs copies (`SpottyFlyUpgrade.kt`, `SpottyFlyUpgradeUi.kt`). Hooks:
+  `DownloadManager.replaceDownload`, `DownloadedTracks.moved`, and `SpottyFlyTrackSheet` in `TrackOptions.kt`.
+  Downloads saved through Android's media library are deleted through it (`SpottyFlyDevice.deleteContent`).
 - Lyrics sources and saved lyrics, equaliser, sleep timer.
 - Full backup and restore.
 
@@ -81,6 +84,7 @@ Never keep two of the same thing, unless each does something the other can't.
 - Back up, uninstall, restore.
 - A downloaded song starts at once when the phone is online but the server can't be reached.
 - A download's source mark is the source that fetched it, or nothing: never a guess.
+- A replacement that fails, or is cut short, leaves the old download playing.
 - With HolyArrs set up but out of reach, songs start as fast as without it, and nothing is asked for just by playing.
 - A saved log has no passwords and no server names.
 - Plugins load: their definitions (`plugin_interfaces`) stay the same as Spotube's.

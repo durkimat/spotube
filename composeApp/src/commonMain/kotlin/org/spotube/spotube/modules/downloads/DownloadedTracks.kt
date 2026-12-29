@@ -103,6 +103,18 @@ class DownloadedTracks(
     }
 
     /**
+     * SpottyFly: the file at [from] has been replaced by the one at [to]. Returns every track it
+     * now serves, [trackId] among them, or none if the new file can't be read.
+     */
+    suspend fun moved(trackId: String, from: String, to: String, contentType: String): Set<String> = locked {
+        val size = sizeOf(to)?.takeIf { it > 0 } ?: return@locked emptySet()
+        val records = load()
+        val ids = records.filterValues { it.location == from }.keys + trackId
+        save(records + ids.associateWith { DownloadRecord(to, size, contentType) })
+        ids
+    }
+
+    /**
      * The downloaded file for [trackId], or null if there is none that can be read in full.
      * [track] allows files downloaded by earlier versions to be found.
      */

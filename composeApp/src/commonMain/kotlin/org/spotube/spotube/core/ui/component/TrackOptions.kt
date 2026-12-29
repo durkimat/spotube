@@ -18,6 +18,8 @@
 package org.spotube.spotube.core.ui.component
 
 
+import org.spotube.spotube.spottyfly.SpottyFlyHolyCopySheet
+import org.spotube.spotube.spottyfly.rememberHolyCopyFor
 import org.koin.compose.koinInject
 import org.spotube.spotube.core.navigation.Routes
 import org.spotube.spotube.core.navigation.NavigationCommands
@@ -280,11 +282,18 @@ private fun SpottyFlyTrackSheet(
     val downloaded by produceState(false, track.id) { value = files.find(track.id, track) != null }
     val download = stringResource(Res.string.track_options_download)
     val done = stringResource(Res.string.spottyfly_menu_downloaded)
+    var copying by remember { mutableStateOf(false) }
+    val holyCopy = rememberHolyCopyFor(track)
+    if (copying) {
+        SpottyFlyHolyCopySheet(track.title, listOf(track), askFirst = false, onClose = onDismiss)
+        return
+    }
     SpottyFlySheet(track.title, onDismiss) {
         items.forEach { item ->
             val have = downloaded && item.label == download
             DeviceRow(if (have) done else item.label, null) { if (item.enabled && !have) item.onClick() }
         }
+        if (holyCopy) DeviceRow(stringResource(Res.string.spottyfly_holy_copy), null) { copying = true }
         track.artists.firstOrNull { it.id.isNotBlank() }?.let { artist ->
             DeviceRow(stringResource(Res.string.spottyfly_menu_go_artist), artist.name) {
                 onDismiss()

@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.modules.settings.components.SwitchSettingCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -102,6 +103,19 @@ internal fun SpottyFlyHolyArrsFields(holyArrs: SpottyFlyHolyArrs = koinInject())
             Text(stringResource(
                 if (account.ready && !changed) Res.string.spottyfly_holyarrs_test else Res.string.spottyfly_holyarrs_connect,
             ))
+        }
+    }
+
+    if (account.ready) {
+        val prefs: SpottyFlyPrefs = koinInject()
+        val upgrades by prefs.holyUpgrades.collectAsState()
+        PluginPanel {
+            SwitchSettingCard(
+                title = stringResource(Res.string.spottyfly_holy_upgrades),
+                subtitle = stringResource(Res.string.spottyfly_holy_upgrades_help),
+                checked = upgrades,
+                onCheckedChange = prefs::setHolyUpgrades,
+            )
         }
     }
 

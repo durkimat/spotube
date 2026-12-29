@@ -120,6 +120,31 @@ internal fun SpottyFlyCollectionHeader(
             },
         )
     }
+    var more by remember(list) { mutableStateOf(false) }
+    var copying by remember(list) { mutableStateOf(false) }
+    val listed = lists.firstOrNull { it.list == list }?.tracks.orEmpty()
+    val songs = remember(tracks, listed) { (listed + tracks).distinctBy { it.id } }
+    val holyCopy = rememberHolyCopyOffered(songs)
+    fun askToRemove() {
+        if (list != null) scope.launch { toRemove = downloader.removable(list) }
+    }
+    if (more) SpottyFlySheet(title, { more = false }) {
+        if (onEdit != null) DeviceRow(stringResource(Res.string.spottyfly_edit), null) {
+            more = false
+            onEdit()
+        }
+        if (downloading) DeviceRow(stringResource(Res.string.spottyfly_download_remove), null) {
+            more = false
+            askToRemove()
+        }
+        if (holyCopy) DeviceRow(stringResource(Res.string.spottyfly_holy_copy), null) {
+            more = false
+            copying = true
+        }
+    }
+    if (copying) SpottyFlyHolyCopySheet(
+        title, songs, askFirst = list?.kind != SpottyFlyListKind.Album, onClose = { copying = false },
+    )
     val muted = MillenniumTheme.colors.muted
     val accent = MillenniumTheme.colors.accent
 
@@ -151,7 +176,9 @@ internal fun SpottyFlyCollectionHeader(
                     enabled = !isFollowLoading,
                     onClick = onFollowClick,
                 )
-                if (list != null) ListDownloadButton(
+                // Once everything has arrived there is nothing left to press: removing it is under the dots.
+                val complete = downloading && progress != null && progress.done >= progress.total
+                if (list != null && !complete) ListDownloadButton(
                     progress = progress.takeIf { downloading },
                     tracks = lists.firstOrNull { it.list == list }?.tracks.orEmpty(),
                     enabled = downloading || tracks.isNotEmpty(),
@@ -166,9 +193,9 @@ internal fun SpottyFlyCollectionHeader(
                 if (!isJamGuest) RoundButton(
                     SpottyFlyIcons.Queue, stringResource(Res.string.spottyfly_add_queue), tint = muted, onClick = onAddToQueue,
                 )
-                if (onEdit != null) RoundButton(
-                    SpottyFlyIcons.Edit, stringResource(Res.string.spottyfly_edit), tint = muted, iconSize = 20.dp, onClick = onEdit,
-                )
+                if (onEdit != null || downloading || holyCopy) RoundButton(
+                    SpottyFlyIcons.More, stringResource(Res.string.track_list_bulk_actions), tint = muted,
+                ) { more = true }
                 Spacer(Modifier.weight(1f))
                 if (!isJamGuest) {
                     RoundButton(

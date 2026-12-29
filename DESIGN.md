@@ -161,6 +161,19 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
   accent colour, the whole insect centred in the circle: it is where the app's identity shows inside the app.
 - Recommendations come from ListenBrainz ("For you"), so they reflect the listener, not a shared account.
 
+## HolyArrs copies of downloads
+
+- A download that HolyArrs already holds in clearly better quality (lossless for lossy, or half as much again in bit
+  rate) is replaced by itself, playlists and albums saved before included. Only certain matches, on Wi-Fi, keeping the
+  old file until the new one has arrived, and never the song playing. It pauses when the phone is nearly full.
+- With download quality on Data saver nothing is swapped by itself, only when asked for by hand.
+- One switch on HolyArrs' page turns that off. Library > HolyArrs says how many were replaced and what space it took.
+  No other screens, badges or pop-ups.
+- Get HolyArrs copy does it by hand for a song, album or playlist, and may ask HolyArrs for what it lacks. A playlist
+  asks for more albums only this way, after saying how many.
+- On playlist and album pages the rarely used actions (Edit, Remove download, Get HolyArrs copy) are behind a ···.
+- FLAC is kept as FLAC. Parked for next: managing storage, going back to smaller copies, converting or compressing.
+
 ## Downloads and offline
 
 - Downloading is only about having the audio offline; it changes nothing else about a list.

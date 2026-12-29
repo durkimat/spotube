@@ -185,6 +185,17 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
         _tuningNoise.value = value
     }
 
+    private val noUpgradeFlag = dir / "no_holyarrs_upgrades"
+    private val _holyUpgrades = MutableStateFlow(!fileSystem.exists(noUpgradeFlag))
+
+    /** Whether downloads are replaced by HolyArrs' copies when those are clearly better. */
+    val holyUpgrades: StateFlow<Boolean> = _holyUpgrades.asStateFlow()
+
+    fun setHolyUpgrades(value: Boolean) {
+        setFlag(noUpgradeFlag, !value)
+        _holyUpgrades.value = value
+    }
+
     private val noInfoFlag = dir / "no_online_info"
     private val _onlineInfo = MutableStateFlow(!fileSystem.exists(noInfoFlag))
 

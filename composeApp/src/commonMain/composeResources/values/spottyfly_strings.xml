@@ -540,4 +540,43 @@
     <string name="spottyfly_which_song">Which song was it?</string>
     <string name="spottyfly_which_song_said">The station said: “%1$s”. Pick the right one and your lists are corrected.</string>
     <string name="spottyfly_which_song_none">None of these</string>
+    <string name="spottyfly_holy_copy">Get HolyArrs copy</string>
+    <string name="spottyfly_holy_copy_looking">Looking in HolyArrs…</string>
+    <string name="spottyfly_holy_copy_away">HolyArrs can't be reached just now.</string>
+    <string name="spottyfly_holy_copy_none">HolyArrs has nothing better than what you have.</string>
+    <string name="spottyfly_holy_copy_wifi">That happens once you're on Wi-Fi.</string>
+    <string name="spottyfly_holy_copy_space">This uses about %1$s more.</string>
+    <string name="spottyfly_holy_copy_replace">Replace</string>
+    <string name="spottyfly_holy_copy_ask_note">Your downloads are replaced as the albums arrive. HolyArrs may limit how many you can ask for at once.</string>
+    <plurals name="spottyfly_holy_copy_replacing">
+        <item quantity="one">HolyArrs has a better copy of %1$d song. Your old one is kept until it has arrived.</item>
+        <item quantity="other">HolyArrs has better copies of %1$d songs. Your old ones are kept until they have arrived.</item>
+    </plurals>
+    <plurals name="spottyfly_holy_copy_ask_title">
+        <item quantity="one">Ask HolyArrs for %1$d album?</item>
+        <item quantity="other">Ask HolyArrs for %1$d albums?</item>
+    </plurals>
+    <plurals name="spottyfly_holy_copy_missing">
+        <item quantity="one">%1$d song here isn't in HolyArrs.</item>
+        <item quantity="other">%1$d songs here aren't in HolyArrs.</item>
+    </plurals>
+    <plurals name="spottyfly_holy_copy_on_albums">
+        <item quantity="one">All of that is on one album.</item>
+        <item quantity="other">They are on %1$d albums.</item>
+    </plurals>
+    <plurals name="spottyfly_holy_copy_ask">
+        <item quantity="one">Ask for %1$d album</item>
+        <item quantity="other">Ask for %1$d albums</item>
+    </plurals>
+    <plurals name="spottyfly_holy_copy_asked">
+        <item quantity="one">Asked HolyArrs for %1$d album. Your download is replaced as it arrives.</item>
+        <item quantity="other">Asked HolyArrs for %1$d albums. Your downloads are replaced as they arrive.</item>
+    </plurals>
+    <string name="spottyfly_holy_upgrades">Replace downloads with better HolyArrs copies</string>
+    <string name="spottyfly_holy_upgrades_help">On Wi-Fi only. Your old copy is kept until the new one has arrived.</string>
+    <plurals name="spottyfly_holy_replaced">
+        <item quantity="one">%1$d song replaced with its HolyArrs copy, using %2$s more</item>
+        <item quantity="other">%1$d songs replaced with HolyArrs copies, using %2$s more</item>
+    </plurals>
+    <string name="spottyfly_holy_low_space">Replacing is paused because this phone is low on space</string>
 </resources>

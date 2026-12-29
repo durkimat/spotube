@@ -77,6 +77,8 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
     val scope = rememberCoroutineScope()
     val colors = MillenniumTheme.colors
     var editing by remember(id) { mutableStateOf(false) }
+    var more by remember(id) { mutableStateOf(false) }
+    var copying by remember(id) { mutableStateOf(false) }
     var menuFor by remember(id) { mutableStateOf<OwnSong?>(null) }
     val onRadio = id == RADIO_PLAYLIST_ID
     val playlist = all.firstOrNull { it.id == id }
@@ -132,18 +134,14 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
                         if (button.playing) SpottyFlyIcons.Pause else SpottyFlyIcons.Play,
                         onClick = button.onClick,
                     )
-                    SpottyFlyAction(stringResource(Res.string.spottyfly_shuffle), SpottyFlyIcons.Shuffle) { play(0, shuffle = true) }
-                    SpottyFlyAction(
-                        stringResource(if (downloading) Res.string.spottyfly_download_remove else Res.string.spottyfly_download_all),
-                        if (downloading) SpottyFlyIcons.Trash else SpottyFlyIcons.Download,
-                    ) {
-                        if (downloading) downloader.launchTurnOff(list)
-                        else if (tracks.isNotEmpty()) {
+                    SpottyFlyIconAction(SpottyFlyIcons.Shuffle, stringResource(Res.string.spottyfly_shuffle)) { play(0, shuffle = true) }
+                    if (!downloading) SpottyFlyAction(stringResource(Res.string.spottyfly_download_all), SpottyFlyIcons.Download) {
+                        if (tracks.isNotEmpty()) {
                             scope.launch { downloader.turnOn(list, tracks, playlist.name, cover.orEmpty()) }
                         }
                     }
                     SpottyFlyAction(stringResource(Res.string.spottyfly_add_songs), SpottyFlyIcons.Add) { navigation.navigateTo(Routes.Search) }
-                    SpottyFlyAction(stringResource(Res.string.spottyfly_edit), SpottyFlyIcons.Edit) { editing = true }
+                    SpottyFlyIconAction(SpottyFlyIcons.More, stringResource(Res.string.track_list_bulk_actions)) { more = true }
                 }
                 if (songs.isEmpty()) Words(
                     stringResource(Res.string.spottyfly_own_empty), 14, color = colors.muted, lines = 4,
@@ -179,6 +177,23 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
             }
         }
     }
+
+    val holyCopy = rememberHolyCopyOffered(tracks)
+    if (more && playlist != null) SpottyFlySheet(playlist.name, { more = false }) {
+        DeviceRow(stringResource(Res.string.spottyfly_edit), null) {
+            more = false
+            editing = true
+        }
+        if (downloading) DeviceRow(stringResource(Res.string.spottyfly_download_remove), null) {
+            more = false
+            downloader.launchTurnOff(list)
+        }
+        if (holyCopy) DeviceRow(stringResource(Res.string.spottyfly_holy_copy), null) {
+            more = false
+            copying = true
+        }
+    }
+    if (copying && playlist != null) SpottyFlyHolyCopySheet(playlist.name, tracks, askFirst = true, onClose = { copying = false })
 
     if (onRadio) menuFor?.let { song -> RadioSongMenu(song) { menuFor = null } }
     else menuFor?.let { song ->

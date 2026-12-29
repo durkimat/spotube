@@ -1,5 +1,6 @@
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -89,6 +90,16 @@ internal fun SpottyFlyAction(label: String, icon: ImageVector, modifier: Modifie
         AppIcon(icon, null, Modifier.size(18.dp), tint = colors.accent)
         Words(label, 13, weight = FontWeight.Medium)
     }
+}
+
+/** An action whose icon says enough, where words wouldn't leave room for the others. */
+@Composable
+internal fun SpottyFlyIconAction(icon: ImageVector, description: String, onClick: () -> Unit) {
+    val colors = MillenniumTheme.colors
+    Box(
+        Modifier.clip(CircleShape).background(colors.raised).clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) { AppIcon(icon, description, Modifier.size(18.dp), tint = colors.accent) }
 }
 
 /** A row of actions, wrapping onto another line rather than cutting a word off. */

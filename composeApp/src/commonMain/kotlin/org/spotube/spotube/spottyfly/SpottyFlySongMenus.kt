@@ -155,6 +155,12 @@ internal fun SpottyFlyOwnSongMenu(track: MetadataTrack, onRemove: () -> Unit, on
         onClose()
     }
 
+    var copying by remember { mutableStateOf(false) }
+    val holyCopy = rememberHolyCopyFor(track)
+    if (copying) {
+        SpottyFlyHolyCopySheet(track.title, listOf(track), askFirst = false, onClose = onClose)
+        return
+    }
     // The sheet stays composed behind the chooser, so that what it starts is not cancelled with it.
     if (choosing) {
         AddSong(track, done = onClose)
@@ -171,6 +177,7 @@ internal fun SpottyFlyOwnSongMenu(track: MetadataTrack, onRemove: () -> Unit, on
         }
         DeviceRow(stringResource(Res.string.spottyfly_menu_add_playlist), null) { choosing = true }
         if (missing) DeviceRow(stringResource(Res.string.spottyfly_menu_download), null) { act { downloads.enqueue(track) } }
+        if (holyCopy) DeviceRow(stringResource(Res.string.spottyfly_holy_copy), null) { copying = true }
         track.artists.firstOrNull { it.id.isNotBlank() }?.let { artist ->
             DeviceRow(stringResource(Res.string.spottyfly_menu_go_artist), artist.name) {
                 onClose()

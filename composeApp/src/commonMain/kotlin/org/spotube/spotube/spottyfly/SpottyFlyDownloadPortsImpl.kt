@@ -4,6 +4,10 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.core.audioplayer.QueueEntry
+import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
+import org.spotube.spotube.modules.downloads.DownloadedTrack
+import org.spotube.spotube.modules.downloads.addToMediaLibrary
 import org.spotube.spotube.modules.plugin.PluginManager
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.delete
@@ -24,10 +28,69 @@ interface SpottyFlyDevice {
     fun isMetered(): Boolean
     fun showWork(done: Int, total: Int?)
     fun openBluetoothSettings()
+    /** Room left where [location] is kept, if it can be told. */
+    fun freeBytes(location: String): Long? = null
+    /** Deletes a file known only by a `content:` address. False where that is done the usual way. */
+    suspend fun deleteContent(location: String): Boolean = false
     /** Hands a downloaded app file to Android's installer, which asks before using it. */
     fun install(file: String)
     /** Switches the home screen icon to the one in the named theme colour. */
     fun wearIcon(colour: String)
+}
+
+internal class AppUpgradePorts(private val koin: Scope) : SpottyFlyUpgradePorts {
+    private val index = koin.get<SpottyFlyDownloadIndex>()
+    private val files = koin.get<DownloadedTracks>()
+    private val sources = koin.get<SpottyFlySources>()
+    private val holyArrs = koin.get<SpottyFlyHolyArrs>()
+    private val device = koin.getOrNull<SpottyFlyDevice>()
+
+    override fun downloads() = index.tracks.value
+    override suspend fun have(track: MetadataTrack) = files.find(track.id, track)
+    override fun source(trackId: String) = sources.kept.value[trackId]?.pluginId
+    override suspend fun owned(track: MetadataTrack) = holyArrs.find(track, patient = true)
+    override fun holyReady() = holyArrs.account.value.ready && holyArrs.reachable.value
+    override fun mayRun() = koin.get<NetworkMonitor>().isOnline && device?.isMetered() != true
+    override fun freeBytes(location: String) = device?.freeBytes(location)
+    override suspend fun wish(track: MetadataTrack) = holyArrs.wish(track)
+    override fun savingData() = sources.level(download = true) == SpottyFlyLevel.DataSaver
+
+    // The player opens the next song early, and a speaker may be reading it.
+    override fun inUse(): Set<String> {
+        val queue = koin.get<AudioPlayerQueue>()
+        val entries = queue.queueFlow.value
+        val at = entries.indexOf(queue.currentQueueEntryFlow.value)
+        return listOfNotNull(queue.currentQueueEntryFlow.value, entries.getOrNull(at + 1))
+            .mapNotNull { (it as? QueueEntry.StreamingTrack)?.track?.id }.toSet()
+    }
+
+    override suspend fun replace(
+        track: MetadataTrack, have: DownloadedTrack, owned: SpottyFlyOwnedSong, mayPlace: () -> Boolean,
+    ): Boolean {
+        val moved = koin.get<DownloadManager>()
+            .replaceDownload(track, owned.url, owned.container, owned.bytes, have, mayPlace) ?: return false
+        moved.forEach { sources.keeping(it, owned.copy) }
+        deleteDownload(have.location, device)
+        if (!have.location.startsWith("content:")) {
+            val old = have.location.toPath()
+            runCatching {
+                FileSystem.SYSTEM.delete(old.parent!! / ".${old.name}.spotube-tags.json", mustExist = false)
+            }
+            // So that the phone's own list of music drops it.
+            addToMediaLibrary(have.location)
+        }
+        return true
+    }
+}
+
+private suspend fun deleteDownload(location: String, device: SpottyFlyDevice?) {
+    try {
+        if (location.startsWith("content:") && device?.deleteContent(location) == true) return
+        if (location.startsWith("content:")) PlatformFile(location).delete(mustExist = false)
+        else FileSystem.SYSTEM.delete(location.toPath(), mustExist = false)
+    } catch (e: Exception) {
+        co.touchlab.kermit.Logger.withTag("SpottyFly").w(e) { "Couldn't delete a download" }
+    }
 }
 
 internal class AppDownloadPorts(private val koin: Scope) : SpottyFlyDownloadPorts {
@@ -50,14 +113,7 @@ internal class AppDownloadPorts(private val koin: Scope) : SpottyFlyDownloadPort
     }
     override suspend fun locate(track: MetadataTrack): String? = files.find(track.id, track)?.location
 
-    override suspend fun delete(location: String) {
-        try {
-            if (location.startsWith("content:")) PlatformFile(location).delete(mustExist = false)
-            else FileSystem.SYSTEM.delete(location.toPath(), mustExist = false)
-        } catch (e: Exception) {
-            co.touchlab.kermit.Logger.withTag("SpottyFly").w(e) { "Couldn't delete a download" }
-        }
-    }
+    override suspend fun delete(location: String) = deleteDownload(location, device)
 
     override fun forget(trackIds: Set<String>) = index.remove(trackIds)
 

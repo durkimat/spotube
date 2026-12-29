@@ -15,6 +15,10 @@ import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Environment
+import android.net.Uri
+import android.provider.MediaStore
+import android.os.StatFs
 import android.os.IBinder
 import android.os.PowerManager
 import android.provider.Settings
@@ -42,6 +46,21 @@ class AndroidSpottyFlyDevice(private val context: Context) : SpottyFlyDevice {
 
     override fun isMetered(): Boolean =
         context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
+
+    override fun freeBytes(location: String): Long? = runCatching {
+        // A folder the listener picked has no path to measure: it is on the phone's shared storage, or taken to be.
+        val folder = if (location.startsWith("content:")) Environment.getExternalStorageDirectory()
+        else File(location).parentFile
+        StatFs(folder!!.path).availableBytes
+    }.getOrNull()
+
+    // A download saved through Android's media library isn't a document, and can't be deleted as one.
+    override suspend fun deleteContent(location: String): Boolean {
+        val uri = Uri.parse(location)
+        if (uri.authority != MediaStore.AUTHORITY) return false
+        context.contentResolver.delete(uri, null, null)
+        return true
+    }
 
     override fun wearIcon(colour: String) {
         val packages = context.packageManager

@@ -271,7 +271,7 @@ internal class SpottyFlyHolyArrs(
      * The file of [song] in the library, or null. Quick to say no: an artist the library hasn't got
      * is known without asking, and nothing is asked while HolyArrs is out of reach.
      */
-    suspend fun find(song: MetadataTrack): SpottyFlyOwnedSong? {
+    suspend fun find(song: MetadataTrack, patient: Boolean = false): SpottyFlyOwnedSong? {
         val place = holyPlace(song.id)
         if (!_account.value.ready || !_reachable.value || !online()) {
             if (place != null) log.i { "[Resolve ${song.id}] HolyArrs not asked: out of reach" }
@@ -279,7 +279,7 @@ internal class SpottyFlyHolyArrs(
         }
         if (place == null && song.artists.none { holyArtist(it.name) in artists }) return null
         var answered = false
-        val found = withTimeoutOrNull(FIND_MILLIS) {
+        val found = withTimeoutOrNull(if (patient) LOCAL_MILLIS * 3 else FIND_MILLIS) {
             val owned = place?.let { placed(it, song) } ?: locate(song, song.album?.title, fresh = false)?.let { (artist, file) ->
                 opened(artist, file, song)
                     // The file may have been swapped for a better one since the shelf was read.
@@ -289,7 +289,8 @@ internal class SpottyFlyHolyArrs(
             owned
         }
         // Too slow to play from: the songs after this one don't wait until it has been heard from again.
-        if (!answered) {
+        // Nobody waits on a patient look, so being slow for one says nothing about playing.
+        if (!answered && !patient) {
             log.i { "[Resolve ${song.id}] HolyArrs took too long to answer" }
             _reachable.value = false
             nudge()

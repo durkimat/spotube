@@ -876,6 +876,18 @@ private fun ColumnScope.HolyArrsRows(
         stringResource(note), 13, Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         color = MillenniumTheme.colors.muted, lines = 3,
     )
+    val upgrades by koinInject<SpottyFlyUpgrader>().state.collectAsState()
+    if (upgrades.replaced > 0) Words(
+        pluralStringResource(
+            Res.plurals.spottyfly_holy_replaced, upgrades.replaced, upgrades.replaced,
+            sizeText(upgrades.extraBytes.coerceAtLeast(0)),
+        ),
+        13, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = MillenniumTheme.colors.muted, lines = 3,
+    )
+    if (upgrades.lowSpace) Words(
+        stringResource(Res.string.spottyfly_holy_low_space), 13, Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        color = MillenniumTheme.colors.accent, lines = 3,
+    )
     if (what == SpottyFlyWhat.Songs && songs.isNotEmpty()) Row(
         Modifier.padding(start = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

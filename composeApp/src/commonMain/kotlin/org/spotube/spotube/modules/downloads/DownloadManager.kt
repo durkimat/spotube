@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.downloads
 
+import org.spotube.spotube.modules.settings.UserSettings
 import org.spotube.spotube.core.server.fetchHlsSong
 import io.ktor.http.takeFrom
 import io.ktor.http.URLBuilder
@@ -382,16 +383,7 @@ class DownloadManager(
             runCatching { fileSystem.delete(stagedPath) }
             downloadedTracks.record(track.id, savedLocation, mimeTypeForExtension(extension))
 
-            // Publish public/custom downloads to Android's media library. App-private downloads
-            // are indexed by Spotube's own local media scanner and should stay out of public media.
-            val appPrivateDownload = settings.overloadedDownloadFolder.isNullOrBlank() &&
-                (settings.downloadFolderLocation == DownloadFolderLocation.APP_DATA ||
-                    settings.downloadFolderLocation == DownloadFolderLocation.APP_CACHE)
-            if (appPrivateDownload || savedLocation.startsWith("content:")) {
-                onDownloadSaved()
-            } else {
-                addToMediaLibrary(savedLocation)
-            }
+            publish(savedLocation, settings)
             logger.i { "[Download ${item.id}] completed '${item.title}' -> $savedLocation" }
 
             downloadsMap.update { map ->
@@ -423,6 +415,84 @@ class DownloadManager(
                 activeJobs.remove(item.id)
             }
             processQueue()
+        }
+    }
+
+    // Publish public/custom downloads to Android's media library. App-private downloads
+    // are indexed by Spotube's own local media scanner and should stay out of public media.
+    private fun publish(savedLocation: String, settings: UserSettings) {
+        val appPrivateDownload = settings.overloadedDownloadFolder.isNullOrBlank() &&
+            (settings.downloadFolderLocation == DownloadFolderLocation.APP_DATA ||
+                settings.downloadFolderLocation == DownloadFolderLocation.APP_CACHE)
+        if (appPrivateDownload || savedLocation.startsWith("content:")) {
+            onDownloadSaved()
+        } else {
+            addToMediaLibrary(savedLocation)
+        }
+    }
+
+    /**
+     * SpottyFly: fetches another copy of a download and gives it [old]'s place. The old file is not
+     * touched: the caller deletes it once this has returned the tracks now served by the new one.
+     * Null, and nothing changed, unless all [expectedBytes] arrive and [mayPlace] still agrees.
+     */
+    @OptIn(ExperimentalAtomicApi::class)
+    suspend fun replaceDownload(
+        track: MetadataTrack,
+        url: String,
+        extension: String,
+        expectedBytes: Long,
+        old: DownloadedTrack,
+        mayPlace: () -> Boolean,
+    ): Set<String>? {
+        val id = "upgrade_${Clock.System.now().toEpochMilliseconds()}_${enqueueSequence.addAndFetch(1L)}"
+        val item = DownloadItem(
+            id, track.title, track.artists.joinToString(", ") { it.name }, track.album?.title, track = track)
+        val tempDir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "spotube_downloads".toPath()
+        val staged = tempDir / "${id}_staged.$extension".toPath()
+        try {
+            fileSystem.createDirectories(tempDir)
+            executeSingleConnectionDownload(url, staged, item)
+            if (fileSystem.metadataOrNull(staged)?.size != expectedBytes) return null
+            applyMetadata(item, staged.name, tempDir)
+
+            val settings = settingsRepository.userSettings.value
+            val folder = if (old.location.startsWith("content:")) settings.downloadFolderPath(paths)
+            else old.location.toPath().parent?.toString() ?: settings.downloadFolderPath(paths)
+            val base = downloadBaseName(item.title, item.artists)
+            var filename = "$base.$extension"
+            var number = 1
+            // Never over a file that is there, the old one included: a copy cut short would lose it.
+            while (!folder.startsWith("content:") && fileSystem.exists(folder.toPath() / filename)) {
+                filename = "$base (${++number}).$extension"
+            }
+            if (!mayPlace()) return null
+            val mimeType = mimeTypeForExtension(extension)
+            val saved = try {
+                saveDownloadFile(staged, folder, filename, mimeType)
+            } catch (e: Exception) {
+                if (!folder.startsWith("content:")) {
+                    runCatching { fileSystem.delete(folder.toPath() / filename, mustExist = false) }
+                }
+                throw e
+            }
+            val sidecar = tempDir / ".${staged.name}.spotube-tags.json".toPath()
+            if (!folder.startsWith("content:") && fileSystem.exists(sidecar)) {
+                runCatching { fileSystem.copy(sidecar, folder.toPath() / ".$filename.spotube-tags.json") }
+            }
+            val moved = downloadedTracks.moved(track.id, old.location, saved, mimeType)
+            if (moved.isEmpty()) return null
+            publish(saved, settings)
+            return moved
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Only the kind of failure: the address it was asked at holds a key.
+            logger.w { "[Download $id] couldn't replace '${item.title}': ${e::class.simpleName}" }
+            return null
+        } finally {
+            cleanupTempFiles(id)
+            runCatching { fileSystem.delete(tempDir / ".${staged.name}.spotube-tags.json".toPath(), mustExist = false) }
         }
     }
 
