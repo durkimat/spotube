@@ -669,6 +669,16 @@
     <string name="spottyfly_pod_remove">Remove</string>
     <string name="spottyfly_pod_full_limit">Download limit reached. Raise it in Settings to download more.</string>
     <string name="spottyfly_pod_full_phone">Phone nearly full, so nothing more can be downloaded.</string>
+    <string name="spottyfly_auto_off">Auto-download: off</string>
+    <string name="spottyfly_auto_latest">Auto-download: %1$d</string>
+    <string name="spottyfly_auto_title">Auto-download</string>
+    <string name="spottyfly_auto_keep">Keep latest</string>
+    <string name="spottyfly_auto_choice_off">Off</string>
+    <string name="spottyfly_auto_tidy">Remove older ones</string>
+    <string name="spottyfly_auto_tidy_help">Only those downloaded automatically, never one part way through.</string>
+    <string name="spottyfly_auto_when">Checked every few hours and when you open the app.</string>
+    <string name="spottyfly_auto_when_wifi">Checked every few hours and when you open the app, on Wi-Fi only.</string>
+    <string name="spottyfly_auto_battery">If nothing arrives while the app is closed, set SpottyFly\u2019s battery use to No restrictions in your phone\u2019s settings.</string>
     <plurals name="spottyfly_pod_episodes">
         <item quantity="one">%1$d episode</item>
         <item quantity="other">%1$d episodes</item>

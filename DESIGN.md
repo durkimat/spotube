@@ -103,6 +103,8 @@ in `SpottyFlyPage.kt`, not from new ones.
 Agreed in three stages: listening controls and chapters; syncing progress and podcasts with the listener's
 Audiobookshelf server; then bookmarks, listening stats, automatic episode downloads and marking finished.
 
+- Their player fits on one screen: the speakers button shares the row with speed, sleep (a moon with z's, the time
+  once it is running) and chapters or episodes.
 - They get their own player in the same style as the music one: skip back and forward by seconds, chapters (also
   inside one large file), time left, speed, sleep timer and a ··· sheet. No shuffle, like, lyrics or queue.
 - It is Calm Glass like the rest, with the theme colour marking what matters: play, time left, a changed speed,
@@ -122,7 +124,11 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
   podcast's episodes.
 - Downloading and removing work on an episode, a series or a whole podcast or book. More than five at once is asked
   about first, with the number and rough size; removing more than one is too. Downloading a lot can be stopped.
-- The download space limit counts music, podcasts and books together. Nothing is downloaded or removed by itself.
+- The download space limit counts music, podcasts and books together.
+- A followed podcast can download its latest 1, 3, 5, 10 or 20 by itself (off to start). "Remove older ones" is on by
+  default, so that it can't fill the phone unseen; it only ever removes what was downloaded that way, never one part
+  way through or one chosen by hand. What the listener removes isn't fetched again. Nothing else downloads or deletes
+  by itself.
 
 ## Podcast feeds
 

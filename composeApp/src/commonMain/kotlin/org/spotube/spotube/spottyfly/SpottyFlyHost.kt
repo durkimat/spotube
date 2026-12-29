@@ -60,6 +60,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -206,6 +207,12 @@ private fun InstallTheme(prefs: SpottyFlyPrefs, enabled: Boolean) {
             prefs.askedForNetwork = true
             askForNetwork()
         }
+    }
+    // Coming to the front is a good moment to fetch what followed podcasts have added.
+    val autoDownload = koinInject<SpottyFlyAutoDownload>()
+    LifecycleResumeEffect(autoDownload) {
+        autoDownload.opened()
+        onPauseOrDispose {}
     }
     LaunchedEffect(enabled) {
         if (!enabled || prefs.themeInstalled) return@LaunchedEffect

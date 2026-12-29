@@ -212,22 +212,27 @@ internal fun ColumnScope.SpottyFlySpokenControls(
         ) { parts.getOrNull(at + 1)?.let { go(it.file, it.startMs) } }
     }
 
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+    // The speakers button sits here too, so that the whole player fits on the screen.
+    Row(
+        Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         // A speaker plays at its own pace.
         if (remote == null) GlassChip(null, speedLabel(speed), speed != 1f) { sheet = SpokenSheet.Speed }
         val sleeping = optionsState.sleepTimerRemainingMs
         GlassChip(
-            SpottyFlyIcons.Moon,
-            sleeping?.let { formatPlayerTime(it.milliseconds) } ?: stringResource(Res.string.spottyfly_spoken_sleep),
+            SpottyFlyIcons.Snooze,
+            sleeping?.let { formatPlayerTime(it.milliseconds) }.orEmpty(),
             sleeping != null || optionsState.sleepAtEndOfSong,
+            stringResource(Res.string.spottyfly_spoken_sleep),
         ) { sheet = SpokenSheet.Sleep }
         GlassChip(
             SpottyFlyIcons.Queue,
             stringResource(if (origin.book) Res.string.spottyfly_spoken_chapters else Res.string.spottyfly_spoken_episodes),
             false,
         ) { sheet = SpokenSheet.Chapters }
+        SpottyFlyDevicesButton(Modifier.weight(1f, fill = false))
     }
-    Row { SpottyFlyDevicesButton() }
 
     fun close() {
         sheet = null
@@ -358,12 +363,13 @@ private fun GlassChip(icon: ImageVector?, label: String, lit: Boolean, descripti
     val tint = if (lit) colors.accent else colors.text
     Row(
         Modifier.playerGlass(shape, colors.raised).clip(shape)
-            .clickable(onClickLabel = description, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+            .clickable(onClickLabel = description, onClick = onClick).heightIn(min = 42.dp).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) AppIcon(icon, null, Modifier.size(18.dp), tint = tint)
-        Words(label, 13, weight = FontWeight.Bold, color = tint)
+        // A chip that is only its icon says what it is to a screen reader.
+        if (icon != null) AppIcon(icon, description.takeIf { label.isEmpty() }, Modifier.size(if (label.isEmpty()) 22.dp else 18.dp), tint = tint)
+        if (label.isNotEmpty()) Words(label, 13, weight = FontWeight.Bold, color = tint)
     }
 }
 

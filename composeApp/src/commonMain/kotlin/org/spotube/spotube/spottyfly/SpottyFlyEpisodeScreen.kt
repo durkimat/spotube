@@ -23,6 +23,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.spotube.millennium.theme.MillenniumTheme
 import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
+import org.spotube.spotube.modules.settings.components.SwitchSettingCard
 import org.spotube.spotube.modules.shell.LocalAppShellBottomInset
 import spotube.composeapp.generated.resources.*
 
@@ -81,6 +82,7 @@ internal fun SpottyFlyEpisodesPage(
 
     var opened by remember(origin.id, oldestFirst) { mutableStateOf<Set<String>?>(null) }
     var about by remember { mutableStateOf<Episode?>(null) }
+    var settingAuto by remember { mutableStateOf(false) }
 
     val what = if (book) Res.plurals.spottyfly_pod_chapters else Res.plurals.spottyfly_pod_episodes
     val download = stringResource(Res.string.spottyfly_menu_download)
@@ -129,6 +131,14 @@ internal fun SpottyFlyEpisodesPage(
                     stringResource(if (followed) Res.string.spottyfly_broadcast_following else Res.string.spottyfly_broadcast_follow),
                     if (followed) SpottyFlyIcons.Check else SpottyFlyIcons.Add, onClick = onFollow,
                 )
+                if (followed == true && !book) {
+                    val latest = saved.auto[origin.id]?.latest ?: 0
+                    SpottyFlyAction(
+                        if (latest == 0) stringResource(Res.string.spottyfly_auto_off)
+                        else stringResource(Res.string.spottyfly_auto_latest, latest),
+                        SpottyFlyIcons.Clock,
+                    ) { settingAuto = true }
+                }
                 if (!book && all.size > 1) SpottyFlyAction(
                     stringResource(if (oldestFirst) Res.string.spottyfly_pod_oldest else Res.string.spottyfly_pod_newest),
                     SpottyFlyIcons.Sort,
@@ -229,6 +239,8 @@ internal fun SpottyFlyEpisodesPage(
         }
     }
 
+    if (settingAuto) AutoSheet(origin.id, onDismiss = { settingAuto = false })
+
     asking?.let { (removing, list) ->
         val count = pluralStringResource(what, list.size, list.size)
         val bytes = if (removing) list.sumOf { keptBytes[it.url] ?: 0 } else roughBytes(list)
@@ -257,6 +269,40 @@ internal fun SpottyFlyEpisodesPage(
                 SpottyFlyAction(stringResource(Res.string.spottyfly_cancel), SpottyFlyIcons.Close) { asking = null }
             }
         }
+    }
+}
+
+/** How many of a followed podcast's newest are downloaded by themselves. */
+@Composable
+private fun AutoSheet(
+    feed: String,
+    onDismiss: () -> Unit,
+    broadcast: SpottyFlyBroadcast = koinInject(),
+    auto: SpottyFlyAutoDownload = koinInject(),
+    prefs: SpottyFlyPrefs = koinInject(),
+) {
+    val saved by broadcast.saved.collectAsState()
+    val mobile by prefs.mobileDownloads.collectAsState()
+    val wish = saved.auto[feed]
+    val latest = wish?.latest ?: 0
+    val tidy = wish?.tidy ?: true
+    val off = stringResource(Res.string.spottyfly_auto_choice_off)
+    SpottyFlySheet(stringResource(Res.string.spottyfly_auto_title), onDismiss) {
+        // Picked here rather than from a menu, which doesn't sit well over a sheet.
+        Words(stringResource(Res.string.spottyfly_auto_keep), 14, Modifier.padding(horizontal = 16.dp), weight = FontWeight.Medium)
+        SpottyFlyActions(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            AUTO_CHOICES.forEach { choice ->
+                SpottyFlySubChip(if (choice == 0) off else choice.toString(), latest == choice) { auto.change(feed, choice, tidy) }
+            }
+        }
+        if (latest > 0) SwitchSettingCard(
+            title = stringResource(Res.string.spottyfly_auto_tidy),
+            subtitle = stringResource(Res.string.spottyfly_auto_tidy_help),
+            checked = tidy,
+            onCheckedChange = { auto.change(feed, latest, it) },
+        )
+        Note(stringResource(if (mobile) Res.string.spottyfly_auto_when else Res.string.spottyfly_auto_when_wifi))
+        Note(stringResource(Res.string.spottyfly_auto_battery))
     }
 }
 

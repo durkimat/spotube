@@ -332,6 +332,7 @@ kotlin {
                 implementation(libs.compose.uiToolingPreview)
                 implementation(libs.androidx.activity.compose)
                 implementation(libs.androidx.car.app)
+                implementation(libs.androidx.work)
                 implementation(libs.kotlinx.coroutines.android)
                 implementation(libs.media3.common)
                 implementation(libs.media3.exoplayer)

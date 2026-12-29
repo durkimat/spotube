@@ -50,6 +50,12 @@ internal object SpottyFlyIcons {
     private const val HEART = "M12 20 C6 16 3 12.7 3 9 A4.6 4.6 0 0 1 12 7.2 A4.6 4.6 0 0 1 21 9 C21 12.7 18 16 12 20 Z"
     val Like = icon("like", HEART)
     val Liked = icon("liked", HEART, filled = true)
+    /** A moon with z's rising from it: the sleep timer. */
+    val Snooze = icon(
+        "snooze",
+        "M14.5 16.5 A7 7 0 0 1 7.5 7 A7.5 7.5 0 1 0 17 18.5 A7 7 0 0 1 14.5 16.5 Z M11.5 8.5 H14.5 L11.5 12 H14.5 M16 2.5 H21.5 L16 8.5 H21.5",
+        width = 1.8f,
+    )
     val Info = icon("info", "M12 3 a9 9 0 1 0 0.01 0 Z M12 11 V16.5 M12 7.6 h0.01", width = 1.8f)
     val Clock = icon("clock", "M12 3 a9 9 0 1 0 0.01 0 Z M12 7.5 V12 L15.5 14", width = 1.8f)
     val Moon = icon("moon", "M20 14.5 A8 8 0 0 1 9.5 4 A8 8 0 1 0 20 14.5 Z", width = 1.8f)

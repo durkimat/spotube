@@ -63,6 +63,21 @@ val spottyFlyModule = module {
         SpottyFlyRadio(get(), get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default))
     }
     single { SpottyFlyAbout(get<HttpClientFactory>().default) }
+    single {
+        val prefs = get<SpottyFlyPrefs>()
+        val device = getOrNull<SpottyFlyDevice>()
+        val queue = get<AudioPlayerQueue>()
+        val episodes = get<SpottyFlyEpisodes>()
+        SpottyFlyAutoDownload(
+            get(), episodes,
+            CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            allowed = { device?.isMetered() != true || prefs.mobileDownloads.value },
+            playing = { queue.currentQueueEntryFlow.value?.url?.let(episodes::webAddress) },
+            full = { get<SpottyFlySpace>().check() != null },
+            background = getOrNull<SpottyFlyBackground>(),
+            anyNetwork = prefs.mobileDownloads,
+        )
+    }
     single(createdAtStart = true) {
         SpottyFlyAudiobookshelf(
             // A chapter can be long, so only connecting is given a limit.
@@ -97,6 +112,7 @@ val spottyFlyModule = module {
             relayed = get<SpottyFlyAudiobookshelf>()::playAddress,
             unrelayed = get<SpottyFlyAudiobookshelf>()::chapterAddress,
             room = { koin.get<SpottyFlySpace>().check() == null },
+            dismissed = { id, urls -> koin.get<SpottyFlyBroadcast>().skip(id, urls) },
         )
     }
     single {

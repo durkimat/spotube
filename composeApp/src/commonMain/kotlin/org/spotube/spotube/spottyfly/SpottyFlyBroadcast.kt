@@ -33,6 +33,17 @@ import kotlin.time.Clock
 import okio.FileSystem
 import okio.Path
 
+/** New episodes of a followed podcast to be downloaded by themselves. */
+@Serializable
+internal data class AutoKeep(
+    /** How many of the newest. */
+    val latest: Int,
+    /** Removes the ones downloaded this way once newer ones have taken their place. */
+    val tidy: Boolean = true,
+    /** Removed by the listener, so not to be brought back. */
+    val skipped: Set<String> = emptySet(),
+)
+
 /** A live station. */
 @Serializable
 internal data class Station(val name: String, val about: String, val url: String, val art: String = "")
@@ -128,6 +139,8 @@ internal data class Saved(
     val podcastIndex: Boolean = true,
     /** The feeds listed oldest episode first. */
     val oldestFirst: Set<String> = emptySet(),
+    /** By the feed of a followed podcast. */
+    val auto: Map<String, AutoKeep> = emptyMap(),
 )
 
 private const val AGENT = "SpottyFly/1.0"
@@ -168,9 +181,24 @@ internal class SpottyFlyBroadcast(
 
     fun toggle(show: Show) = keep(
         _saved.value.let { s ->
-            s.copy(shows = if (s.shows.any { it.feed == show.feed }) s.shows.filter { it.feed != show.feed } else s.shows + show)
+            if (s.shows.none { it.feed == show.feed }) s.copy(shows = s.shows + show)
+            else s.copy(shows = s.shows.filter { it.feed != show.feed }, auto = s.auto - show.feed)
         }
     )
+
+    /** How many of [feed]'s newest to download by themselves; none switches it off. */
+    fun autoKeep(feed: String, latest: Int, tidy: Boolean) = keep(
+        _saved.value.let { s ->
+            s.copy(auto = if (latest <= 0) s.auto - feed else s.auto + (feed to AutoKeep(latest, tidy, s.auto[feed]?.skipped.orEmpty())))
+        }
+    )
+
+    /** The listener has removed these, or told their downloading to stop. */
+    fun skip(feed: String, urls: Set<String>) {
+        val held = _saved.value
+        val auto = held.auto[feed] ?: return
+        keep(held.copy(auto = held.auto + (feed to auto.copy(skipped = auto.skipped + urls))))
+    }
 
     /** Something from [origin] is about to be played. */
     fun playing(origin: Origin) = keep(

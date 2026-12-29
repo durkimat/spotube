@@ -13,6 +13,7 @@ import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,6 +45,8 @@ internal data class Kept(
     val season: Int = 0,
     val number: Int = 0,
     val about: String = "",
+    /** Downloaded by itself, as one of a followed podcast's newest, so it may be tidied away. */
+    val auto: Boolean = false,
 )
 
 /** How one that was asked for is getting on; [percent] is null until the size is known. */
@@ -70,6 +73,8 @@ internal class SpottyFlyEpisodes(
     private val unrelayed: (String) -> String? = { null },
     /** False when downloads may take no more space. */
     private val room: suspend () -> Boolean = { true },
+    /** Told what the listener removes or stops, by podcast or book. */
+    private val dismissed: (String, Set<String>) -> Unit = { _, _ -> },
 ) {
     private val index = folder / "kept.json"
     private val _kept = MutableStateFlow(
@@ -80,6 +85,8 @@ internal class SpottyFlyEpisodes(
     private val _fetching = MutableStateFlow<Map<String, Fetching>>(emptyMap())
     val fetching: StateFlow<Map<String, Fetching>> = _fetching.asStateFlow()
     private val oneAtATime = Mutex()
+    /** Those on their way that nobody asked for by hand. */
+    private val automatic = MutableStateFlow<Set<String>>(emptySet())
 
     /** What to give the player for [url]: the kept file if there is one. */
     fun playAddress(url: String): String =
@@ -94,22 +101,58 @@ internal class SpottyFlyEpisodes(
 
     /** Saves each of these (with its place in the podcast or book) that isn't saved or on its way. */
     fun keepAll(origin: Origin, episodes: List<Pair<Episode, Int>>) {
+        // Asked for by hand, so no longer something to be tidied away.
+        val asked = episodes.mapTo(HashSet()) { it.first.url }
+        automatic.update { it - asked }
+        if (_kept.value.any { it.auto && it.url in asked }) {
+            _kept.update { all -> all.map { if (it.url in asked) it.copy(auto = false) else it } }
+            save()
+        }
+        queue(origin, episodes)
+    }
+
+    /** As [keepAll], for those downloaded by themselves; returns once they have all arrived or failed. */
+    suspend fun keepByItself(origin: Origin, episodes: List<Pair<Episode, Int>>) {
+        val new = queue(origin, episodes, byItself = true)
+        new?.join()
+    }
+
+    private fun queue(origin: Origin, episodes: List<Pair<Episode, Int>>, byItself: Boolean = false): Job? {
         val have = _kept.value.mapTo(HashSet()) { it.url }
         val new = episodes.filter { (episode) -> episode.url !in have && _fetching.value[episode.url]?.failed != false }
-        if (new.isEmpty()) return
+        if (new.isEmpty()) return null
+        if (byItself) automatic.update { it + new.map { (episode) -> episode.url } }
         _fetching.update { it + new.associate { (episode) -> episode.url to Fetching(originId = origin.id) } }
         val from = origin.copy(urls = emptyList(), marks = emptyMap())
         // Taken in turn one by one, so that something else asked for doesn't wait for the whole lot.
-        scope.launch { for ((episode, order) in new) oneAtATime.withLock { fetch(from, episode, order) } }
+        return scope.launch { for ((episode, order) in new) oneAtATime.withLock { fetch(from, episode, order) } }
     }
 
     /** What the saved ones take up. */
     fun bytes(): Long = _kept.value.sumOf { it.bytes }
 
     /** Gives up on any of these still waiting or arriving; what is already saved stays. */
-    fun stop(urls: Set<String>) = _fetching.update { it - urls }
+    fun stop(urls: Set<String>) {
+        _fetching.value.filterKeys { it in urls }.entries.groupBy({ it.value.originId }, { it.key })
+            .forEach { (origin, stopped) -> dismissed(origin, stopped.toSet()) }
+        _fetching.update { it - urls }
+    }
 
+    /** Gives up on the ones [originId] was downloading by itself. */
+    fun stopByItself(originId: String) = _fetching.update { all ->
+        all.filterNot { (url, fetching) -> fetching.originId == originId && url in automatic.value }
+    }
+
+    /** The listener's removing: what goes this way isn't downloaded again by itself. */
     fun remove(urls: Set<String>) {
+        stop(urls)
+        _kept.value.filter { it.url in urls }.groupBy({ it.origin.id }, { it.url })
+            .forEach { (origin, removed) -> dismissed(origin, removed.toSet()) }
+        tidyAway(urls)
+    }
+
+    /** Removes these without it counting as the listener's wish. */
+    fun tidyAway(urls: Set<String>) {
         _fetching.update { it - urls }
         val (gone, stay) = _kept.value.partition { it.url in urls }
         _kept.value = stay
@@ -154,7 +197,7 @@ internal class SpottyFlyEpisodes(
                 _kept.update {
                     it + Kept(
                         url, episode.title, episode.seconds, origin, order, name, bytes,
-                        episode.date, episode.season, episode.number, episode.about.take(2_000),
+                        episode.date, episode.season, episode.number, episode.about.take(2_000), auto = url in automatic.value,
                     )
                 }
                 save()

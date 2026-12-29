@@ -179,12 +179,12 @@ internal fun DeviceRow(
 
 /** The player's button for choosing where to play, naming the speaker in use. */
 @Composable
-internal fun SpottyFlyDevicesButton() {
+internal fun SpottyFlyDevicesButton(modifier: Modifier = Modifier) {
     val speakers: SpottyFlySpeakers = koinInject()
     val state by speakers.state.collectAsState()
     var open by remember { mutableStateOf(false) }
     val active = state.activeSpeaker
-    Row(Modifier.clickable { open = true }, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.clickable { open = true }, verticalAlignment = Alignment.CenterVertically) {
         RoundButton(
             SpottyFlyIcons.Devices,
             stringResource(Res.string.spottyfly_devices_title),
