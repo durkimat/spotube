@@ -44,6 +44,8 @@ Do this for every new or changed screen, menu, sheet or field, before saying it 
 - Text is never cut off: shorten the words, or drop the least important item (for example the codec before the
   quality).
 - Errors are calm, in place and say what is wrong. Don't throw a raw error across the middle of the screen.
+- A service that only needs signing in to, or isn't there, is said plainly with a button to do it, never as the
+  service's error (`SpottyFlyError`).
 - Progress that needs no input closes itself (for example the connecting message).
 - A control that looks connected to something responds to a tap on any part of it.
 - Something to type into looks like a box before it is touched (`SpottyFlyEntry` on a service's page), never a row
@@ -101,6 +103,7 @@ in `SpottyFlyPage.kt`, not from new ones.
 - The Plugins page has two tabs. **Services**: everything that can be configured, each listed once with its logo, those
   set up first, then "More to add"; a tap opens its page. **Order**: only what is put in order or switched on and off,
   in folding lists with their explanations behind an i. Nothing is in both, and there is no third list.
+- The welcome pages and the tutorial show those same two tabs, so a new user learns the page they will use.
 - Music source settings live on the Plugins page. Don't repeat them in the side menu.
 - A source's settings hold only what sets it up. What it is doing (requests, progress) belongs in Library.
 - Every source is shown the same way: logo, one place under Services, details page, badge, and rows in
@@ -151,6 +154,7 @@ in `SpottyFlyPage.kt`, not from new ones.
   marks, the player, and the Source badges settings.
 - The listener can replace any source's mark with their own PNG in **Source badges** (and reset it), so every source
   must be listed there.
+- A recommended plugin shows its logo before it is added too: a copy of the plugin's own `logo.png` (`Recommended.logo`).
 - A plugin ships `logo.png`; a built-in service has a drawable returned by `builtInPluginLogo`. Marks are drawn by
   `SpottyFlySourceBadge`: square art that still reads at about 14 dp, shown in a circle.
 - A letter in a circle is only a fallback for a plugin that ships no logo, not a design for a source we add.

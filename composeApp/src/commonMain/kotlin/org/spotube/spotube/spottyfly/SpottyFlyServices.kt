@@ -4,11 +4,15 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import co.touchlab.kermit.Logger
@@ -19,6 +23,8 @@ import compose.icons.feathericons.Info
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import okio.Path
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.spotube.millennium.composables.MillenniumButton
@@ -26,7 +32,6 @@ import org.spotube.millennium.composables.MillenniumButtonStyle
 import org.spotube.spotube.core.ui.theming.AppIcon
 import org.spotube.spotube.core.ui.theming.AppTheme
 import org.spotube.spotube.modules.plugin.*
-import org.spotube.spotube.modules.plugin.components.PluginIconTile
 import org.spotube.spotube.modules.plugin.components.PluginListPanel
 import org.spotube.spotube.modules.plugin.components.PluginLogoTile
 import org.spotube.spotube.modules.plugin.components.PluginRowSeparator
@@ -42,6 +47,8 @@ private class Service(
     /** For one not yet set up: what its button says and does. */
     val button: String? = null,
     val press: (() -> Unit)? = open,
+    /** For one with no plugin yet. */
+    val mark: DrawableResource? = null,
 )
 
 /**
@@ -60,6 +67,8 @@ internal fun SpottyFlyServices(
     onTailscale: () -> Unit,
     onSpeakers: () -> Unit,
     onInstall: () -> Unit,
+    /** Where the tutorial points for adding a plugin. */
+    installModifier: Modifier = Modifier,
     plugins: PluginManager = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
@@ -153,7 +162,7 @@ internal fun SpottyFlyServices(
         more += Service(
             entry.name,
             stringResource(if (failed == entry.name) Res.string.spottyfly_rec_failed else entry.about),
-            plugin = null, open = null,
+            plugin = null, mark = entry.logo, open = null,
             button = stringResource(if (adding == entry.name) Res.string.spottyfly_rec_adding else Res.string.spottyfly_rec_add),
             press = press,
         )
@@ -164,7 +173,7 @@ internal fun SpottyFlyServices(
         val row = Service(
             stringResource(Res.string.spottyfly_assistant_speakers),
             stringResource(Res.string.spottyfly_assistant_speakers_help),
-            plugin = null, open = onSpeakers,
+            plugin = null, mark = Res.drawable.plugin_logo_music_assistant, open = onSpeakers,
         )
         if (speakers.first.isNotBlank()) ready += row else more += row
     }
@@ -173,7 +182,7 @@ internal fun SpottyFlyServices(
         Services(stringResource(Res.string.spottyfly_services_ready), ready)
         Services(stringResource(Res.string.spottyfly_services_more), more)
         SpottyFlyActions(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
-            SpottyFlyAction(stringResource(Res.string.spottyfly_services_install), SpottyFlyIcons.Add, onClick = onInstall)
+            SpottyFlyAction(stringResource(Res.string.spottyfly_services_install), SpottyFlyIcons.Add, installModifier, onClick = onInstall)
         }
     }
 }
@@ -200,7 +209,12 @@ private fun Services(title: String, services: List<Service>) {
             ) {
                 val plugin = service.plugin
                 if (plugin != null) PluginLogoTile(plugin, service.logo, size = 40.dp)
-                else PluginIconTile(SpottyFlyIcons.Add, size = 40.dp)
+                else service.mark?.let {
+                    Image(
+                        painterResource(it), null, Modifier.size(40.dp).clip(RoundedCornerShape(40.dp / 3.4f)),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
                 Column(Modifier.weight(1f)) {
                     Text(service.name, style = AppTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(service.about, style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurfaceVariant)

@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.selection.SelectionContainer
 import com.mikepenz.markdown.m3.Markdown
 import spotube.composeapp.generated.resources.spottyfly_tab_order
+import spotube.composeapp.generated.resources.spottyfly_welcome_plugins
 import spotube.composeapp.generated.resources.spottyfly_tab_services
 import spotube.composeapp.generated.resources.plugin_support_unavailable
 import spotube.composeapp.generated.resources.plugin_action_login
@@ -293,12 +294,18 @@ internal fun PluginScreenContent(
     val prefs: SpottyFlyPrefs = koinInject()
     val folds by prefs.folds.collectAsStateWithLifecycle()
     val unfolded = onboarding || tutorialState?.step != null
-    // SpottyFly: two tabs, each service listed once. The welcome pages and the tutorial keep the long page,
-    // which they point into.
-    val tabbed = !unfolded && LocalSpottyFly.current != null
+    // SpottyFly: two tabs, each service listed once, on the welcome pages and under the tutorial too.
+    val tabbed = LocalSpottyFly.current != null
     var ordering by rememberSaveable { mutableStateOf(false) }
+    // The tutorial is shown the tab its step points at.
+    val tutorialStep = tutorialState?.step
+    LaunchedEffect(tutorialStep) {
+        if (tutorialStep != null) ordering = tutorialStep == PluginTutorialStep.SELECT_DEFAULTS
+    }
     val installedOpen = unfolded || FOLD_INSTALLED !in folds
-    val discoverOpen = unfolded || FOLD_DISCOVER in folds
+    val discoverOpen = FOLD_DISCOVER in folds || if (tabbed) {
+        tutorialStep == PluginTutorialStep.DISCOVER_AND_INSTALL
+    } else unfolded
     val recommendedOpen = unfolded || FOLD_RECOMMENDED !in folds
     var assistantShown by remember { mutableStateOf(false) }
     if (assistantShown) SpottyFlyAssistantSheet { assistantShown = false }
@@ -456,10 +463,14 @@ internal fun PluginScreenContent(
                     val discoverColumns = if (maxWidth.coerceAtMost(1280.dp) - horizontalPadding * 2 >= 700.dp) 2 else 1
                     val discoverListState = rememberLazyListState()
                     Column(Modifier.widthIn(max = 1280.dp).fillMaxWidth().align(Alignment.TopCenter)) {
-                    if (tabbed) SpottyFlyTabs {
-                        item { FilterChip(stringResource(Res.string.spottyfly_tab_services), !ordering) { ordering = false } }
-                        item { FilterChip(stringResource(Res.string.spottyfly_tab_order), ordering) { ordering = true } }
+                    val pageTabs = @Composable {
+                        SpottyFlyTabs {
+                            item { FilterChip(stringResource(Res.string.spottyfly_tab_services), !ordering) { ordering = false } }
+                            item { FilterChip(stringResource(Res.string.spottyfly_tab_order), ordering) { ordering = true } }
+                        }
                     }
+                    // On the welcome page they come after its heading.
+                    if (tabbed && !onboarding) pageTabs()
                     LazyColumn(
                         state = discoverListState,
                         modifier = Modifier.fillMaxWidth().weight(1f).verticalScrollbar(discoverListState),
@@ -481,12 +492,21 @@ internal fun PluginScreenContent(
                                         style = AppTheme.typography.headlineMedium,
                                         fontWeight = FontWeight.SemiBold)
                                     Text(
-                                        stringResource(Res.string.welcome_plugins_setup_guide),
+                                        stringResource(
+                                            if (tabbed) Res.string.spottyfly_welcome_plugins
+                                            else Res.string.welcome_plugins_setup_guide),
                                         style = AppTheme.typography.bodyMedium,
                                         color = AppTheme.colors.onSurfaceVariant)
                                 }
                             }
-                            item {
+                            // SpottyFly: the same tabs as in Settings, and restoring for someone on a new phone.
+                            if (tabbed) item { pageTabs() }
+                            if (tabbed && !ordering) item {
+                                KoinPlatform.getKoin().getOrNull<SpottyFlyBackup>()?.let { backup ->
+                                    PluginListPanel { SpottyFlyBackupRows(backup, restoreOnly = true) }
+                                }
+                            }
+                            if (!tabbed) item {
                                 MillenniumSegmentedButtonRow {
                                     MillenniumSegmentedButton(
                                         selected = data.onboardingDiscover,
@@ -505,7 +525,10 @@ internal fun PluginScreenContent(
                         }
                         if (tabbed) item(key = if (ordering) "order" else "services") {
                             if (ordering) DefaultAbilityPluginList(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .let { if (!onboarding) it.pluginTutorialTarget(PluginTutorialTarget.DEFAULT_PLUGINS_SECTION) else it },
+                                unfolded = tutorialStep != null,
                                 selections = data.abilitySelections,
                                 installed = data.plugins,
                                 onSelected = viewModel::selectPlugin,
@@ -527,7 +550,10 @@ internal fun PluginScreenContent(
                                 onPodcasts = { podcastPage = it },
                                 onTailscale = { tailscaleShown = true },
                                 onSpeakers = { assistantShown = true },
-                                onInstall = { viewModel.showInstallSheet() })
+                                onInstall = { viewModel.showInstallSheet() },
+                                installModifier = if (!onboarding) {
+                                    Modifier.pluginTutorialTarget(PluginTutorialTarget.INSTALL_PLUGIN_BUTTON)
+                                } else Modifier)
                         }
                         // SpottyFly: the plugins it is usually used with, one tap away.
                         if (!tabbed && (!onboarding || data.onboardingDiscover)) {
@@ -693,13 +719,13 @@ internal fun PluginScreenContent(
                                 }
                             }
                         }
-                        if ((!tabbed || !ordering) && (!onboarding || data.onboardingDiscover) && (onboarding || data.discover.isLoading || data.discover.repos.isNotEmpty() || data.discover.error != null)) {
+                        if ((!tabbed || !ordering) && (!onboarding || tabbed || data.onboardingDiscover) && (onboarding || data.discover.isLoading || data.discover.repos.isNotEmpty() || data.discover.error != null)) {
                             item {
                                 PluginSectionHeader(
                                     title = stringResource(Res.string.welcome_plugins_discover),
                                     open = discoverOpen,
-                                    onToggle = if (onboarding) null else ({ prefs.toggleFold(FOLD_DISCOVER) }),
-                                    action = if (onboarding) {
+                                    onToggle = if (onboarding && !tabbed) null else ({ prefs.toggleFold(FOLD_DISCOVER) }),
+                                    action = if (onboarding && !tabbed) {
                                         {
                                             MillenniumButton(
                                                 onClick = viewModel::showInstallSheet,
@@ -796,7 +822,7 @@ internal fun PluginScreenContent(
                                     }
                                 }
                             }
-                            if (onboarding && data.discover.hasMore && !data.discover.isLoading && !data.discover.isLoadingMore && data.discover.error == null) {
+                            if (onboarding && discoverOpen && data.discover.hasMore && !data.discover.isLoading && !data.discover.isLoadingMore && data.discover.error == null) {
                                 item {
                                     MillenniumButton(
                                         onClick = viewModel::loadNextDiscoverPage,
@@ -835,10 +861,19 @@ internal fun PluginScreenContent(
                         findFeaturedPluginIndex(data.discover.repos)
                     }
                     val hasDiscoverItems = data.discover.repos.isNotEmpty()
-                    LaunchedEffect(activeTutorialStep, hasDiscoverItems, featuredRepoIndex, discoverColumns) {
+                    LaunchedEffect(activeTutorialStep, hasDiscoverItems, featuredRepoIndex, discoverColumns, ordering) {
                         if (onboarding || activeTutorialStep == null) return@LaunchedEffect
                         when (activeTutorialStep) {
                             PluginTutorialStep.SELECT_DEFAULTS -> discoverListState.animateScrollToItem(0)
+                            // With tabs: the services, Discover's heading, then its cards. Without cards the
+                            // button to point at is at the foot of the services.
+                            PluginTutorialStep.DISCOVER_AND_INSTALL if tabbed ->
+                                if (hasDiscoverItems) {
+                                    val targetIndex = 2 + featuredRepoIndex.coerceAtLeast(0) / discoverColumns
+                                    if (targetIndex < discoverListState.layoutInfo.totalItemsCount) {
+                                        discoverListState.animateScrollToItem(targetIndex)
+                                    }
+                                } else discoverListState.animateScrollToItem(0, Int.MAX_VALUE / 2)
                             PluginTutorialStep.DISCOVER_AND_INSTALL -> {
                                 val targetIndex = when {
                                     featuredRepoIndex >= 0 -> 5 + (featuredRepoIndex / discoverColumns)

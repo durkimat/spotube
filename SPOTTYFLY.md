@@ -87,8 +87,9 @@ Never keep two of the same thing, unless each does something the other can't.
 - Artist and phone pages laid out like our playlist page (`SpottyFlyCollections.kt`). Hooks: `LocalCollectionScreen`
   returns early to ours, `ArtistScreen` swaps their header card and shelves, and `TrackList` draws no card and uses
   64 dp pictures. Anything they add to those screens needs adding to ours.
-- The Plugins page is two tabs (`SpottyFlyServices.kt`, and `DefaultAbilityPluginList` with `orderOnly`); theirs is kept
-  for the welcome pages and the tutorial. A new section of theirs on that page needs placing in a tab.
+- The Plugins page is two tabs (`SpottyFlyServices.kt`, and `DefaultAbilityPluginList` with `orderOnly`); the welcome page
+  and the tutorial use the same tabs. Theirs is left only for wide screens. A new section of theirs on that page
+  needs placing in a tab.
 - A bundled, patched copy of the Spotify plugin (`SpottyFlyBundled.kt`); theirs is installed by hand.
 - Lyrics sources and saved lyrics, equaliser, sleep timer. The equaliser also shapes AirPlay, whose sound the
   phone decodes itself (`SpottyFlyCastEqualizer.kt`, fed by `AudioPlayer.android.kt`'s `setEqualizer`).

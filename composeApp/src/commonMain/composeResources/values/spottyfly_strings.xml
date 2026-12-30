@@ -76,6 +76,7 @@
     <string name="spottyfly_retry">Try again</string>
     <string name="spottyfly_no_plugin">Add your music plugins and sign in to fill this page.</string>
     <string name="spottyfly_add_plugins">Add plugins</string>
+    <string name="spottyfly_sign_in_needed">Sign in to %1$s to see your playlists and suggestions here.</string>
     <string name="spottyfly_filter_playlists">Playlists</string>
     <string name="spottyfly_filter_albums">Albums</string>
     <string name="spottyfly_filter_artists">Artists</string>
@@ -753,6 +754,7 @@
     <string name="spottyfly_tab_order">Order</string>
     <string name="spottyfly_services_ready">Set up</string>
     <string name="spottyfly_services_more">More to add</string>
+    <string name="spottyfly_welcome_plugins">Set up what you use under Services, then choose what is tried first under Order. You can skip this and change it later in Settings.</string>
     <string name="spottyfly_services_install">Install a plugin</string>
     <string name="spottyfly_service_signed_out">Not signed in</string>
     <string name="spottyfly_kind_music">Music</string>

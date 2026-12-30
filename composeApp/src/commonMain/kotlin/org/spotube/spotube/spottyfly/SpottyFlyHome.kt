@@ -48,6 +48,9 @@ import org.spotube.spotube.modules.library.LibraryState
 import org.spotube.spotube.modules.library.LibraryTab
 import org.spotube.spotube.modules.shell.ConnectStatusBanner
 import org.spotube.spotube.modules.shell.LocalAppShellBottomInset
+import org.spotube.spotube.modules.plugin.PluginAbility
+import org.spotube.spotube.modules.plugin.PluginManager
+import org.spotube.spotube.modules.plugin.PluginManagerStates
 import spotube.composeapp.generated.resources.*
 
 /** How many of a category's things its row on Home holds. */
@@ -120,6 +123,10 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
         }
     }
 
+    val pluginState by koinInject<PluginManager>().state.collectAsState()
+    val noService = (pluginState as? PluginManagerStates.Data)
+        ?.let { it.selectedPlugins[PluginAbility.METADATA] == null } == true
+
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val sections = data?.selectedGenreId?.let { data.browseSections[it] }.orEmpty()
         .filter { spottyFlyPlayable(it.title) && it.items.isNotEmpty() }
@@ -164,7 +171,10 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
             }
             // Without a connection the shelves lead nowhere, so only what still works is shown.
             if (networkStatus == NetworkStatus.Online && sharedShown) when (val current = state) {
-                is HomeScreenState.Loading -> item(key = "loading") { PlaceholderRow() }
+                // With no music service there is nothing on its way, so say that.
+                is HomeScreenState.Loading -> item(key = "loading") {
+                    if (noService) SpottyFlyError("", viewModel::refresh) else PlaceholderRow()
+                }
                 is HomeScreenState.Error -> item(key = "error") {
                     SpottyFlyError(current.message, viewModel::refresh)
                 }

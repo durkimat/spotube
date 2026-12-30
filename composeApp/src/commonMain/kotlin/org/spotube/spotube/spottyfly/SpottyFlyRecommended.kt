@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -30,6 +31,8 @@ internal data class Recommended(
     val repository: String,
     val file: String,
     val ability: PluginAbility,
+    /** Shown before the plugin is added; once it is, its own is. */
+    val logo: DrawableResource,
 ) {
     val download get() = "https://github.com/$repository/releases/latest/download/$file"
 
@@ -38,10 +41,10 @@ internal data class Recommended(
 }
 
 internal val RECOMMENDED = listOf(
-    Recommended("Spotify", Res.string.spottyfly_rec_spotify, SPOTIFY_REPOSITORY, "plugin.smplug", PluginAbility.METADATA),
-    Recommended("ListenBrainz", Res.string.spottyfly_rec_listenbrainz, "team-spotube/spotube-plugin-listenbrainz", "spotube-plugin-listenbrainz.smplug", PluginAbility.SCROBBLE),
-    Recommended("Jellyfin", Res.string.spottyfly_rec_jellyfin, "durkimat/spotube-plugin-jellyfin", "jellyfin.smplug", PluginAbility.METADATA),
-    Recommended("Music Assistant", Res.string.spottyfly_rec_assistant, "durkimat/spotube-plugin-music-assistant", "music-assistant.smplug", PluginAbility.METADATA),
+    Recommended("Spotify", Res.string.spottyfly_rec_spotify, SPOTIFY_REPOSITORY, "plugin.smplug", PluginAbility.METADATA, Res.drawable.plugin_logo_spotify),
+    Recommended("ListenBrainz", Res.string.spottyfly_rec_listenbrainz, "team-spotube/spotube-plugin-listenbrainz", "spotube-plugin-listenbrainz.smplug", PluginAbility.SCROBBLE, Res.drawable.plugin_logo_listenbrainz),
+    Recommended("Jellyfin", Res.string.spottyfly_rec_jellyfin, "durkimat/spotube-plugin-jellyfin", "jellyfin.smplug", PluginAbility.METADATA, Res.drawable.plugin_logo_jellyfin),
+    Recommended("Music Assistant", Res.string.spottyfly_rec_assistant, "durkimat/spotube-plugin-music-assistant", "music-assistant.smplug", PluginAbility.METADATA, Res.drawable.plugin_logo_music_assistant),
 )
 
 /**
