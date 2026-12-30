@@ -106,6 +106,7 @@ Never keep two of the same thing, unless each does something the other can't.
 - With the Offline mode switch on, and in airplane mode: downloaded songs play, others are skipped, nothing hangs.
 - Back up, uninstall, restore (synced playlists keep their link).
 - A sync that can't read the service, or finds its playlist empty, removes nothing.
+- Shairport Sync is sent the original AirPlay, not AirPlay 2 (it wants timing we don't send).
 - A downloaded song starts at once when the phone is online but the server can't be reached.
 - A download's source mark is the source that fetched it, or nothing: never a guess.
 - A replacement that fails, or is cut short, leaves the old download playing.

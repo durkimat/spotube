@@ -48,6 +48,7 @@ private const val CONNECTING = 0
 private const val ENDED = 2
 
 /** The sender's numbers for how a receiver wants to be signed in to. */
+private const val NO_SIGN_IN = 0
 private const val LEGACY_PIN = 3
 private const val SCREEN_PIN = 5
 
@@ -82,7 +83,13 @@ class SpottyFlyAirPlayFinder(private val levels: SharedPreferences) : SpottyFlyR
             // Apple TVs want a PIN typed in, and so may a receiver with a password: neither is built yet.
             if (auth == SCREEN_PIN || auth == LEGACY_PIN || part[5] == "1") return@mapNotNull null
             val id = prefix + part[6].ifBlank { part[1] }
-            id to AirPlayDevice(part[0], part[1], port, auth, part[4] == "1", part[6])
+            // Shairport Sync offers AirPlay 2 but only with PTP timing, which the sender doesn't
+            // speak: its stream is refused. It still takes the original AirPlay, with no sign-in.
+            id to if (part[7] == "ShairportSync") {
+                AirPlayDevice(part[0], part[1], port, NO_SIGN_IN, airplay2 = false, part[6])
+            } else {
+                AirPlayDevice(part[0], part[1], port, auth, part[4] == "1", part[6])
+            }
         }.toMap()
         devices.map { (id, device) -> SpottyFlyReceiver(id, device.name, "AirPlay (trial)") }
     }
