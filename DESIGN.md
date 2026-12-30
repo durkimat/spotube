@@ -207,6 +207,14 @@ Podcast Index takes the listener's own key: its terms forbid one built into open
 - One profile per app. Until the listener chooses a picture, theirs is the SpottyFly note in soft tints of the chosen
   accent colour, the whole insect centred in the circle: it is where the app's identity shows inside the app.
 - Recommendations come from ListenBrainz ("For you"), so they reflect the listener, not a shared account.
+- Playlist, album, Liked Songs and own-playlist pages have one row of buttons under the name: saved tick
+  (albums) or Add songs (own playlists), download, search, ··· on the left; shuffle and play on the right.
+  It is `SpottyFlyListRow`. There is one ··· and everything else is in it (play next, add to queue, add to
+  playlist, sort, save a copy, edit, remove download, get HolyArrs copy): no second menu or row of pills.
+  Anything added by menu that shows no other change says so in a snackbar.
+- The row above the songs appears only while searching or selecting. Opening the search brings its box to the
+  top, so that the keyboard doesn't cover what is found.
+- The library has one search term, kept while moving between Playlists, Albums, Artists, Songs and Folders.
 
 ## HolyArrs copies of downloads
 
@@ -219,7 +227,6 @@ Podcast Index takes the listener's own key: its terms forbid one built into open
   No other screens, badges or pop-ups.
 - Get HolyArrs copy does it by hand for a song, album or playlist, and may ask HolyArrs for what it lacks. A playlist
   asks for more albums only this way, after saying how many.
-- On playlist and album pages the rarely used actions (Edit, Remove download, Get HolyArrs copy) are behind a ···.
 - A lossless copy that would be converted on arrival counts only for what it becomes (320 or 128 kbps). A converted
   file can be fetched again as it was once download quality is Lossless.
 

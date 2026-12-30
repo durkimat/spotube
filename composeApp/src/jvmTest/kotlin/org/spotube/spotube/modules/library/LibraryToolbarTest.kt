@@ -73,13 +73,14 @@ class LibraryToolbarTest {
     }
 
     @Test
-    fun eachTabRetainsItsOwnFilterAndActions() = runTest {
+    fun theSearchIsKeptAcrossTabsAndEachKeepsItsActions() = runTest {
         library.setQuery(LibraryTab.Playlists, "Rock")
         library.onTabSelected(LibraryTab.Albums)
-        library.setQuery(LibraryTab.Albums, "Jazz")
         Snapshot.sendApplyNotifications()
         runCurrent()
-        assertEquals("Jazz", library.uiState.value.searchState.text.toString())
+        // SpottyFly: what was typed on one tab is still being searched for on the next.
+        assertEquals("Rock", library.uiState.value.searchState.text.toString())
+        assertEquals("Rock", library.queryFlow(LibraryTab.Albums).first())
         assertFalse(library.uiState.value.canCreatePlaylist)
 
         library.onTabSelected(LibraryTab.Playlists)

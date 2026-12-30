@@ -67,7 +67,7 @@ data class LibraryToolbarUiState(
     val sourceFilter: LibrarySourceFilter = LibrarySourceFilter.All
 )
 
-/** Shared with the sidebar for the app lifetime; each library tab retains its own filter. */
+/** Shared with the sidebar for the app lifetime. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryState : ViewModel() {
     private val searchMode = MutableStateFlow(false)
@@ -75,7 +75,8 @@ class LibraryState : ViewModel() {
     var searchDownloads = false
     private fun searchable(tab: LibraryTab) = tab != LibraryTab.Downloads || searchDownloads
     val currentTab = MutableStateFlow(LibraryTab.Playlists)
-    private val searchStates = LibraryTab.entries.associateWith { TextFieldState() }
+    /** SpottyFly: one search for the whole library, so it stays while looking from tab to tab. */
+    private val search = TextFieldState()
     private val createPlaylistVisible = MutableStateFlow(false)
     private val viewModes = MutableStateFlow<Map<LibraryTab, LibraryViewMode>>(emptyMap())
     private val sourceFilters = MutableStateFlow<Map<LibraryTab, LibrarySourceFilter>>(emptyMap())
@@ -100,7 +101,7 @@ class LibraryState : ViewModel() {
         LibraryToolbarUiState(
             currentTab = tab,
             searchMode = searchable(tab) && (searching || query.isNotEmpty()),
-            searchState = searchStates.getValue(tab),
+            searchState = search,
             canFilter = tab != LibraryTab.Downloads,
             canCreatePlaylist = tab == LibraryTab.Playlists,
             canRefresh = tab == LibraryTab.LocalTracks,
@@ -113,13 +114,18 @@ class LibraryState : ViewModel() {
         )
     }.stateIn(
         viewModelScope, SharingStarted.Eagerly,
-        LibraryToolbarUiState(searchState = searchStates.getValue(LibraryTab.Playlists))
+        LibraryToolbarUiState(searchState = search)
     )
 
-    fun queryFlow(tab: LibraryTab) = snapshotFlow { searchStates.getValue(tab).text.toString() }
+    fun queryFlow(tab: LibraryTab) = snapshotFlow {
+        // Read first, so a change is noticed by a tab that could not be searched at the time.
+        val query = search.text.toString()
+        if (searchable(tab)) query else ""
+    }
 
+    /** [tab] says who typed it; every tab is searched for the same words. */
     fun setQuery(tab: LibraryTab, query: String) {
-        searchStates.getValue(tab).setTextAndPlaceCursorAtEnd(query)
+        search.setTextAndPlaceCursorAtEnd(query)
     }
 
     fun onTabSelected(tab: LibraryTab) {

@@ -226,6 +226,8 @@
     <string name="spottyfly_pull_refresh">Pull to refresh</string>
     <string name="spottyfly_release_refresh">Release to refresh</string>
     <string name="spottyfly_added_queue">Added to queue</string>
+    <string name="spottyfly_add_to_playlist">Add to playlist</string>
+    <string name="spottyfly_playing_next">Playing next</string>
     <string name="spottyfly_remove_confirm">Tap again to delete the downloaded songs</string>
     <string name="spottyfly_about_artist">About the artist</string>
     <string name="spottyfly_about_song">About the song</string>

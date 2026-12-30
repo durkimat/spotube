@@ -42,6 +42,8 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.spotube.millennium.theme.MillenniumTheme
+import org.spotube.spotube.core.remote.RemotePlaybackController
+import org.spotube.spotube.modules.shell.LocalAppSnackbarHostState
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 import org.spotube.spotube.resources.iconsax.*
 import spotube.composeapp.generated.resources.*
@@ -121,14 +123,75 @@ internal fun SpottyFlyCollectionHeader(
         )
     }
     var more by remember(list) { mutableStateOf(false) }
+    var sorting by remember(list) { mutableStateOf(false) }
     var copying by remember(list) { mutableStateOf(false) }
+    val tools = LocalSpottyFlyListTools.current
+    val playback: RemotePlaybackController = koinInject()
+    val snackbar = LocalAppSnackbarHostState.current
+    val addedToQueue = stringResource(Res.string.spottyfly_added_queue)
+    val playingNext = stringResource(Res.string.spottyfly_playing_next)
+    val copySaved = stringResource(Res.string.spottyfly_copied)
+    val copier = rememberCopier()
+    var copied by remember(list) { mutableStateOf(false) }
     val listed = lists.firstOrNull { it.list == list }?.tracks.orEmpty()
     val songs = remember(tracks, listed) { (listed + tracks).distinctBy { it.id } }
     val holyCopy = rememberHolyCopyOffered(songs)
     fun askToRemove() {
         if (list != null) scope.launch { toRemove = downloader.removable(list) }
     }
+    // When playing elsewhere a chooser follows, so nothing has been added yet.
+    fun queued(message: String, add: () -> Unit) {
+        more = false
+        val here = !playback.isRemoteConnected()
+        add()
+        if (here) scope.launch { snackbar?.showSnackbar(message) }
+    }
     if (more) SpottyFlySheet(title, { more = false }) {
+        val shown = tools?.songs.orEmpty()
+        if (!isJamGuest && tools != null && shown.isNotEmpty()) {
+            DeviceRow(stringResource(Res.string.spottyfly_play_next), null) {
+                queued(playingNext) { tools.onPlayNext(shown) }
+            }
+        }
+        if (!isJamGuest) DeviceRow(stringResource(Res.string.spottyfly_add_queue), null) {
+            queued(addedToQueue, onAddToQueue)
+        }
+        if (tools != null && shown.isNotEmpty()) {
+            DeviceRow(stringResource(Res.string.spottyfly_add_to_playlist), null) {
+                more = false
+                tools.onAddToPlaylist(shown)
+            }
+            tools.onAddToJam?.let { jam ->
+                DeviceRow(stringResource(Res.string.track_list_add_all_to_jam), null) {
+                    more = false
+                    jam(shown)
+                }
+            }
+            DeviceRow(stringResource(Res.string.track_list_sort), stringResource(tools.sort.label)) {
+                more = false
+                sorting = true
+            }
+        }
+        if (list != null && list.kind != SpottyFlyListKind.LikedSongs && tracks.isNotEmpty()) {
+            DeviceRow(stringResource(if (copied) Res.string.spottyfly_copied else Res.string.spottyfly_save_copy), null) {
+                more = false
+                if (!copied) {
+                    copied = true
+                    scope.launch {
+                        runCatching { copier(list.kind == SpottyFlyListKind.Album, list.id, title) }
+                            .onSuccess { snackbar?.showSnackbar(copySaved) }
+                            .onFailure { copied = false }
+                    }
+                }
+            }
+        }
+        // With nothing to keep it by, the songs can only be fetched one by one.
+        if (list == null && tools != null && shown.isNotEmpty()) {
+            DeviceRow(stringResource(Res.string.spottyfly_download_all), null) {
+                more = false
+                tools.onDownload(shown)
+            }
+        }
         if (onEdit != null) DeviceRow(stringResource(Res.string.spottyfly_edit), null) {
             more = false
             onEdit()
@@ -142,6 +205,7 @@ internal fun SpottyFlyCollectionHeader(
             copying = true
         }
     }
+    if (sorting && tools != null) SpottyFlySortSheet(tools.sort, tools.onSort) { sorting = false }
     if (copying) SpottyFlyHolyCopySheet(
         title, songs, askFirst = list?.kind != SpottyFlyListKind.Album, onClose = { copying = false },
     )
@@ -167,7 +231,14 @@ internal fun SpottyFlyCollectionHeader(
                 Cover(ownerImageURL, Modifier.size(24.dp), CircleShape)
                 Words(ownerName, 13, weight = FontWeight.Bold)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            SpottyFlyListRow(
+                finding = tools?.finding == true,
+                onFind = tools?.onFind,
+                onMore = { more = true },
+                playing = isPlaying,
+                onShuffle = onShufflePlay.takeIf { !isJamGuest },
+                onPlay = onPlay.takeIf { !isJamGuest },
+            ) {
                 // What HolyArrs holds is in the library already, and no service knows it by this id.
                 if (showFollowButton && list?.id?.let(::ofHolyArrs) != true) RoundButton(
                     if (isFollowing) SpottyFlyIcons.Added else SpottyFlyIcons.Add,
@@ -190,44 +261,9 @@ internal fun SpottyFlyCollectionHeader(
                         else downloader.turnOn(list, tracks, title, imageURL)
                     }
                 }
-                if (!isJamGuest) RoundButton(
-                    SpottyFlyIcons.Queue, stringResource(Res.string.spottyfly_add_queue), tint = muted, onClick = onAddToQueue,
+                if (onAddSongs != null) RoundButton(
+                    SpottyFlyIcons.Add, stringResource(Res.string.spottyfly_add_songs), tint = muted, onClick = onAddSongs,
                 )
-                if (onEdit != null || downloading || holyCopy) RoundButton(
-                    SpottyFlyIcons.More, stringResource(Res.string.track_list_bulk_actions), tint = muted,
-                ) { more = true }
-                Spacer(Modifier.weight(1f))
-                if (!isJamGuest) {
-                    RoundButton(
-                        SpottyFlyIcons.Shuffle, stringResource(Res.string.spottyfly_shuffle), tint = muted, onClick = onShufflePlay,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    RoundButton(
-                        if (isPlaying) SpottyFlyIcons.Pause else SpottyFlyIcons.Play,
-                        stringResource(if (isPlaying) Res.string.player_pause_content_description else Res.string.player_play_content_description),
-                        size = 56.dp,
-                        background = accent,
-                        tint = MillenniumTheme.colors.background,
-                        onClick = onPlay,
-                    )
-                }
-            }
-            if (onAddSongs != null) SpottyFlyAction(stringResource(Res.string.spottyfly_add_songs), SpottyFlyIcons.Add, onClick = onAddSongs)
-            if (list != null && list.kind != SpottyFlyListKind.LikedSongs && tracks.isNotEmpty()) {
-                val copier = rememberCopier()
-                var copied by remember(list) { mutableStateOf(false) }
-                SpottyFlyAction(
-                    stringResource(if (copied) Res.string.spottyfly_copied else Res.string.spottyfly_save_copy),
-                    if (copied) SpottyFlyIcons.Check else SpottyFlyIcons.Add,
-                ) {
-                    if (!copied) {
-                        copied = true
-                        scope.launch {
-                            runCatching { copier(list.kind == SpottyFlyListKind.Album, list.id, title) }
-                                .onFailure { copied = false }
-                        }
-                    }
-                }
             }
             if (downloading && progress != null) DownloadStatusLine(progress) {
                 scope.launch { downloader.retryFailed() }
@@ -238,7 +274,7 @@ internal fun SpottyFlyCollectionHeader(
 
 /** The list's switch: a ring filling as songs arrive, red when some would not come. */
 @Composable
-private fun ListDownloadButton(
+internal fun ListDownloadButton(
     progress: SpottyFlyListProgress?,
     tracks: List<MetadataTrack>,
     enabled: Boolean,
@@ -284,7 +320,7 @@ private fun ListDownloadButton(
 }
 
 @Composable
-private fun DownloadStatusLine(progress: SpottyFlyListProgress, onRetry: () -> Unit) {
+internal fun DownloadStatusLine(progress: SpottyFlyListProgress, onRetry: () -> Unit) {
     val (done, total, failed, waiting, leftOut, awaited) = progress
     val finished = done >= total
     val settled = done + failed + leftOut + awaited >= total
@@ -305,7 +341,7 @@ private fun DownloadStatusLine(progress: SpottyFlyListProgress, onRetry: () -> U
 }
 
 @Composable
-private fun RemoveDownloadsDialog(count: Int, onDismiss: () -> Unit, onAgain: (() -> Unit)?, onConfirm: () -> Unit) {
+internal fun RemoveDownloadsDialog(count: Int, onDismiss: () -> Unit, onAgain: (() -> Unit)?, onConfirm: () -> Unit) {
     val dialogGlass = spottyFlyDialogGlass()
     MillenniumDialog(modifier = dialogGlass ?: Modifier, panelBackground = dialogGlass?.let { SolidColor(Color.Transparent) }, visible = true, onDismissRequest = onDismiss) {
         MillenniumDialogHeader(background = spottyFlyDialogBar()) {

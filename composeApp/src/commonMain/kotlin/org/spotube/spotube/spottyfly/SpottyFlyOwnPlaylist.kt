@@ -5,6 +5,10 @@
 package org.spotube.spotube.spottyfly
 
 import org.spotube.spotube.core.ui.theming.AppIcon
+import org.spotube.spotube.core.ui.component.TrackSortOption
+import org.spotube.spotube.modules.shell.LocalAppSnackbarHostState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -24,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -80,6 +85,16 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
     var more by remember(id) { mutableStateOf(false) }
     var copying by remember(id) { mutableStateOf(false) }
     var menuFor by remember(id) { mutableStateOf<OwnSong?>(null) }
+    var sorting by remember(id) { mutableStateOf(false) }
+    var adding by remember(id) { mutableStateOf(false) }
+    var finding by rememberSaveable(id) { mutableStateOf(false) }
+    var sortBy by rememberSaveable(id) { mutableStateOf(TrackSortOption.None) }
+    var toRemove by remember(id) { mutableStateOf<Int?>(null) }
+    val find = rememberTextFieldState()
+    val snackbar = LocalAppSnackbarHostState.current
+    val addedToQueue = stringResource(Res.string.spottyfly_added_queue)
+    val playingNext = stringResource(Res.string.spottyfly_playing_next)
+    val allProgress by downloader.progress.collectAsState()
     val onRadio = id == RADIO_PLAYLIST_ID
     val playlist = all.firstOrNull { it.id == id }
     val songs = playlist?.songs.orEmpty()
@@ -87,6 +102,25 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
     val list = SpottyFlyListId(SpottyFlyListKind.Playlist, id)
     val downloading = marked.any { it.list == list }
     val cover = playlist?.let { ownCover(store, it) }
+    val progress = allProgress[list]
+    val wanted = find.text.toString().trim()
+    val shown = remember(songs, wanted, sortBy) {
+        val found = if (wanted.isEmpty()) songs else songs.filter { song ->
+            listOf(song.track.title, song.track.album?.title.orEmpty(), song.track.artists.joinToString(" ") { it.name })
+                .any { it.contains(wanted, ignoreCase = true) }
+        }
+        when (sortBy) {
+            TrackSortOption.None -> found
+            TrackSortOption.Title -> found.sortedBy { it.track.title.lowercase() }
+            TrackSortOption.Artist -> found.sortedBy { it.track.artists.firstOrNull()?.name?.lowercase().orEmpty() }
+            TrackSortOption.Album -> found.sortedBy { it.track.album?.title?.lowercase() }
+            TrackSortOption.Duration -> found.sortedBy { it.track.durationMs }
+        }
+    }
+    fun closeFind() {
+        finding = false
+        find.clearText()
+    }
 
     // A song added to a downloaded playlist is downloaded too.
     LaunchedEffect(downloading, tracks, playlist?.name) {
@@ -111,9 +145,16 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
     val queued by queue.currentCollectionEntryFlow.collectAsState()
     val button = rememberCollectionPlayButton((queued as? QueueCollectionEntry.Playlist)?.id == id) { play(0) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 16.dp)) {
+    val listState = rememberLazyListState()
+    SpottyFlyFindScroll(listState, 1, finding, find, underBar = false)
+
+    Column(Modifier.fillMaxSize()) {
+    SpottyFlyPageBar(playlist?.name.orEmpty(), solid = true, playing = false, onPlay = null)
+    LazyColumn(
+        Modifier.weight(1f).fillMaxWidth(), state = listState,
+        contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 16.dp),
+    ) {
         item {
-            SpottyFlyPageBar(playlist?.name.orEmpty(), solid = true, playing = false, onPlay = null)
             if (playlist == null) return@item
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (onRadio && cover == null) RadioLikedCover(Modifier.size(180.dp).align(Alignment.CenterHorizontally))
@@ -128,32 +169,46 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
                         13, color = colors.muted,
                     )
                 }
-                SpottyFlyActions {
-                    SpottyFlyAction(
-                        stringResource(if (button.playing) Res.string.player_pause_content_description else Res.string.spottyfly_play),
-                        if (button.playing) SpottyFlyIcons.Pause else SpottyFlyIcons.Play,
-                        onClick = button.onClick,
-                    )
-                    SpottyFlyIconAction(SpottyFlyIcons.Shuffle, stringResource(Res.string.spottyfly_shuffle)) { play(0, shuffle = true) }
-                    if (!downloading) SpottyFlyAction(stringResource(Res.string.spottyfly_download_all), SpottyFlyIcons.Download) {
-                        if (tracks.isNotEmpty()) {
-                            scope.launch { downloader.turnOn(list, tracks, playlist.name, cover.orEmpty()) }
+                SpottyFlyListRow(
+                    finding = finding,
+                    onFind = { if (finding) closeFind() else finding = true },
+                    onMore = { more = true },
+                    playing = button.playing,
+                    onShuffle = { play(0, shuffle = true) },
+                    onPlay = button.onClick,
+                ) {
+                    val complete = downloading && progress != null && progress.done >= progress.total
+                    if (!complete) ListDownloadButton(
+                        progress = progress.takeIf { downloading },
+                        tracks = tracks,
+                        enabled = downloading || tracks.isNotEmpty(),
+                        downloading = downloading,
+                        onRetry = { scope.launch { downloader.retryFailed() } },
+                    ) {
+                        scope.launch {
+                            if (downloading) toRemove = downloader.removable(list)
+                            else downloader.turnOn(list, tracks, playlist.name, cover.orEmpty())
                         }
                     }
-                    SpottyFlyAction(stringResource(Res.string.spottyfly_add_songs), SpottyFlyIcons.Add) { navigation.navigateTo(Routes.Search) }
-                    SpottyFlyIconAction(SpottyFlyIcons.More, stringResource(Res.string.track_list_bulk_actions)) { more = true }
+                    RoundButton(SpottyFlyIcons.Add, stringResource(Res.string.spottyfly_add_songs), tint = colors.muted) {
+                        navigation.navigateTo(Routes.Search)
+                    }
+                }
+                if (downloading && progress != null) DownloadStatusLine(progress) {
+                    scope.launch { downloader.retryFailed() }
                 }
                 if (songs.isEmpty()) Words(
                     stringResource(Res.string.spottyfly_own_empty), 14, color = colors.muted, lines = 4,
                 )
             }
         }
-        itemsIndexed(songs, key = { _, song -> song.track.id }) { index, song ->
+        if (finding) item { SpottyFlyFindRow(find, ::closeFind) }
+        itemsIndexed(shown, key = { _, song -> song.track.id }) { _, song ->
             val track = song.track
             SpottyFlySwipeToQueue(true, { scope.launch { queue.addToQueue(QueueEntry.StreamingTrack(track, "")) } }) {
                 Row(
                     Modifier.fillMaxWidth()
-                        .combinedClickable(onClick = { play(index) }, onLongClick = { menuFor = song })
+                        .combinedClickable(onClick = { play(tracks.indexOfFirst { it.id == track.id }) }, onLongClick = { menuFor = song })
                         .padding(horizontal = 16.dp, vertical = rowSpace(6.dp)),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -176,22 +231,70 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
                 }
             }
         }
+        SpottyFlyFindSpace(finding)
+    }
     }
 
     val holyCopy = rememberHolyCopyOffered(tracks)
     if (more && playlist != null) SpottyFlySheet(playlist.name, { more = false }) {
+        val entries = shown.map { QueueEntry.StreamingTrack(it.track, "") }
+        if (entries.isNotEmpty()) {
+            DeviceRow(stringResource(Res.string.spottyfly_play_next), null) {
+                more = false
+                scope.launch {
+                    queue.addAllAfterCurrent(entries)
+                    snackbar?.showSnackbar(playingNext)
+                }
+            }
+            DeviceRow(stringResource(Res.string.spottyfly_add_queue), null) {
+                more = false
+                scope.launch {
+                    queue.addAllToQueue(entries)
+                    snackbar?.showSnackbar(addedToQueue)
+                }
+            }
+            DeviceRow(stringResource(Res.string.spottyfly_add_to_playlist), null) {
+                more = false
+                adding = true
+            }
+            DeviceRow(stringResource(Res.string.track_list_sort), stringResource(sortBy.label)) {
+                more = false
+                sorting = true
+            }
+        }
         DeviceRow(stringResource(Res.string.spottyfly_edit), null) {
             more = false
             editing = true
         }
         if (downloading) DeviceRow(stringResource(Res.string.spottyfly_download_remove), null) {
             more = false
-            downloader.launchTurnOff(list)
+            scope.launch { toRemove = downloader.removable(list) }
         }
         if (holyCopy) DeviceRow(stringResource(Res.string.spottyfly_holy_copy), null) {
             more = false
             copying = true
         }
+    }
+    if (sorting) SpottyFlySortSheet(sortBy, { sortBy = it }) { sorting = false }
+    if (adding) SpottyFlyAddToPlaylist(onDismiss = { adding = false }) { target ->
+        val chosen = shown
+        scope.launch { store.add(target, chosen) }
+    }
+    toRemove?.let { count ->
+        RemoveDownloadsDialog(
+            count,
+            onDismiss = { toRemove = null },
+            onAgain = if (downloader.canFetchNow()) {
+                {
+                    toRemove = null
+                    downloader.launchRedownload(list)
+                }
+            } else null,
+            onConfirm = {
+                toRemove = null
+                downloader.launchTurnOff(list)
+            },
+        )
     }
     if (copying && playlist != null) SpottyFlyHolyCopySheet(playlist.name, tracks, askFirst = true, onClose = { copying = false })
 

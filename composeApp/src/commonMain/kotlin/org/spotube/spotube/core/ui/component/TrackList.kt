@@ -29,6 +29,13 @@ import org.spotube.spotube.spottyfly.spottyFlyDimmed
 import org.spotube.spotube.spottyfly.spottyFlyUnavailable
 import org.spotube.spotube.spottyfly.SpottyFlyDownloadBadge
 import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.spottyfly.LocalSpottyFlyListTools
+import org.spotube.spotube.spottyfly.SpottyFlyFindRow
+import org.spotube.spotube.spottyfly.SpottyFlyFindScroll
+import org.spotube.spotube.spottyfly.SpottyFlyFindSpace
+import org.spotube.spotube.spottyfly.SpottyFlyListTools
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.runtime.CompositionLocalProvider
 import org.spotube.spotube.core.ui.theming.engine.AppComponents
 import org.spotube.spotube.core.ui.theming.engine.AppState
 import org.spotube.spotube.core.ui.theming.engine.ContentSlots
@@ -412,8 +419,32 @@ fun TrackList(
         }
     }
 
+    // SpottyFly: the page's own buttons hold the search, the sorting and the menu, so the
+    // row above the songs is only there while searching or selecting.
+    fun closeFind() {
+        findOpen = false
+        filterState.clearText()
+    }
+    val tools = if (spottyFly && !simplified) SpottyFlyListTools(
+        songs = visibleTracks,
+        sort = sortBy,
+        onSort = { sortBy = it },
+        finding = findOpen,
+        onFind = { if (findOpen) closeFind() else findOpen = true },
+        onPlayNext = onBulkPlayNext,
+        onAddToPlaylist = onBulkAddToPlaylist,
+        onDownload = onBulkDownload,
+        onAddToJam = onBulkAddToJam.takeIf { isInJam },
+    ) else null
+    val findOnly = spottyFly && !isSelectionMode
+    val showFilterRow = !simplified && (!findOnly || findOpen)
+    val header: (@Composable () -> Unit)? = headerContent?.let { content ->
+        { CompositionLocalProvider(LocalSpottyFlyListTools provides tools) { content() } }
+    }
+
     val filterSortRow: @Composable () -> Unit = {
-        Row(
+        if (findOnly) SpottyFlyFindRow(filterState, ::closeFind)
+        else Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                 .heightIn(max = 60.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -541,6 +572,8 @@ fun TrackList(
         }
     }
 
+    if (tools != null && scrollable) SpottyFlyFindScroll(listState, if (header != null) 1 else 0, findOpen, filterState, underBar = true)
+
     if (scrollable) {
         val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
         val listContentPadding = PaddingValues(
@@ -569,16 +602,17 @@ fun TrackList(
                 modifier = Modifier.verticalScrollbar(listState),
                 state = listState,
                 contentPadding = listContentPadding) {
-                if (headerContent != null) {
+                if (header != null) {
                     item {
-                        Box(Modifier.padding(bottom = 2.dp)) { headerContent() }
+                        Box(Modifier.padding(bottom = 2.dp)) { header() }
                     }
                 }
-                if (!simplified) {
+                if (showFilterRow) {
                     item { Box(Modifier.padding(bottom = 2.dp)) { filterSortRow() } }
                 }
                 item(key = TrackCardTopKey) {
-                    Spacer(Modifier.fillMaxWidth().height(cardLook.outerPadding + cardLook.innerPadding))
+                    // SpottyFly draws no card, so it leaves no room for one.
+                    Spacer(Modifier.fillMaxWidth().height(if (spottyFly) 0.dp else cardLook.outerPadding + cardLook.innerPadding))
                 }
                 // Plugin ids can repeat (the same track twice in a playlist).
                 val rowKeys = uniqueLazyKeys(visibleTracks) { it.id }
@@ -601,6 +635,7 @@ fun TrackList(
                         Box(Modifier.padding(top = 2.dp)) { footerContent() }
                     }
                 }
+                SpottyFlyFindSpace(tools != null && findOpen)
             }
           }
 
@@ -626,10 +661,8 @@ fun TrackList(
                 .fillMaxWidth()
                 .padding(horizontal = if (isCompact) 6.dp else 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (headerContent != null) {
-                headerContent()
-            }
-            if (!simplified) {
+            header?.invoke()
+            if (showFilterRow) {
                 filterSortRow()
             }
             trackCardContent()

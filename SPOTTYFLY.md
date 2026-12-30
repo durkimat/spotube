@@ -28,6 +28,10 @@ Never keep two of the same thing, unless each does something the other can't.
 - Saved logs hide the names of servers outside the home network (`hideServers`).
 - Backup: our own file without a password, and Android's backup limited to settings, plugins and lists.
 - Startup reads the settings file directly (`Database.settingsAtStartup`): waiting on DataStore sometimes hung.
+- The library has one search for all its tabs (`LibraryState`); theirs keeps one per tab.
+- A list page has one row of buttons and one menu (`SpottyFlyListRow.kt`). `TrackList` hands it its search,
+  sorting and bulk actions (`LocalSpottyFlyListTools`) and shows its own row only while searching or selecting:
+  a new bulk action of theirs needs adding to that menu.
 - Offline mode reports "no connection" to the whole app (`SpottyFlyNetworkMonitor`), so their recovery obeys it.
 - A downloaded song plays from its file without asking any source: the proxy's protocol and prefetch
   requests (`isDownloaded`) and their `TrackPreloader` skip downloads. Check new pre-fetching for the same.
