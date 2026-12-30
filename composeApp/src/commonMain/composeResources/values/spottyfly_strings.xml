@@ -309,6 +309,7 @@
     <string name="spottyfly_about_ed25519">Signatures for AirPlay pairing, by Orson Peters</string>
     <string name="spottyfly_about_mbedtls">Encryption for AirPlay</string>
     <string name="spottyfly_about_castwire">Google Cast</string>
+    <string name="spottyfly_about_spotify_plugin">The Spotify plugin that comes with the app, by Sonic Liberation, with our fixes</string>
     <string name="spottyfly_about_haze">The glass effects, by Chris Banes</string>
     <string name="spottyfly_about_shelf">Your own audiobook server</string>
     <string name="spottyfly_about_mornye">A lovely music app whose design inspired the Calm Glass theme</string>

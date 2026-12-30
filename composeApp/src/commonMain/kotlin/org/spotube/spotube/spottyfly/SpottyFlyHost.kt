@@ -151,6 +151,7 @@ fun SpottyFlyHost(
     val ui = remember { SpottyFlyUi() }
     MatchingIcon()
     InstallTheme(prefs, enabled)
+    InstallBundledPlugins(prefs, enabled)
     val calm = rememberCalmStyle(active)
     SystemBarIcons(MillenniumTheme.colors.background.luminance() > 0.5f)
     CompositionLocalProvider(

@@ -305,6 +305,13 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
             if (value) mark(dir / "asked_for_network") else fileSystem.delete(dir / "asked_for_network")
         }
 
+    /** Whether the plugin that comes with the app has been added; one removed since stays removed. */
+    var bundledSpotifyAdded: Boolean
+        get() = fileSystem.exists(dir / "bundled_spotify")
+        set(value) {
+            if (value) mark(dir / "bundled_spotify") else fileSystem.delete(dir / "bundled_spotify")
+        }
+
     private val calm = dir / "calm_theme_installed"
     private val calmAt = dir / "calm_theme_version"
 

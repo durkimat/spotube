@@ -86,6 +86,14 @@ in `SpottyFlyPage.kt`, not from new ones.
 - Secrets are never logged or shown back, and are kept no longer than needed (Audiobookshelf's password isn't kept).
   New ones must be covered by backup and restore.
 
+## The Spotify plugin
+
+- SpottyFly comes with its own copy of it, so it needn't be added by hand (`SpottyFlyBundled.kt`,
+  `files/spotify.smplug`, source in durkimat/spotube-plugin-spotify). An older copy is updated in place, keeping
+  the sign-in. One the listener removes stays removed.
+- The bundled copy has no logo of its own: it wears our green S.
+- At each release, check whether the original has fixed removal. Once it has, go back to theirs.
+
 ## Source logos
 
 - **Every source has a logo**, built-in ones and ones added later included. Adding a source isn't finished until it

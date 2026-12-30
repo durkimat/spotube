@@ -17,12 +17,14 @@
 
 package org.spotube.spotube.modules.plugin
 
+import org.spotube.spotube.spottyfly.SPOTIFY_ID
 import org.jetbrains.compose.resources.DrawableResource
 import spotube.composeapp.generated.resources.Res
 import spotube.composeapp.generated.resources.plugin_logo_holyarrs
 import spotube.composeapp.generated.resources.plugin_logo_audiobookshelf
 import spotube.composeapp.generated.resources.plugin_logo_apple_podcasts
 import spotube.composeapp.generated.resources.plugin_logo_podcast_index
+import spotube.composeapp.generated.resources.plugin_logo_spotify
 import spotube.composeapp.generated.resources.plugin_logo_lrclib
 import spotube.composeapp.generated.resources.plugin_logo_newpipe
 
@@ -137,6 +139,8 @@ fun builtInPluginLogo(plugin: PluginEntry): DrawableResource? = when (plugin.id)
     AUDIOBOOKSHELF_PLUGIN.id -> Res.drawable.plugin_logo_audiobookshelf
     APPLE_PODCASTS_PLUGIN.id -> Res.drawable.plugin_logo_apple_podcasts
     PODCAST_INDEX_PLUGIN.id -> Res.drawable.plugin_logo_podcast_index
+    // SpottyFly: the bundled Spotify plugin carries no logo of its own.
+    SPOTIFY_ID -> Res.drawable.plugin_logo_spotify
     else -> null
 }
 

@@ -75,6 +75,7 @@ Never keep two of the same thing, unless each does something the other can't.
 - Download quality, lossless files and space (`SpottyFlyLossless.kt`, `SpottyFlySpace.kt`, `SpottyFlyDataChoices.kt`,
   `AndroidSpottyFlyConverter.kt`). Hooks: `DownloadManager` (`shrink`, `mayStart`, `resume`, `shrinkDownload`),
   `DownloadedTracks` (`converted`, `totalBytes`) and `StreamingUrlRepository.resolveByLevel`.
+- A bundled, patched copy of the Spotify plugin (`SpottyFlyBundled.kt`); theirs is installed by hand.
 - Lyrics sources and saved lyrics, equaliser, sleep timer.
 - Full backup and restore.
 
