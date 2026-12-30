@@ -19,6 +19,8 @@ package org.spotube.spotube.core.network
 
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.ProxyBuilder
+import io.ktor.client.engine.http
 import kotlinx.serialization.json.Json
 
 /**
@@ -40,6 +42,13 @@ class HttpClientFactory : AutoCloseable {
     val default: HttpClient get() = root
 
     fun create(block: HttpClientConfig<*>.() -> Unit): HttpClient = root.config(block)
+
+    /** SpottyFly: a client that goes by way of a web proxy, which the shared engine can't. The caller's to close. */
+    fun createProxied(proxy: String, block: HttpClientConfig<*>.() -> Unit): HttpClient = HttpClient {
+        install(NetworkBreadcrumbs)
+        engine { this.proxy = ProxyBuilder.http(proxy) }
+        block()
+    }
 
     override fun close() {
         root.close()

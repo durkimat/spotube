@@ -6,19 +6,20 @@ package org.spotube.spotube.spottyfly
 
 import co.touchlab.kermit.Logger
 import io.ktor.client.HttpClient
+import io.ktor.client.request.head
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
+import io.ktor.http.contentLength
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.serialization.json.*
 import okio.FileSystem
 import okio.Path
 import okio.SYSTEM
@@ -26,9 +27,16 @@ import okio.buffer
 import okio.use
 
 /** This build's number. Raise it for every release; the release is tagged "test-<number>". */
-const val SPOTTYFLY_BUILD = 84
+const val SPOTTYFLY_BUILD = 85
 
-internal const val SPOTTYFLY_RELEASES = "https://api.github.com/repos/durkimat/spottyfly-builds/releases/latest"
+/**
+ * The releases' ordinary web pages. GitHub's API answers only 60 times an hour for each internet
+ * address, which a household can use up; these have no such limit.
+ */
+internal const val SPOTTYFLY_RELEASES = "https://github.com/durkimat/spottyfly-builds/releases"
+
+/** Every release holds the app under this name. */
+private const val APK = "spottyfly.apk"
 
 sealed interface SpottyFlyUpdate {
     data object Idle : SpottyFlyUpdate
@@ -51,11 +59,13 @@ class SpottyFlyUpdater(
     client: HttpClient,
     private val dir: Path,
     private val build: Int = SPOTTYFLY_BUILD,
-    private val latest: String = SPOTTYFLY_RELEASES,
+    private val releases: String = SPOTTYFLY_RELEASES,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    private val retryMillis: Long = 1_500,
 ) {
     private val client = client.config { expectSuccess = false }
-    private val json = Json { ignoreUnknownKeys = true }
+    // Which release is latest is told by where its page sends you.
+    private val pages = client.config { expectSuccess = false; followRedirects = false }
     private val state_ = MutableStateFlow<SpottyFlyUpdate>(SpottyFlyUpdate.Idle)
     val state: StateFlow<SpottyFlyUpdate> = state_.asStateFlow()
     private val busy = Mutex()
@@ -64,8 +74,17 @@ class SpottyFlyUpdater(
         if (!busy.tryLock()) return
         try {
             state_.value = SpottyFlyUpdate.Checking
-            val release = latestRelease()
-            if (release == null || release.build <= build) {
+            // The first try of a session often fails where a second works, so it is made twice.
+            val release = try {
+                latestRelease()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.withTag("SpottyFly").w { "Checking for an update again: ${e.message}" }
+                delay(retryMillis)
+                latestRelease()
+            }
+            if (release == null) {
                 fileSystem.deleteRecursively(dir, mustExist = false)
                 state_.value = SpottyFlyUpdate.Current
                 return
@@ -90,18 +109,16 @@ class SpottyFlyUpdater(
         }
     }
 
+    /** The latest release, or null when this build is already as new. */
     private suspend fun latestRelease(): Release? {
-        var found: Release? = null
-        get(latest, "application/vnd.github+json") { response ->
-            val release = json.parseToJsonElement(response.bodyAsText()).jsonObject
-            val number = release.getValue("tag_name").jsonPrimitive.content.removePrefix("test-").toIntOrNull()
-            val apk = release.getValue("assets").jsonArray.map { it.jsonObject }
-                .firstOrNull { it.getValue("name").jsonPrimitive.content.endsWith(".apk") }
-            if (number != null && apk != null) {
-                found = Release(number, apk.getValue("url").jsonPrimitive.content, apk.getValue("size").jsonPrimitive.long)
-            }
-        }
-        return found
+        val answer = pages.head("$releases/latest") { header(HttpHeaders.UserAgent, "SpottyFly") }
+        val tag = answer.headers[HttpHeaders.Location]?.substringAfterLast('/')
+        val number = checkNotNull(tag?.removePrefix("test-")?.toIntOrNull()) { "GitHub answered ${answer.status.value}" }
+        if (number <= build) return null
+        val url = "$releases/download/$tag/$APK"
+        val asset = client.head(url) { header(HttpHeaders.UserAgent, "SpottyFly") }
+        val size = asset.contentLength()?.takeIf { asset.status.value in 200..299 }
+        return Release(number, url, checkNotNull(size) { "GitHub answered ${asset.status.value}" })
     }
 
     private suspend fun download(release: Release, file: Path) {
@@ -109,7 +126,7 @@ class SpottyFlyUpdater(
         fileSystem.createDirectories(dir)
         val part = dir / "download.part"
         state_.value = SpottyFlyUpdate.Downloading(release.build, 0)
-        get(release.url, "application/octet-stream") { response ->
+        get(release.url) { response ->
             val channel = response.bodyAsChannel()
             val chunk = ByteArray(64 * 1024)
             var total = 0L
@@ -128,9 +145,8 @@ class SpottyFlyUpdater(
         fileSystem.atomicMove(part, file)
     }
 
-    private suspend fun get(url: String, accept: String, use: suspend (HttpResponse) -> Unit) {
+    private suspend fun get(url: String, use: suspend (HttpResponse) -> Unit) {
         client.prepareGet(url) {
-            header(HttpHeaders.Accept, accept)
             header(HttpHeaders.UserAgent, "SpottyFly")
         }.execute { response ->
             check(response.status.value in 200..299) { "GitHub answered ${response.status.value}" }

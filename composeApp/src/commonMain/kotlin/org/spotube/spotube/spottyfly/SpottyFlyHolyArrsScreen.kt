@@ -107,6 +107,8 @@ internal fun SpottyFlyHolyArrsFields(holyArrs: SpottyFlyHolyArrs = koinInject())
         }
     }
 
+    SpottyFlyTailnetFields(holyArrs)
+
     if (account.ready) {
         val prefs: SpottyFlyPrefs = koinInject()
         val upgrades by prefs.holyUpgrades.collectAsState()
@@ -157,6 +159,69 @@ private fun Steps(title: String, steps: List<String>, note: String) {
     Text(title, style = AppTheme.typography.titleSmall)
     steps.forEachIndexed { at, step -> Text("${at + 1}. $step", style = AppTheme.typography.bodySmall) }
     Text(note, style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurfaceVariant)
+}
+
+/** Joining the listener's Tailscale network, so that HolyArrs is reached from anywhere. */
+@Composable
+private fun SpottyFlyTailnetFields(holyArrs: SpottyFlyHolyArrs, tailnet: SpottyFlyTailnet = koinInject()) {
+    if (!tailnet.offered) return
+    val joined by tailnet.joined.collectAsState()
+    val reachable by holyArrs.reachable.collectAsState()
+    val over by holyArrs.overTailscale.collectAsState()
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<TailnetCheck?>(null) }
+    // Held only until it has been used.
+    var key by remember { mutableStateOf("") }
+
+    when (result) {
+        TailnetCheck.ApiKey -> PluginCallout(stringResource(Res.string.spottyfly_tailnet_api_key), isWarning = true)
+        TailnetCheck.Failed -> PluginCallout(stringResource(Res.string.spottyfly_tailnet_failed), isWarning = true)
+        else -> if (joined) PluginCallout(stringResource(
+            when {
+                !reachable -> Res.string.spottyfly_tailnet_joined
+                over -> Res.string.spottyfly_tailnet_over
+                else -> Res.string.spottyfly_tailnet_direct
+            }
+        ))
+    }
+    PluginPanel {
+        if (!joined) TextInputSettingCard(
+            title = stringResource(Res.string.spottyfly_tailnet_key),
+            subtitle = stringResource(
+                if (key.isBlank()) Res.string.spottyfly_tailnet_key_help else Res.string.spottyfly_tailnet_key_entered,
+            ),
+            value = key,
+            onValueSaved = {
+                key = it
+                result = null
+            },
+            placeholder = "tskey-auth-…",
+        )
+        MillenniumButton(
+            onClick = {
+                busy = true
+                result = null
+                scope.launch {
+                    try {
+                        if (joined) tailnet.leave() else {
+                            result = tailnet.join(key)
+                            if (result == TailnetCheck.Joined) key = ""
+                        }
+                        holyArrs.nudge()
+                    } finally {
+                        busy = false
+                    }
+                }
+            },
+            enabled = !busy && (joined || key.isNotBlank()),
+            loading = busy,
+            style = if (joined) MillenniumButtonStyle.Secondary else MillenniumButtonStyle.Primary,
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+        ) {
+            Text(stringResource(if (joined) Res.string.spottyfly_tailnet_leave else Res.string.spottyfly_tailnet_join))
+        }
+    }
 }
 
 private const val SHOWN = 100

@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.shell.player_queue
 
 
+import org.spotube.spotube.spottyfly.SpottyFlySongBadge
 import org.spotube.spotube.spottyfly.ClearableFieldPadding
 import org.spotube.spotube.spottyfly.ClearableField
 import org.spotube.millennium.composables.MillenniumDropdownMenuItem
@@ -617,12 +618,16 @@ private fun QueueItemRow(
             )
         },
         subtitle = {
-            Text(
-                text = item.addedByParticipant?.let { stringResource(Res.string.queue_item_subtitle_added_by, item.subtitle, it.displayName) } ?: item.subtitle,
-                style = row.subtitleStyle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // SpottyFly: where the sound comes from, once that is known.
+                item.streamingTrack?.let { SpottyFlySongBadge(it) }
+                Text(
+                    text = item.addedByParticipant?.let { stringResource(Res.string.queue_item_subtitle_added_by, item.subtitle, it.displayName) } ?: item.subtitle,
+                    style = row.subtitleStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         },
         trailing = {
             Text(

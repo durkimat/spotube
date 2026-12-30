@@ -165,6 +165,12 @@ val spottyFlyModule = module {
         index
     }
     single {
+        val factory = get<HttpClientFactory>()
+        SpottyFlyTailnet(getOrNull<SpottyFlyTailnetEngine>()) { proxy ->
+            factory.createProxied(proxy) { install(HttpTimeout) { connectTimeoutMillis = 4_000 } }
+        }
+    }
+    single {
         val network = get<NetworkMonitor>()
         SpottyFlyHolyArrs(
             // Songs are long, so only connecting is given a limit.
@@ -172,6 +178,7 @@ val spottyFlyModule = module {
             "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath(),
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
             online = { network.isOnline },
+            away = get(),
         )
     }
     single(createdAtStart = true) {

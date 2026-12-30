@@ -107,6 +107,15 @@ in `SpottyFlyPage.kt`, not from new ones.
 - Secrets are never logged or shown back, and are kept no longer than needed (Audiobookshelf's password isn't kept).
   New ones must be covered by backup and restore.
 
+## Reaching HolyArrs away from home
+
+- Built into the app with Tailscale's own library: no Tailscale app, no VPN, and it carries only SpottyFly's requests
+  to HolyArrs. It is a panel on HolyArrs' page.
+- It knows when the phone is at home: HolyArrs is tried directly first, again on every change of network, and
+  Tailscale rests while that works. The panel says which way it is.
+- One auth key can serve the family. It is used once and not kept, never built into the app, and an access token is
+  refused. The phone's place on the network is not backed up, so a new phone types a key again.
+
 ## The Spotify plugin
 
 - SpottyFly comes with its own copy of it, so it needn't be added by hand (`SpottyFlyBundled.kt`,

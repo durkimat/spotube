@@ -134,6 +134,8 @@ internal class SpottyFlyHolyArrs(
     private val preferredPort: Int = HOLY_PORT,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    /** The way to it from away from home, over the listener's Tailscale network. */
+    private val away: SpottyFlyTailnet? = null,
 ) {
     private val accountFile = dir / "holyarrs.json"
     private val wishesFile = dir / "holyarrs_wishes.json"
@@ -160,6 +162,13 @@ internal class SpottyFlyHolyArrs(
     /** Songs that were being waited for and have come, for whoever wants to download them. */
     var onArrived: suspend (songs: List<MetadataTrack>, fetch: Set<String>) -> Unit = { _, _ -> }
 
+    /** The client that goes over Tailscale, while that is the way there. */
+    private val detour = MutableStateFlow<HttpClient?>(null)
+    private val http get() = detour.value ?: client
+    private val _overTailscale = MutableStateFlow(false)
+    /** Whether the way to it just now is over Tailscale, being away from home. */
+    val overTailscale: StateFlow<Boolean> = _overTailscale.asStateFlow()
+
     private var artists: Map<String, List<Int>> = emptyMap()
     private class Shelf(val albums: List<HolyAlbum>, val at: Long, val tracks: MutableMap<Int, List<HolyTrack>> = HashMap())
     private val shelves = HashMap<Int, Shelf>()
@@ -175,6 +184,8 @@ internal class SpottyFlyHolyArrs(
 
     /** Keeps looking whether HolyArrs is there, sends what is queued and notices what has come. */
     fun start() {
+        // Coming home or leaving it: which way is right is found out at once.
+        away?.watch(::nudge)
         scope.launch {
             var silent = 0
             while (true) {
@@ -207,6 +218,36 @@ internal class SpottyFlyHolyArrs(
         wake.trySend(Unit)
     }
 
+    /** Over Tailscale everything has further to go. */
+    private fun patience(millis: Long) = if (detour.value != null) millis * 2 else millis
+
+    /**
+     * Asks [path] directly, and if that gets nowhere, over Tailscale. Whichever answers as HolyArrs does
+     * is the way there from now on.
+     */
+    private suspend fun <T : Any> either(account: HolyAccount, take: (HttpStatusCode, JsonElement?) -> T?, path: String,
+                                         vararg query: Pair<String, String>): T? {
+        suspend fun by(through: HttpClient): T? = try {
+            val (status, answer) = ask(path, *query, account = account, through = through)
+            take(status, answer)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        by(client)?.let {
+            detour.value = null
+            _overTailscale.value = false
+            away?.rest()
+            return it
+        }
+        val round = away?.client(account.server) ?: return null
+        return by(round)?.also {
+            detour.value = round
+            _overTailscale.value = true
+        }
+    }
+
     suspend fun connect(address: String, apiKey: String): HolyCheck {
         val key = _account.value.key.ifEmpty {
             Random.Default.nextBytes(16).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
@@ -235,13 +276,17 @@ internal class SpottyFlyHolyArrs(
     }
 
     private suspend fun check(account: HolyAccount): HolyCheck {
-        val (status, answer) = try {
-            ask("/api/v1/auth/me", account = account)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            return HolyCheck.Unreachable
-        }
+        // Anything but HolyArrs' own answers may be another device that has that address here.
+        val (status, answer) = either(
+            account,
+            { status, answer ->
+                (status to answer).takeIf {
+                    status == HttpStatusCode.Unauthorized || status == HttpStatusCode.Forbidden ||
+                        answer["role"].text().isNotEmpty()
+                }
+            },
+            "/api/v1/auth/me",
+        ) ?: return HolyCheck.Unreachable
         if (status == HttpStatusCode.Unauthorized || status == HttpStatusCode.Forbidden) return HolyCheck.Refused
         val role = answer["role"].text()
         if (!status.isSuccess() || role.isEmpty()) return HolyCheck.Unreachable
@@ -259,8 +304,11 @@ internal class SpottyFlyHolyArrs(
 
     /** Reads which artists the library has, which also shows whether HolyArrs is there. */
     internal suspend fun refresh(): Boolean {
-        val found = local("/api/v1/titles", "kind" to "artist", "brief" to "1")
-        val titles = found?.get("titles") as? JsonArray
+        val titles = either(
+            _account.value,
+            { status, answer -> (answer?.get("titles") as? JsonArray)?.takeIf { status.isSuccess() } },
+            "/api/v1/titles", "kind" to "artist", "brief" to "1",
+        )
         if (titles != null) artists = titles.mapNotNull { title ->
             val id = title["id"].whole() ?: return@mapNotNull null
             holyArtist(title["name"].text()) to id
@@ -281,7 +329,7 @@ internal class SpottyFlyHolyArrs(
         }
         if (place == null && song.artists.none { holyArtist(it.name) in artists }) return null
         var answered = false
-        val found = withTimeoutOrNull(if (patient) LOCAL_MILLIS * 3 else FIND_MILLIS) {
+        val found = withTimeoutOrNull(patience(if (patient) LOCAL_MILLIS * 3 else FIND_MILLIS)) {
             val owned = place?.let { placed(it, song) } ?: locate(song, song.album?.title, fresh = false)?.let { (artist, file) ->
                 opened(artist, file, song)
                     // The file may have been swapped for a better one since the shelf was read.
@@ -368,10 +416,10 @@ internal class SpottyFlyHolyArrs(
     /** Asks about the file itself: that it is there, and how good it is. */
     private suspend fun opened(artist: Int, file: Int, song: MetadataTrack): SpottyFlyOwnedSong? = try {
         val account = _account.value
-        client.prepareRequest("${account.server}/api/v1/titles/$artist/files/$file/save") {
+        http.prepareRequest("${account.server}/api/v1/titles/$artist/files/$file/save") {
             method = HttpMethod.Head
             header(API_KEY, account.apiKey)
-            timeout { requestTimeoutMillis = LOCAL_MILLIS }
+            timeout { requestTimeoutMillis = patience(LOCAL_MILLIS) }
         }.execute { response ->
             val type = audioType(response) ?: if (response.status.isSuccess()) sniff(artist, file, response, song) else null
             if (!response.status.isSuccess() || type == null) {
@@ -398,10 +446,10 @@ internal class SpottyFlyHolyArrs(
         if (head.contentType()?.match(ContentType.Application.OctetStream) != true) return null
         sniffed.value["$artist/$file"]?.let { return it }
         val account = _account.value
-        val start = client.prepareRequest("${account.server}/api/v1/titles/$artist/files/$file/save") {
+        val start = http.prepareRequest("${account.server}/api/v1/titles/$artist/files/$file/save") {
             header(API_KEY, account.apiKey)
             header(HttpHeaders.Range, "bytes=0-${SNIFF_BYTES - 1}")
-            timeout { requestTimeoutMillis = LOCAL_MILLIS }
+            timeout { requestTimeoutMillis = patience(LOCAL_MILLIS) }
         }.execute { response ->
             val bytes = ByteArray(SNIFF_BYTES)
             // Never more than these, whether or not the range was honoured.
@@ -679,13 +727,14 @@ internal class SpottyFlyHolyArrs(
         account: HolyAccount = _account.value,
         body: JsonObject? = null,
         slow: Boolean = false,
+        through: HttpClient = http,
         retryAfter: (String?) -> Unit = {},
     ): Pair<HttpStatusCode, JsonElement?> {
-        val response = client.request(account.server + path) {
+        val response = through.request(account.server + path) {
             method = if (body == null) HttpMethod.Get else HttpMethod.Post
             header(API_KEY, account.apiKey)
             query.forEach { (name, value) -> parameter(name, value) }
-            timeout { requestTimeoutMillis = if (slow) 60_000L else LOCAL_MILLIS }
+            timeout { requestTimeoutMillis = if (slow) 60_000L else patience(LOCAL_MILLIS) }
             if (body != null) {
                 contentType(ContentType.Application.Json)
                 setBody(body.toString())
@@ -727,7 +776,7 @@ internal class SpottyFlyHolyArrs(
         }
         if (!account.ready) return call.respond(HttpStatusCode.Unauthorized)
         val how = call.request.httpMethod
-        client.prepareRequest("${account.server}/api/v1/titles/$artist/files/$file/save") {
+        http.prepareRequest("${account.server}/api/v1/titles/$artist/files/$file/save") {
             method = how
             header(API_KEY, account.apiKey)
             call.request.headers[HttpHeaders.Range]?.let { header(HttpHeaders.Range, it) }
@@ -755,7 +804,7 @@ internal class SpottyFlyHolyArrs(
         val account = _account.value
         if (path == null || call.parameters["key"] != account.key || !account.ready) return call.respond(HttpStatusCode.NotFound)
         try {
-            client.prepareRequest(account.server + path) {
+            http.prepareRequest(account.server + path) {
                 header(API_KEY, account.apiKey)
                 timeout { requestTimeoutMillis = 4 * LOCAL_MILLIS }
             }.execute { response ->

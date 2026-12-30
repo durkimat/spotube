@@ -88,7 +88,11 @@ Never keep two of the same thing, unless each does something the other can't.
   returns early to ours, `ArtistScreen` swaps their header card and shelves, and `TrackList` draws no card and uses
   64 dp pictures. Anything they add to those screens needs adding to ours.
 - A bundled, patched copy of the Spotify plugin (`SpottyFlyBundled.kt`); theirs is installed by hand.
-- Lyrics sources and saved lyrics, equaliser, sleep timer.
+- Lyrics sources and saved lyrics, equaliser, sleep timer. The equaliser also shapes AirPlay, whose sound the
+  phone decodes itself (`SpottyFlyCastEqualizer.kt`, fed by `AudioPlayer.android.kt`'s `setEqualizer`).
+- Tailscale, for reaching HolyArrs from anywhere (`tailnet/`, `SpottyFlyTailnet.kt`, `AndroidSpottyFlyTailnet.kt`).
+  `tailnet/build.sh` must be run before the Android app can be built. `HttpClientFactory.createProxied` and packed
+  native libraries (`useLegacyPackaging`) are for it.
 - Full backup and restore.
 
 ## Must keep working
@@ -113,4 +117,6 @@ Never keep two of the same thing, unless each does something the other can't.
 - A conversion that fails, or is cut short, leaves the lossless file as it was. A lossy file is never converted.
 - With HolyArrs set up but out of reach, songs start as fast as without it, and nothing is asked for just by playing.
 - A saved log has no passwords and no server names.
+- A release's page holds `spottyfly.apk` under that name: the updater looks for it there, without GitHub's API.
+- With Tailscale joined, HolyArrs is asked directly first, and over Tailscale only when that fails.
 - Plugins load: their definitions (`plugin_interfaces`) stay the same as Spotube's.

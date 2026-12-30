@@ -412,17 +412,23 @@ private class Decoder(private val url: String, private val session: Long) {
         else -> ShortArray(samples.size / channels * 2) { samples[it / 2 * channels + it % 2] }
     }
 
+    private val equalizer = SpottyFlyCastEqualizer()
+
     /** Waits for room, giving up if the song is dropped or moved. */
     private fun send(samples: ShortArray) {
         var at = 0
         while (at < samples.size && !finished && wanted < 0) {
             val size = minOf(2_048, samples.size - at)
             val chunk = samples.copyOfRange(at, at + size)
-            if (!paused && SpottyFlyAirPlayNative.write(session, chunk, size)) {
-                at += size
-                sent += size / 2
-                started = true
-            } else {
+            // Once for each piece, and as late as possible, so that a change is soon heard.
+            equalizer.apply(chunk, rate)
+            while (!finished && wanted < 0) {
+                if (!paused && SpottyFlyAirPlayNative.write(session, chunk, size)) {
+                    at += size
+                    sent += size / 2
+                    started = true
+                    break
+                }
                 if (SpottyFlyAirPlayNative.state(session) == ENDED) return
                 Thread.sleep(5)
             }

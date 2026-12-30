@@ -1,15 +1,17 @@
 package org.spotube.spotube.spottyfly
 
 import io.ktor.client.HttpClient
-import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.routing.route
+import io.ktor.http.content.OutgoingContent
+import io.ktor.server.routing.RoutingCall
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
-import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.runBlocking
@@ -27,30 +29,42 @@ class SpottyFlyUpdaterTest {
         val apk = ByteArray(300_000) { (it % 251).toByte() }
         var downloads = 0
         var port = 0
+        var hiccups = 0
         val server = embeddedServer(CIO, port = 0) {
             routing {
-                get("/latest") {
-                    call.respondText(
-                        """{"tag_name":"test-9","assets":[{"name":"notes.md","url":"x","size":1},
-                            {"name":"spottyfly-test.apk","url":"http://127.0.0.1:$port/asset","size":${apk.size}}]}""",
-                        ContentType.Application.Json,
-                    )
+                suspend fun RoutingCall.redirect(to: String) {
+                    response.header(HttpHeaders.Location, to)
+                    respond(HttpStatusCode.Found)
                 }
-                get("/asset") {
-                    call.response.header(HttpHeaders.Location, "http://localhost:$port/storage")
-                    call.respond(HttpStatusCode.Found)
-                }
-                get("/storage") {
-                    downloads++
-                    call.respondBytes(apk)
-                }
+                route("/releases/latest") { handle { call.redirect("/releases/tag/test-9") } }
+                // Fails once, then works.
+                route("/shy/latest") { handle {
+                    if (hiccups++ == 0) call.respond(HttpStatusCode.BadGateway)
+                    else call.redirect("/releases/tag/test-9")
+                } }
+                route("/shy/download/test-9/spottyfly.apk") { handle { call.redirect("/storage") } }
+                route("/releases/download/test-9/spottyfly.apk") { handle { call.redirect("http://localhost:$port/storage") } }
+                route("/storage") { handle {
+                    if (call.request.local.method == HttpMethod.Head) {
+                        call.respond(object : OutgoingContent.NoContent() {
+                            override val contentLength = apk.size.toLong()
+                        })
+                    } else {
+                        downloads++
+                        call.respondBytes(apk)
+                    }
+                } }
             }
         }.start()
         port = server.engine.resolvedConnectors().first().port
         val dir = createTempDirectory().toOkioPath() / "update"
-        fun updater(build: Int, path: String = "latest") =
-            SpottyFlyUpdater(HttpClient(), dir, build, "http://127.0.0.1:$port/$path")
+        fun updater(build: Int, path: String = "releases") =
+            SpottyFlyUpdater(HttpClient(), dir, build, "http://127.0.0.1:$port/$path", retryMillis = 10)
         try {
+            val shy = updater(7, "shy")
+            shy.check(mayDownload = false)
+            assertEquals(SpottyFlyUpdate.Waiting(9), shy.state.value)
+
             val missing = updater(7, "nothing")
             missing.check(true)
             assertEquals(SpottyFlyUpdate.Failed, missing.state.value)

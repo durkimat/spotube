@@ -27,6 +27,8 @@ import io.ktor.server.routing.head
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.CoroutineScope
+import io.ktor.client.plugins.HttpSend
+import io.ktor.client.plugins.plugin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import okio.FileSystem
@@ -388,5 +390,45 @@ class SpottyFlyHolyArrsTest {
         println("LIVE asked ${holyArrs.wishes.value.map { listOf(it.album, it.stage, it.snag, it.mbid, it.held, it.total) }}")
         holyArrs.step()
         println("LIVE looked ${holyArrs.wishes.value.map { listOf(it.album, it.stage, it.snag, it.held, it.total) }}")
+    }
+
+    /** Stands in for the network: whatever goes by way of it arrives at the library. */
+    private fun tailnet(address: String): SpottyFlyTailnet {
+        val engine = object : SpottyFlyTailnetEngine {
+            override val joined = true
+            override fun start(authKey: String) = object : SpottyFlyTailnetEngine.Link {
+                override fun proxy(target: String) = 1
+                override fun stop() {}
+            }
+            override fun forget() {}
+        }
+        return SpottyFlyTailnet(engine) {
+            HttpClient().apply {
+                plugin(HttpSend).intercept { request ->
+                    request.url.port = address.substringAfterLast(':').toInt()
+                    execute(request)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `out of reach directly, it is reached over Tailscale`() = runBlocking<Unit> {
+        val address = library.address()
+        try {
+            val holyArrs = SpottyFlyHolyArrs(
+                client, dir, CoroutineScope(Dispatchers.Default), preferredPort = 0, away = tailnet(address),
+            )
+            // Nothing listens there, as with a home address once away from home.
+            assertEquals(HolyCheck.Ok, holyArrs.connect("http://127.0.0.1:1", "right"))
+            assertTrue(holyArrs.reachable.value)
+            assertTrue(holyArrs.overTailscale.value)
+            assertNotNull(holyArrs.find(song("Tune", "First", 200_000)))
+            // Home again: the direct way answers, and is taken.
+            assertEquals(HolyCheck.Ok, holyArrs.connect(address, "right"))
+            assertEquals(false, holyArrs.overTailscale.value)
+        } finally {
+            library.server.stop(0, 0)
+        }
     }
 }

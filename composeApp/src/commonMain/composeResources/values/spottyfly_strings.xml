@@ -746,4 +746,14 @@
     </plurals>
     <string name="spottyfly_pod_confirm_download">Download %1$s?</string>
     <string name="spottyfly_pod_confirm_remove">Remove %1$s?</string>
+    <string name="spottyfly_tailnet_key">Tailscale auth key</string>
+    <string name="spottyfly_tailnet_key_help">Optional: reaches HolyArrs from anywhere</string>
+    <string name="spottyfly_tailnet_key_entered">Entered. Tap Join network to use it.</string>
+    <string name="spottyfly_tailnet_join">Join network</string>
+    <string name="spottyfly_tailnet_leave">Leave network</string>
+    <string name="spottyfly_tailnet_joined">On your Tailscale network. It is used only when HolyArrs can't be reached directly.</string>
+    <string name="spottyfly_tailnet_direct">HolyArrs is reached directly, so Tailscale is resting.</string>
+    <string name="spottyfly_tailnet_over">Away from home: HolyArrs is reached over Tailscale.</string>
+    <string name="spottyfly_tailnet_failed">Couldn't join. Check that the key is still valid and the phone is online.</string>
+    <string name="spottyfly_tailnet_api_key">That is an access token, which controls your whole network. Make an auth key instead.</string>
 </resources>

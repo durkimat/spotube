@@ -170,6 +170,7 @@ class LogRedactorTest {
         hides("got eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl", "eyJhbGci", "c2lnbmF0dXJl")
         hides("cut off eyJhbGciOiJIUzI1NiJ9.eyJzd", "eyJhbGci")
         hides("ghp_abcdefghijklmnopqrstuvwxyz0123456789", "abcdefghij")
+        hides("refused tskey-auth-kAbCdEf1CNTRL-0123456789abcdef", "kAbCdEf1", "0123456789abcdef")
         check("mail <email> bounced", "mail bob.smith+x@mail.example.co.uk bounced")
     }
 

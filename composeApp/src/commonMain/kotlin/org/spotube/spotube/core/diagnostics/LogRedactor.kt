@@ -396,7 +396,7 @@ class LogRedactor(
             """[(\[]\s{0,3}["']?[\w-]{0,24}(?:cookie|authorization|token|secret|api-?key)["']?\s{0,3},\s{0,3}""", RegexOption.IGNORE_CASE)
         private val KNOWN_TOKEN = Regex(
             """\b(?:eyJ[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*){0,2}|gh[pousr]_[A-Za-z0-9]{16,}|github_pat_\w{16,}|""" +
-                """AIza[A-Za-z0-9_-]{20,}|ya29\.[A-Za-z0-9_-]{10,}|xox[a-z]-[A-Za-z0-9-]{10,})""")
+                """AIza[A-Za-z0-9_-]{20,}|ya29\.[A-Za-z0-9_-]{10,}|xox[a-z]-[A-Za-z0-9-]{10,}|tskey-[A-Za-z0-9-]{8,})""")
         // The last label must be alphabetic, so package@1.2.3 is not an address
         private val EMAIL = Regex("""\b[\w.+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){0,4}\.[A-Za-z]{2,24}\b""")
         private val UNIX_HOME =

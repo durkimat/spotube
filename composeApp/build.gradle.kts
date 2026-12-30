@@ -330,6 +330,8 @@ kotlin {
             dependsOn(androidJvmMain)
             dependencies {
                 implementation(libs.compose.uiToolingPreview)
+                // SpottyFly: Tailscale, for reaching HolyArrs from anywhere. Built by tailnet/build.sh.
+                implementation(files("../tailnet/tailnet.aar"))
                 implementation(libs.androidx.activity.compose)
                 implementation(libs.androidx.car.app)
                 implementation(libs.androidx.work)
@@ -427,6 +429,8 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        // SpottyFly: the native libraries are packed, or Tailscale's alone would add 66 MB to the APK.
+        jniLibs { useLegacyPackaging = true }
     }
 
     val secretProps = localProps

@@ -769,6 +769,8 @@ actual class AudioPlayer actual constructor(context: Any) : AudioPlayerInterface
     @OptIn(UnstableApi::class)
     actual override suspend fun setEqualizer(curve: EqualizerCurve?) {
         equalizerProcessor.setCurve(curve)
+        // SpottyFly: what is cast over AirPlay is equalised on its way there.
+        org.spotube.spotube.spottyfly.SpottyFlyCastEqualizer.curve = curve
     }
 
     actual override val crossfadeSupport: CrossfadeSupport? = object : CrossfadeSupport {

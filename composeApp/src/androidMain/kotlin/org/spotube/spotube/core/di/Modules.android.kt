@@ -38,6 +38,7 @@ actual val platformModules = module {
     single<org.spotube.spotube.spottyfly.SpottyFlyBackground> { org.spotube.spotube.spottyfly.AndroidSpottyFlyBackground(get()) }
     single<org.spotube.spotube.spottyfly.SpottyFlyDevice> { org.spotube.spotube.spottyfly.AndroidSpottyFlyDevice(get()) }
     single<org.spotube.spotube.spottyfly.SpottyFlyConverter> { org.spotube.spotube.spottyfly.AndroidSpottyFlyConverter(get()) }
+    single<org.spotube.spotube.spottyfly.SpottyFlyTailnetEngine> { org.spotube.spotube.spottyfly.AndroidSpottyFlyTailnet(get()) }
     single<org.spotube.spotube.spottyfly.SpottyFlyBackup> { org.spotube.spotube.spottyfly.AndroidSpottyFlyBackup(get()) }
     single<org.spotube.spotube.spottyfly.cast.SpottyFlyCastPlatform> {
         org.spotube.spotube.spottyfly.AndroidSpottyFlyCast(get(), get<org.spotube.spotube.core.network.HttpClientFactory>().default)
