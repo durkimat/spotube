@@ -18,6 +18,7 @@
 package org.spotube.spotube.core.ui.component
 
 
+import org.spotube.spotube.modules.blacklist.BLACKLIST_OFFERED
 import org.spotube.spotube.spottyfly.SpottyFlyHolyCopySheet
 import org.spotube.spotube.spottyfly.rememberHolyCopyFor
 import org.koin.compose.koinInject
@@ -288,11 +289,25 @@ private fun SpottyFlyTrackSheet(
         SpottyFlyHolyCopySheet(track.title, listOf(track), askFirst = false, onClose = onDismiss)
         return
     }
-    SpottyFlySheet(track.title, onDismiss) {
-        items.forEach { item ->
-            val have = downloaded && item.label == download
-            DeviceRow(if (have) done else item.label, null) { if (item.enabled && !have) item.onClick() }
+    // The same words and order as SpottyFly's other song menus.
+    val words = mapOf(
+        stringResource(Res.string.track_options_start_radio) to stringResource(Res.string.spottyfly_menu_radio),
+        stringResource(Res.string.track_options_save_as_favorite) to stringResource(Res.string.spottyfly_menu_like),
+        stringResource(Res.string.track_options_remove_from_favorites) to stringResource(Res.string.spottyfly_menu_unlike),
+        stringResource(Res.string.track_options_remove_from_playlist) to stringResource(Res.string.spottyfly_own_remove_song),
+        stringResource(Res.string.player_add_to_queue_content_description) to stringResource(Res.string.spottyfly_add_queue),
+    )
+    val share = stringResource(Res.string.track_options_share)
+    val album = stringResource(Res.string.player_go_to_album)
+    @Composable
+    fun row(item: AdaptiveMenuItem, detail: String? = null) {
+        val have = downloaded && item.label == download
+        DeviceRow(if (have) done else words[item.label] ?: item.label, detail) {
+            if (item.enabled && !have) item.onClick()
         }
+    }
+    SpottyFlySheet(track.title, onDismiss) {
+        items.filter { it.label != share && it.label != album }.forEach { row(it) }
         if (holyCopy) DeviceRow(stringResource(Res.string.spottyfly_holy_copy), null) { copying = true }
         track.artists.firstOrNull { it.id.isNotBlank() }?.let { artist ->
             DeviceRow(stringResource(Res.string.spottyfly_menu_go_artist), artist.name) {
@@ -300,6 +315,8 @@ private fun SpottyFlyTrackSheet(
                 navigation.navigateTo(Routes.Artist(artist.id))
             }
         }
+        items.firstOrNull { it.label == album }?.let { row(it, track.album?.title) }
+        items.firstOrNull { it.label == share }?.let { row(it) }
     }
 }
 
@@ -358,15 +375,6 @@ internal fun buildTrackMenuItems(
                 onClick = { onAction(TrackOptionsAction.AddToJam) }))
     }
 
-    // A radio replaces what's coming up, which a jam guest can't do.
-    if (!isJamGuest) {
-        add(
-            AdaptiveMenuItem(
-                icon = Iconsax.IconsaxMusicCircle,
-                label = stringResource(Res.string.track_options_start_radio),
-                onClick = { onAction(TrackOptionsAction.StartRadio) }))
-    }
-
     // A guest's queue is the shared jam queue — mutating it locally is not
     // allowed, so queue actions are replaced by "Add to Jam".
     if (!isJamGuest) {
@@ -399,6 +407,15 @@ internal fun buildTrackMenuItems(
         }
     }
 
+    // A radio replaces what's coming up, which a jam guest can't do.
+    if (!isJamGuest) {
+        add(
+            AdaptiveMenuItem(
+                icon = Iconsax.IconsaxMusicCircle,
+                label = stringResource(Res.string.track_options_start_radio),
+                onClick = { onAction(TrackOptionsAction.StartRadio) }))
+    }
+
     add(
         AdaptiveMenuItem(
             icon = if (state.isFavorite) Iconsax.IconsaxHeart2 else Iconsax.IconsaxHeart,
@@ -425,7 +442,7 @@ internal fun buildTrackMenuItems(
             label = stringResource(Res.string.track_options_download),
             onClick = { onAction(TrackOptionsAction.Download) }))
 
-    add(
+    if (BLACKLIST_OFFERED) add(
         AdaptiveMenuItem(
             icon = Iconsax.IconsaxMusicSquareRemoveFilled,
             label = if (state.isBlacklisted) stringResource(Res.string.blacklist_remove) else stringResource(Res.string.blacklist_add),

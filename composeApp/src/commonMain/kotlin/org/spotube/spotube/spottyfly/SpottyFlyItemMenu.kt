@@ -4,6 +4,11 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
+import org.spotube.spotube.modules.plugin.PluginManager
+import org.spotube.spotube.modules.library.local.LocalPlaylistRepository
+import org.spotube.spotube.modules.library.LibraryRepository
+import org.jetbrains.compose.resources.StringResource
 import org.spotube.spotube.core.audioplayer.AudioPlayerInterface
 import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
 import org.spotube.spotube.core.audioplayer.QueueCollectionEntry
@@ -71,6 +76,7 @@ internal fun SpottyFlyItemMenu(ui: SpottyFlyUi) {
     val open = item != null || folder != null
     val close = { ui.menuItem = null; ui.menuFolder = null }
     SpottyFlyBack(open, close)
+    ui.editing?.let { EditPlaylist(it, done = { ui.editing = null }) }
     if (open) Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = close)
@@ -93,7 +99,7 @@ internal fun SpottyFlyItemMenu(ui: SpottyFlyUi) {
             ) {
                 val current = shown
                 val name = shownFolder
-                if (current != null) ItemActions(current, close)
+                if (current != null) ItemActions(current, close, onEdit = { ui.editing = current; close() })
                 else if (name != null) FolderActions(name, close)
             }
         }
@@ -113,6 +119,7 @@ private fun FolderActions(name: String, close: () -> Unit, shelves: SpottyFlyShe
 private fun ItemActions(
     item: SpottyFlyItem,
     close: () -> Unit,
+    onEdit: () -> Unit,
     shelves: SpottyFlyShelves = koinInject(),
     playback: CollectionPlaybackHelper = koinInject(),
     downloader: SpottyFlyDownloader = koinInject(),
@@ -216,6 +223,90 @@ private fun ItemActions(
     }
     if (item.kind == SpottyFlyItemKind.Playlist || item.kind == SpottyFlyItemKind.LocalPlaylist) {
         Action(stringResource(Res.string.spottyfly_folder_move)) { filing = true }
+    }
+    ManageActions(item, close, onEdit)
+}
+
+/** What changes the library itself: renaming, deleting, taking out. Deleting and taking out are asked twice. */
+@Composable
+private fun ManageActions(
+    item: SpottyFlyItem,
+    close: () -> Unit,
+    onEdit: () -> Unit,
+    library: LibraryRepository = koinInject(),
+    downloader: SpottyFlyDownloader = koinInject(),
+    local: LocalPlaylistRepository = koinInject(),
+    collection: SpottyFlyCollection = koinInject(),
+    plugins: PluginManager = koinInject(),
+) {
+    val held by collection.library.collectAsState()
+    val selected by plugins.selectedMetadataPlugin.collectAsState()
+    val editable by produceState<Set<String>?>(null, item.key) { value = library.editablePlaylists().mapTo(HashSet()) { it.id } }
+    var sure by remember(item.key) { mutableStateOf(false) }
+    @Composable
+    fun Twice(label: StringResource, confirm: StringResource, act: suspend () -> Unit) {
+        Action(stringResource(if (sure) confirm else label)) {
+            if (sure) {
+                spottyFlyChange(act)
+                close()
+            } else sure = true
+        }
+    }
+    // Only what the selected service holds can be changed on it.
+    // Several services may have it, so the selected one's own list is what counts.
+    val there = held?.sources?.firstOrNull { it.sourceId == selected?.pluginId }?.let { source ->
+        source.playlists.any { it.playlist.id == item.id } || source.albums.any { it.album.id == item.id } ||
+            source.artists.any { it.id == item.id }
+    } == true
+    when (item.kind) {
+        SpottyFlyItemKind.Playlist -> when {
+            isOwnPlaylist(item.id) -> Action(stringResource(Res.string.spottyfly_rename), onEdit)
+            editable == null -> Unit
+            item.id in editable.orEmpty() -> Action(stringResource(Res.string.spottyfly_rename), onEdit)
+            there -> Twice(Res.string.spottyfly_library_remove, Res.string.spottyfly_library_remove_confirm) {
+                library.removeSavedPlaylists(listOf(item.id))
+            }
+        }
+        SpottyFlyItemKind.Album -> if (there) {
+            Twice(Res.string.spottyfly_library_remove, Res.string.spottyfly_library_remove_confirm) {
+                library.removeSavedAlbums(listOf(item.id))
+            }
+        }
+        SpottyFlyItemKind.Artist -> if (there) {
+            Twice(Res.string.spottyfly_unfollow, Res.string.spottyfly_library_remove_confirm) {
+                library.removeSavedArtists(listOf(item.id))
+            }
+        }
+        SpottyFlyItemKind.LocalPlaylist -> Twice(Res.string.spottyfly_own_delete, Res.string.spottyfly_own_delete_confirm) {
+            local.delete(item.id)
+        }
+        else -> Unit
+    }
+}
+
+@Composable
+private fun EditPlaylist(
+    item: SpottyFlyItem,
+    done: () -> Unit,
+    store: SpottyFlyPlaylists = koinInject(),
+    downloader: SpottyFlyDownloader = koinInject(),
+    collection: SpottyFlyCollection = koinInject(),
+) {
+    if (isOwnPlaylist(item.id)) {
+        val all by store.playlists.collectAsState()
+        val playlist = all.firstOrNull { it.id == item.id } ?: return
+        SpottyFlyEditSheet(store, playlist, onDismiss = done) {
+            done()
+            spottyFlyChange {
+                downloader.launchTurnOff(SpottyFlyListId(SpottyFlyListKind.Playlist, item.id))
+                store.delete(item.id)
+            }
+        }
+    } else {
+        val held by collection.library.collectAsState()
+        val description = held?.sources.orEmpty().flatMap { it.playlists }
+            .firstOrNull { it.playlist.id == item.id }?.playlist?.description.orEmpty()
+        SpottyFlyAccountPlaylistSheet(item.id, item.title, description, onDismiss = done)
     }
 }
 

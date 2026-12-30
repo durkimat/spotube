@@ -221,8 +221,9 @@ class LibraryPlaylistsViewModel(
                     // emitting: the tab is no longer plugin-guarded and must never hang on Loading.
                     .flatMapLatest { plugin -> plugin?.loggedInFlow ?: flowOf(false) }
                     .distinctUntilChanged(),
-                repository.savedPlaylistIdsFlow
-            ) { _, _ -> }.collect {
+                repository.savedPlaylistIdsFlow,
+                repository.playlistNamesFlow,
+            ) { _, _, _ -> }.collect {
                 onlineAvailable.value = repository.pluginManager.selectedMetadataPlugin.value
                     ?.loggedInFlow?.value == true || repository.hasLocalLibrary
                 loadInitialData()

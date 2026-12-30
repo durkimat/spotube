@@ -24,9 +24,16 @@ import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 import org.spotube.spotube.core.db.Database
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
+
+/**
+ * SpottyFly leaves the blacklist out: nothing offers it and nothing is skipped. Spotube's code is kept,
+ * so that merging their releases stays simple.
+ */
+const val BLACKLIST_OFFERED = false
 
 open class BlacklistRepository(
     private val database: Database) {
@@ -37,7 +44,7 @@ open class BlacklistRepository(
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    open val blacklistedTracks: Flow<List<MetadataTrack>> = database.blacklistDataStore.data
+    open val blacklistedTracks: Flow<List<MetadataTrack>> = if (!BLACKLIST_OFFERED) flowOf(emptyList()) else database.blacklistDataStore.data
         .map { prefs ->
             val tracksJson = prefs[BLACKLISTED_TRACKS_KEY]
             if (tracksJson != null) {
@@ -51,7 +58,7 @@ open class BlacklistRepository(
             }
         }
 
-    open val blacklistedArtists: Flow<List<MetadataArtist>> = database.blacklistDataStore.data
+    open val blacklistedArtists: Flow<List<MetadataArtist>> = if (!BLACKLIST_OFFERED) flowOf(emptyList()) else database.blacklistDataStore.data
         .map { prefs ->
             val artistsJson = prefs[BLACKLISTED_ARTISTS_KEY]
             if (artistsJson != null) {

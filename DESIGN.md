@@ -56,6 +56,15 @@ in `SpottyFlyPage.kt`, not from new ones.
 - Rows have 64 dp pictures, stations included, and their marks are icons, never text characters.
 - Controls are in the theme colour: sliders, and the chosen one of a set of buttons.
 
+## Menus
+
+- The same thing has the same words and the same order everywhere. For a song: Play next, Add to queue, Start a radio,
+  Liked Songs, Add to playlist, Remove from this playlist, Download, HolyArrs copy, Go to artist, Go to album, Share.
+- A row that plays a song has a ··· of its own; playlists, albums and artists open their menu with a long press.
+- A long press on a song in a playlist or album selects it.
+- There is no blacklist: the owner saw no use for it.
+- Library sort orders are "Recently played", "Library order" and "A to Z".
+
 ## Navigation and layout
 
 - Bottom bar: Home, Radio, Library, Search, with Search on the right. No "Create" tab; creating lives in Library.
@@ -208,6 +217,10 @@ Podcast Index takes the listener's own key: its terms forbid one built into open
   actually supplied it. If that isn't known, show nothing. Never guess.
 - Cloud account content and the listener's own are kept distinct. Liked songs and profile in SpottyFly are the
   listener's own, not a cloud account's (an account may be shared by a household). Account favourites can be seen.
+- The signed-in account's own playlists can be changed from SpottyFly: songs added and removed, renamed, deleted.
+  Albums, artists and others' playlists can be taken out of the account's library. Deleting and taking out are
+  asked twice. Songs the service doesn't have are left out, and it says how many. Other people's playlists are
+  never changed.
 - Copying a cloud playlist makes a local one that no longer syncs. Local playlists hold songs from any source and
   don't require downloading.
 - Songs are songs, albums are albums, playlists are playlists: a single saved song must not create a mostly empty

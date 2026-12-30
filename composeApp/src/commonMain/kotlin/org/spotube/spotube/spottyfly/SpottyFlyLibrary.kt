@@ -758,6 +758,8 @@ private fun ColumnScope.Songs(
     val played by sources.copies.collectAsState()
     val collection: SpottyFlyCollection = koinInject()
     val library by collection.library.collectAsState()
+    var menuFor by remember { mutableStateOf<MetadataTrack?>(null) }
+    var fileFor by remember { mutableStateOf<Int?>(null) }
     val rows = online.mapIndexed { position, track ->
         val here = track.id in saved
         LibraryRow(
@@ -770,6 +772,7 @@ private fun ColumnScope.Songs(
             state = SpottyFlyRowState(done = true).takeIf { here },
             play = { play(position) },
             queue = { scope.launch { queue.addToQueue(entries[position]) } },
+            menu = { menuFor = track },
         )
     } + local.mapIndexed { position, file ->
         val at = online.size + position
@@ -778,7 +781,24 @@ private fun ColumnScope.Songs(
             (listOf(onDevice) + file.artists).filter { it.isNotBlank() }.joinToString(" • "),
             false, null, source = PHONE_SOURCE_ID, play = { play(at) },
             queue = { scope.launch { queue.addToQueue(entries[at]) } },
+            menu = { fileFor = at },
         )
+    }
+    menuFor?.let { track -> SpottyFlyOwnSongMenu(track, onClose = { menuFor = null }) }
+    // A file on the phone is not a service's song, so it can only be played and queued.
+    fileFor?.let { at ->
+        val entry = entries.getOrNull(at) ?: return@let
+        SpottyFlySheet(rows[at].title, { fileFor = null }) {
+            DeviceRow(stringResource(Res.string.spottyfly_play), null) { play(at); fileFor = null }
+            DeviceRow(stringResource(Res.string.spottyfly_play_next), null) {
+                scope.launch { queue.addAllAfterCurrent(listOf(entry)) }
+                fileFor = null
+            }
+            DeviceRow(stringResource(Res.string.spottyfly_add_queue), null) {
+                scope.launch { queue.addToQueue(entry) }
+                fileFor = null
+            }
+        }
     }
     if (entries.isNotEmpty()) Row(
         Modifier.padding(start = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -836,6 +856,8 @@ private fun ColumnScope.HolyArrsRows(
             spottyFlyArrange(matching, arrangement, { it.id }, { it.title })
         }
     }
+    var menuFor by remember { mutableStateOf<MetadataTrack?>(null) }
+    menuFor?.let { track -> SpottyFlyOwnSongMenu(track, onClose = { menuFor = null }) }
     val rows = when (what) {
         SpottyFlyWhat.Albums -> remember(held, query, states) {
             held?.albums.orEmpty().map { it.album }.filter { album ->
@@ -869,6 +891,7 @@ private fun ColumnScope.HolyArrsRows(
                     state = SpottyFlyRowState(done = true).takeIf { track.id in here },
                     play = { play(songs, position) },
                     queue = { scope.launch { queue.addToQueue(QueueEntry.StreamingTrack(track = track, url = "")) } },
+                    menu = { menuFor = track },
                 )
             }
         }
@@ -1060,6 +1083,10 @@ private fun Entries(
                         row.state?.error?.let { Words(it, 12, color = AppTheme.colors.error, lines = 3) }
                     }
                     row.state?.let { SpottyFlyRowMark(it) }
+                    if (row.play != null && row.menu != null) RoundButton(
+                        SpottyFlyIcons.More, stringResource(Res.string.spottyfly_menu), size = 36.dp, iconSize = 20.dp,
+                        tint = MillenniumTheme.colors.muted, onClick = row.menu,
+                    )
                 }
                 }
             }

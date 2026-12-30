@@ -19,6 +19,7 @@ package org.spotube.spotube.core.ui.component
 
 
 
+import org.spotube.spotube.spottyfly.spottyFlyLongPress
 import org.spotube.spotube.spottyfly.ClearableFieldPadding
 import org.spotube.spotube.spottyfly.ClearableField
 import org.spotube.millennium.theme.MillenniumTheme
@@ -740,12 +741,13 @@ private fun TrackListRow(
                 swipeScope.launch { snackbar?.showSnackbar(added) }
             },
         ) {
+        val spottyFly = LocalSpottyFly.current != null
         MillenniumListTile(
-            modifier = Modifier.combinedClickable(
+            modifier = Modifier.spottyFlyLongPress(spottyFly, onLongClick).combinedClickable(
                 interactionSource = rowInteractionSource,
                 indication = null,
                 onClick = { if (!unavailable) onTrackClick() },
-                onLongClick = onLongClick
+                onLongClick = onLongClick.takeUnless { spottyFly }
             ),
             selected = isSelected || (isCurrentTrack && LocalSpottyFly.current == null),
             background = if (LocalSpottyFly.current != null) null else look.background,

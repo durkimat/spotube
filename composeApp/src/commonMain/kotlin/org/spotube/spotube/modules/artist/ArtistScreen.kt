@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.artist
 
 
+import org.spotube.spotube.modules.blacklist.BLACKLIST_OFFERED
 import org.spotube.spotube.spottyfly.ofHolyArrs
 import org.spotube.spotube.spottyfly.spottyFlyOffline
 import org.spotube.spotube.spottyfly.LocalSpottyFly
@@ -548,7 +549,7 @@ private fun ArtistHeaderActions(
             }
         }
 
-        MillenniumTooltip(
+        if (BLACKLIST_OFFERED) MillenniumTooltip(
             text = if (isBlacklisted) stringResource(Res.string.blacklist_remove) else stringResource(Res.string.blacklist_add)
         ) {
             if (isBlacklisted) {

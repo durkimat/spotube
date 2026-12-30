@@ -23,6 +23,9 @@ Never keep two of the same thing, unless each does something the other can't.
 ## Deliberately different
 
 - Our screens, navigation and theme.
+- No blacklist (`BLACKLIST_OFFERED` in `BlacklistRepository`): their screens that offer it need the same check.
+- A long press on a song row is noticed by `spottyFlyLongPress`, as the row's tile takes its own taps.
+- Renaming an account playlist uses our sheet (`SpottyFlyManage.kt`): theirs would also set who can see it.
 - Our updater. Their app-update pop-up and donation reminder are not shown (About still links to their author).
 - No route to file a report on Spotube's project (`CAN_REPORT_ISSUES`): it would send this fork's bugs to them.
 - Saved logs hide the names of servers outside the home network (`hideServers`).

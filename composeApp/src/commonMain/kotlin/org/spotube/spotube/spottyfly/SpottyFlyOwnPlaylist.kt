@@ -4,6 +4,9 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.runtime.produceState
+import org.spotube.plugin_interfaces.plugin_apis.metadata.playlist.MetadataPlaylist
+import org.spotube.spotube.modules.library.LibraryRepository
 import org.spotube.spotube.core.ui.theming.AppIcon
 import org.spotube.spotube.core.ui.component.TrackSortOption
 import org.spotube.spotube.modules.shell.LocalAppSnackbarHostState
@@ -276,10 +279,8 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
         }
     }
     if (sorting) SpottyFlySortSheet(sortBy, { sortBy = it }) { sorting = false }
-    if (adding) SpottyFlyAddToPlaylist(onDismiss = { adding = false }) { target ->
-        val chosen = shown
-        scope.launch { store.add(target, chosen) }
-    }
+    val adder = rememberAdder()
+    if (adding) SpottyFlyAddToPlaylist(onDismiss = { adding = false }) { target -> adder(target, shown) {} }
     toRemove?.let { count ->
         RemoveDownloadsDialog(
             count,
@@ -307,7 +308,7 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
         )
     }
 
-    if (editing && playlist != null) EditSheet(store, playlist, onDismiss = { editing = false }) {
+    if (editing && playlist != null) SpottyFlyEditSheet(store, playlist, onDismiss = { editing = false }) {
         editing = false
         navigation.pop()
         scope.launch {
@@ -366,7 +367,7 @@ private fun RadioSongMenu(song: OwnSong, onClose: () -> Unit) {
 }
 
 @Composable
-private fun EditSheet(store: SpottyFlyPlaylists, playlist: OwnPlaylist, onDismiss: () -> Unit, onDelete: () -> Unit) {
+internal fun SpottyFlyEditSheet(store: SpottyFlyPlaylists, playlist: OwnPlaylist, onDismiss: () -> Unit, onDelete: () -> Unit) {
     val scope = rememberCoroutineScope()
     val name = rememberTextFieldState(playlist.name)
     val description = rememberTextFieldState(playlist.description)
@@ -446,6 +447,9 @@ internal fun SpottyFlyAddToPlaylist(onDismiss: () -> Unit, onChosen: (String) ->
     val store: SpottyFlyPlaylists = koinInject()
     val all by store.playlists.collectAsState()
     var naming by remember { mutableStateOf(false) }
+    val library: LibraryRepository = koinInject()
+    val account by produceState(emptyList<MetadataPlaylist>()) { value = library.editablePlaylists() }
+    val cloud = stringResource(Res.string.spottyfly_cloud)
     fun choose(id: String) {
         onChosen(id)
         onDismiss()
@@ -461,5 +465,6 @@ internal fun SpottyFlyAddToPlaylist(onDismiss: () -> Unit, onChosen: (String) ->
                 choose(playlist.id)
             }
         }
+        account.forEach { playlist -> DeviceRow(playlist.title, cloud) { choose(playlist.id) } }
     }
 }

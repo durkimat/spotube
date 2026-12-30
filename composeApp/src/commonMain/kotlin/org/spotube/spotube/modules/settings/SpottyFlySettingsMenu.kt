@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.modules.settings
 
+import org.spotube.spotube.modules.blacklist.BLACKLIST_OFFERED
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -82,7 +83,7 @@ internal fun SettingsBlockTitle(title: StringResource) {
 private val blocks = listOf(
     listOf(SettingsTab.Plugins, SettingsTab.Appearance, SettingsTab.Playback),
     listOf(SettingsTab.Data, SettingsTab.LanguageRegion),
-    listOf(SettingsTab.Blacklist, SettingsTab.About),
+    listOfNotNull(SettingsTab.Blacklist.takeIf { BLACKLIST_OFFERED }, SettingsTab.About),
 )
 
 private fun about(tab: SettingsTab) = when (tab) {

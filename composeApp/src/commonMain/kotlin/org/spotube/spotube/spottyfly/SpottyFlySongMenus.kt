@@ -134,17 +134,16 @@ internal fun SpottyFlyPlayerMenu(
     choosing?.let { chosen -> AddSong(chosen) { choosing = null; onClose() } }
 }
 
-/** Everything that can be done with a song in one of the listener's own playlists. */
+/** Everything that can be done with a song that isn't on a list page: Library > Songs and the listener's playlists. */
 @Composable
-internal fun SpottyFlyOwnSongMenu(track: MetadataTrack, onRemove: () -> Unit, onClose: () -> Unit) {
+internal fun SpottyFlyOwnSongMenu(track: MetadataTrack, onRemove: (() -> Unit)? = null, onClose: () -> Unit) {
     val queue: AudioPlayerQueue = koinInject()
     val radio: SpottyFlyRadio = koinInject()
     val favourites: SavedTracksRepository = koinInject()
     val downloads: DownloadManager = koinInject()
     val navigation: NavigationCommands = koinInject()
     val files: DownloadedTracks = koinInject()
-    // Offered once it is known that the song isn't here already.
-    val missing by produceState(false, track.id) { value = files.find(track.id, track) == null }
+    val downloaded by produceState(false, track.id) { value = files.find(track.id, track) != null }
     val share: ShareService = koinInject()
     val liked by favourites.savedTracksIdsFlow.collectAsState()
     val scope = rememberCoroutineScope()
@@ -176,7 +175,13 @@ internal fun SpottyFlyOwnSongMenu(track: MetadataTrack, onRemove: () -> Unit, on
             onClose()
         }
         DeviceRow(stringResource(Res.string.spottyfly_menu_add_playlist), null) { choosing = true }
-        if (missing) DeviceRow(stringResource(Res.string.spottyfly_menu_download), null) { act { downloads.enqueue(track) } }
+        if (onRemove != null) DeviceRow(stringResource(Res.string.spottyfly_own_remove_song), null) {
+            onRemove()
+            onClose()
+        }
+        DeviceRow(
+            stringResource(if (downloaded) Res.string.spottyfly_menu_downloaded else Res.string.spottyfly_menu_download), null,
+        ) { if (!downloaded) act { downloads.enqueue(track) } }
         if (holyCopy) DeviceRow(stringResource(Res.string.spottyfly_holy_copy), null) { copying = true }
         track.artists.firstOrNull { it.id.isNotBlank() }?.let { artist ->
             DeviceRow(stringResource(Res.string.spottyfly_menu_go_artist), artist.name) {
@@ -193,26 +198,22 @@ internal fun SpottyFlyOwnSongMenu(track: MetadataTrack, onRemove: () -> Unit, on
         track.externalUri?.takeIf { it.isNotBlank() }?.let { link ->
             DeviceRow(stringResource(Res.string.spottyfly_menu_share), null) { act { share.share(link, track.title) } }
         }
-        DeviceRow(stringResource(Res.string.spottyfly_own_remove_song), null) {
-            onRemove()
-            onClose()
-        }
     }
 }
 
-/** Puts one song into a playlist of the listener's own. */
+/** Puts one song into a playlist, the listener's own or an account's. */
 @Composable
 internal fun AddSong(track: MetadataTrack, onAdded: suspend () -> Unit = {}, done: () -> Unit) {
-    val store: SpottyFlyPlaylists = koinInject()
     val sourceOf: SpottyFlySourceOf = koinInject()
-    val scope = rememberCoroutineScope()
+    val adder = rememberAdder()
     var chosen by remember { mutableStateOf(false) }
     SpottyFlyAddToPlaylist(onDismiss = { if (!chosen) done() }) { id ->
         chosen = true
-        scope.launch {
-            store.add(id, listOf(OwnSong(track, sourceOf(track.id))))
-            onAdded()
-            done()
+        spottyFlyChange {
+            adder(id, listOf(OwnSong(track, sourceOf(track.id)))) {
+                onAdded()
+                done()
+            }
         }
     }
 }

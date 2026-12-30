@@ -17,6 +17,10 @@
 
 package org.spotube.spotube.modules.library
 
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.CancellationException
 import org.spotube.spotube.spottyfly.ofHolyArrs
 import org.spotube.spotube.spottyfly.holderOf
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
@@ -100,6 +104,11 @@ class LibraryRepository(
     /** SpottyFly: there is a library to show whether or not anything is signed in just now. */
     val hasLocalLibrary get() = collection?.library?.value != null
 
+    /** SpottyFly: the playlists' names, as a renamed one has the same id as before. */
+    val playlistNamesFlow: Flow<List<String>> =
+        collection?.library?.map { library -> library?.playlists.orEmpty().map { it.playlist.title } }
+            ?.distinctUntilChanged() ?: flowOf(emptyList())
+
     private fun showSaved() {
         val library = collection?.library?.value ?: return
         savedPlaylistIds.value = library.playlists.map { it.playlist.id }.toSet()
@@ -113,6 +122,32 @@ class LibraryRepository(
         val selected = plugin?.pluginId
         val known = if (selected == null) ids else collection?.current()?.idsFor(selected, ids) ?: ids
         return known.filterNot(::ofHolyArrs)
+    }
+
+    /** SpottyFly: the selected account's own playlists, which songs can be added to and taken from. */
+    suspend fun editablePlaylists(): List<MetadataPlaylist> {
+        val selected = plugin ?: return emptyList()
+        val held = collection?.current()?.sources?.firstOrNull { it.sourceId == selected.pluginId } ?: return emptyList()
+        val me = try {
+            currentUser()?.id
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        } ?: return emptyList()
+        return held.playlists.map { it.playlist }.filter { it.owner?.id == me }
+    }
+
+    /** SpottyFly: what became of a change to an account's playlist, to be said on screen. */
+    val playlistNotes = MutableSharedFlow<PlaylistNote>(extraBufferCapacity = 4)
+
+    private suspend fun <T> saying(failure: PlaylistNote, block: suspend () -> T): T = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        playlistNotes.tryEmit(failure)
+        throw e
     }
 
     private fun changedOnService() {
@@ -234,13 +269,34 @@ class LibraryRepository(
     suspend fun removeSavedPlaylists(ids: List<String>) {
         authPlugin?.let { plugin ->
             val sent = sendable(ids).ifEmpty { return }
-            pluginManager.withScope {
-                plugin.use {
-                    metadataPlaylistAPI.removeSavedPlaylists(sent)
+            saying(PlaylistNote.ChangeFailed) {
+                pluginManager.withScope {
+                    plugin.use {
+                        metadataPlaylistAPI.removeSavedPlaylists(sent)
+                    }
                 }
             }
             playlistCache.invalidateAll()
             savedPlaylistIds.value -= ids.toSet()
+            changedOnService()
+        }
+    }
+
+    /**
+     * SpottyFly: deletes one of the account's own playlists. Not the same as taking it out of the library,
+     * which some services (Jellyfin) do nothing about for a playlist of one's own.
+     */
+    suspend fun deletePlaylist(id: String) {
+        authPlugin?.let { plugin ->
+            saying(PlaylistNote.ChangeFailed) {
+                pluginManager.withScope {
+                    plugin.use {
+                        metadataPlaylistAPI.deletePlaylist(id)
+                    }
+                }
+            }
+            playlistCache.invalidateAll()
+            savedPlaylistIds.value -= id
             changedOnService()
         }
     }
@@ -291,9 +347,11 @@ class LibraryRepository(
     suspend fun removeSavedAlbums(ids: List<String>) {
         authPlugin?.let { plugin ->
             val sent = sendable(ids).ifEmpty { return }
-            pluginManager.withScope {
-                plugin.use {
-                    metadataAlbumAPI.removeSavedAlbums(sent)
+            saying(PlaylistNote.ChangeFailed) {
+                pluginManager.withScope {
+                    plugin.use {
+                        metadataAlbumAPI.removeSavedAlbums(sent)
+                    }
                 }
             }
             albumCache.invalidateAll()
@@ -347,9 +405,11 @@ class LibraryRepository(
     suspend fun removeSavedArtists(ids: List<String>) {
         authPlugin?.let { plugin ->
             val sent = sendable(ids).ifEmpty { return }
-            pluginManager.withScope {
-                plugin.use {
-                    metadataArtistAPI.removeSavedArtists(sent)
+            saying(PlaylistNote.ChangeFailed) {
+                pluginManager.withScope {
+                    plugin.use {
+                        metadataArtistAPI.removeSavedArtists(sent)
+                    }
                 }
             }
             artistCache.invalidateAll()
@@ -412,7 +472,7 @@ class LibraryRepository(
         imageBase64: String?,
         trackIds: List<String>?): MetadataPlaylist? {
         return authPlugin?.let { plugin ->
-            pluginManager.withScope {
+            saying(PlaylistNote.ChangeFailed) { pluginManager.withScope {
                 plugin.use {
                     val result = metadataPlaylistAPI.updatePlaylist(
                         id = id,
@@ -425,7 +485,7 @@ class LibraryRepository(
                     playlistCache.invalidateAll()
                     result
                 }
-            }
+            } }.also { changedOnService() }
         }
     }
 
@@ -443,13 +503,19 @@ class LibraryRepository(
             return
         }
         authPlugin?.let { plugin ->
-            pluginManager.withScope {
-                plugin.use {
-                    metadataPlaylistAPI.addTracksToPlaylist(playlistId, trackIds)
+            val sent = sendable(trackIds)
+            if (sent.isNotEmpty()) saying(PlaylistNote.AddFailed) {
+                pluginManager.withScope {
+                    plugin.use {
+                        metadataPlaylistAPI.addTracksToPlaylist(playlistId, sent)
+                    }
                 }
             }
             playlistCache.invalidateAll()
             changedOnService()
+            playlistNotes.tryEmit(
+                if (sent.size < trackIds.size) PlaylistNote.LeftOut(trackIds.size - sent.size) else PlaylistNote.Added
+            )
         }
     }
 
@@ -459,13 +525,24 @@ class LibraryRepository(
             return
         }
         authPlugin?.let { plugin ->
-            pluginManager.withScope {
-                plugin.use {
-                    metadataPlaylistAPI.removeTracksFromPlaylist(playlistId, trackIds)
+            val sent = sendable(trackIds).ifEmpty { return }
+            saying(PlaylistNote.ChangeFailed) {
+                pluginManager.withScope {
+                    plugin.use {
+                        metadataPlaylistAPI.removeTracksFromPlaylist(playlistId, sent)
+                    }
                 }
             }
             playlistCache.invalidateAll()
             changedOnService()
         }
     }
+}
+
+/** SpottyFly: see [LibraryRepository.playlistNotes]. */
+sealed interface PlaylistNote {
+    data object Added : PlaylistNote
+    data class LeftOut(val songs: Int) : PlaylistNote
+    data object AddFailed : PlaylistNote
+    data object ChangeFailed : PlaylistNote
 }

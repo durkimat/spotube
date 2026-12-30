@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.core.share.ShareService
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -215,6 +216,10 @@ private fun HistorySongMenu(
     val downloads: DownloadManager = koinInject()
     val keeps: SpottyFlyRadioKeeps = koinInject()
     val navigation: NavigationCommands = koinInject()
+    val radio: SpottyFlyRadio = koinInject()
+    val share: ShareService = koinInject()
+    val favourites: SavedTracksRepository = koinInject()
+    val liked by favourites.savedTracksIdsFlow.collectAsState()
     val scope = rememberCoroutineScope()
     fun act(block: suspend () -> Unit) {
         scope.launch {
@@ -224,13 +229,28 @@ private fun HistorySongMenu(
     }
     SpottyFlySheet(song.title, onClose) {
         DeviceRow(stringResource(Res.string.spottyfly_play), null) { onPlay(); onClose() }
+        DeviceRow(stringResource(Res.string.spottyfly_play_next), null) {
+            act { song.queueEntry()?.let { queue.addAllAfterCurrent(listOf(it)) } }
+        }
         DeviceRow(stringResource(Res.string.spottyfly_add_queue), null) { act { song.queueEntry()?.let { queue.addToQueue(it) } } }
         song.track?.let { track ->
+            DeviceRow(stringResource(Res.string.spottyfly_menu_radio), null) { radio.start(track); onClose() }
+            val isLiked = track.id in liked
+            DeviceRow(stringResource(if (isLiked) Res.string.spottyfly_menu_unlike else Res.string.spottyfly_menu_like), null) {
+                favourites.toggleSavedTrack(track.id, isLiked)
+                onClose()
+            }
             DeviceRow(stringResource(Res.string.spottyfly_menu_add_playlist), null) { onAdd(track); onClose() }
             DeviceRow(stringResource(Res.string.spottyfly_menu_download), null) {
                 act {
                     downloads.enqueue(track)
                     keeps.kept(play)
+                }
+            }
+            track.artists.firstOrNull { it.id.isNotBlank() }?.let { artist ->
+                DeviceRow(stringResource(Res.string.spottyfly_menu_go_artist), artist.name) {
+                    onClose()
+                    navigation.navigateTo(Routes.Artist(artist.id))
                 }
             }
             track.album?.let { album ->
@@ -239,6 +259,9 @@ private fun HistorySongMenu(
                     navigation.navigateTo(Routes.Album(album.id))
                 }
             }
+        }
+        song.track?.externalUri?.takeIf { it.isNotBlank() }?.let { link ->
+            DeviceRow(stringResource(Res.string.spottyfly_menu_share), null) { act { share.share(link, song.title) } }
         }
         DeviceRow(stringResource(Res.string.spottyfly_history_remove), null) { act { store.remove(play.at) } }
     }

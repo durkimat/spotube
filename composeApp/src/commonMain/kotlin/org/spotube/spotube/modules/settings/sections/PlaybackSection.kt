@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.settings.sections
 
 
+import org.spotube.spotube.modules.blacklist.BLACKLIST_OFFERED
 import org.spotube.spotube.spottyfly.spottyFlyPlaybackSection
 import org.spotube.spotube.spottyfly.SPOTTYFLY_LEVELS
 import org.spotube.spotube.core.audioplayer.crossfade.CROSSFADE_MAX_SECONDS
@@ -246,7 +247,7 @@ internal fun LazyListScope.playbackSection(
                 }
             )
         }
-        if (includeBlacklist) {
+        if (includeBlacklist && BLACKLIST_OFFERED) {
             add {
                 SettingCardItem(
                     title = stringResource(Res.string.settings_blacklist_title),

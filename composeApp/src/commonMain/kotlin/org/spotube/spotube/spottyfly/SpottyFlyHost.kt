@@ -4,6 +4,10 @@
 
 package org.spotube.spotube.spottyfly
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import org.spotube.spotube.modules.library.PlaylistNote
+import org.spotube.spotube.modules.library.LibraryRepository
 import org.spotube.spotube.modules.settings.SettingsBlock
 import org.spotube.spotube.modules.settings.MenuRow
 import org.spotube.millennium.composables.MillenniumSwitch
@@ -115,6 +119,8 @@ internal class SpottyFlyUi {
     var playerOpen by mutableStateOf(false)
     var menuItem by mutableStateOf<SpottyFlyItem?>(null)
     var menuFolder by mutableStateOf<String?>(null)
+    /** A playlist being renamed or deleted from its menu. */
+    var editing by mutableStateOf<SpottyFlyItem?>(null)
 }
 
 internal val LocalSpottyFly = staticCompositionLocalOf<SpottyFlyUi?> { null }
@@ -167,9 +173,30 @@ fun SpottyFlyHost(
             if (active) SideMenu(ui, prefs)
             if (active) SpottyFlyItemMenu(ui)
             SpottyFlyNotice()
+            PlaylistNotes()
             SpottyFlyUpdatePrompt()
         }
     }
+}
+
+/** Says what became of a change to a playlist. */
+@Composable
+private fun PlaylistNotes(library: LibraryRepository = koinInject()) {
+    var note by remember { mutableStateOf<PlaylistNote?>(null) }
+    LaunchedEffect(library) {
+        library.playlistNotes.collectLatest {
+            note = it
+            delay(3_000)
+            note = null
+        }
+    }
+    val text = when (val said = note ?: return) {
+        PlaylistNote.Added -> stringResource(Res.string.spottyfly_note_added)
+        is PlaylistNote.LeftOut -> stringResource(Res.string.spottyfly_note_left_out, said.songs)
+        PlaylistNote.AddFailed -> stringResource(Res.string.spottyfly_note_add_failed)
+        PlaylistNote.ChangeFailed -> stringResource(Res.string.spottyfly_note_change_failed)
+    }
+    Toast(text)
 }
 
 /** The home screen icon follows the theme's accent colour. It changes on leaving, as some phones close the app. */
@@ -396,6 +423,11 @@ private fun SideMenu(ui: SpottyFlyUi, prefs: SpottyFlyPrefs) {
 private fun SpottyFlyNotice(radio: SpottyFlyRadio = koinInject()) {
     val notice by radio.notice.collectAsState()
     val text = notice ?: return
+    Toast(text)
+}
+
+@Composable
+private fun Toast(text: String) {
     Box(
         Modifier.fillMaxSize().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 148.dp),
         contentAlignment = Alignment.BottomCenter,

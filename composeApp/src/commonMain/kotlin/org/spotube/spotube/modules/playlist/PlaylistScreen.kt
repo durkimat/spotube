@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.playlist
 
 
+import org.spotube.spotube.spottyfly.SpottyFlyAccountPlaylistSheet
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import androidx.compose.ui.Alignment
 import org.spotube.spotube.core.ui.theming.AppIcon
@@ -117,15 +118,16 @@ fun PlaylistScreen(
     val owner = playlist?.owner
     val ownerName = owner?.displayName ?: owner?.username ?: stringResource(Res.string.playlist_owner_unknown)
     val ownerImageURL = owner?.thumbnails?.firstOrNull()?.url
-    // SpottyFly: account playlists may be shared, so they are never changed from here.
+    // SpottyFly: only the signed-in account's own playlists can be changed.
     val spottyFly = LocalSpottyFly.current != null
-    val isOwner = !spottyFly && currentUserId != null && playlist?.owner?.id == currentUserId
+    val isOwner = currentUserId != null && playlist?.owner?.id == currentUserId
+    var managing by remember { mutableStateOf(false) }
     val artworkUrl = playlist?.thumbnails?.firstOrNull()?.url.orEmpty()
 
     val errorMessage = (state as? PlaylistScreenState.Error)?.message
     val isLoading = state is PlaylistScreenState.Loading && (dataState == null || dataState.tracks.isEmpty())
 
-    val footerContent: (@Composable () -> Unit)? = if (isOwner && dataState != null) {
+    val footerContent: (@Composable () -> Unit)? = if (isOwner && !spottyFly && dataState != null) {
         {
             Row(
                 modifier = Modifier
@@ -166,7 +168,8 @@ fun PlaylistScreen(
         isFollowLoading = dataState?.isSaving == true,
         onFollowClick = viewModel::toggleSavedPlaylist,
         showFollowButton = !spottyFly && playlistId != "saved_tracks",
-        onEdit = if (isOwner) viewModel::showEditPlaylist else null,
+        // SpottyFly has its own sheet: Spotube's would also set who can see the playlist.
+        onEdit = if (!isOwner) null else if (spottyFly) ({ managing = true }) else viewModel::showEditPlaylist,
         onAddSongs = if (isOwner) ({ showAddTracksDialog = true }) else null,
         extraActions = if (dataState != null && dataState.tracks.isNotEmpty()) {
             {
@@ -223,6 +226,13 @@ fun PlaylistScreen(
                         imagePreviewUrl = it.thumbnails.firstOrNull()?.url)
                 },
                 onSubmit = viewModel::updatePlaylist)
+
+            if (managing && playlist != null) SpottyFlyAccountPlaylistSheet(
+                playlist.id, playlist.title, playlist.description.orEmpty(),
+                onDismiss = { managing = false },
+                onSaved = { viewModel.refresh() },
+                onDeleted = { navigationCommands.pop() },
+            )
 
             AddToPlaylistPicker(
                 visible = showAddToPlaylistPicker,
