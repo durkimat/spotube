@@ -24,6 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import org.spotube.spotube.core.navigation.Routes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import org.koin.compose.koinInject
 
 /**
  * Lets SpottyFly decorate or replace screens without editing upstream's navigation module.
@@ -43,13 +46,22 @@ fun spottyFlyEntries(base: (NavKey) -> NavEntry<NavKey>): (NavKey) -> NavEntry<N
         Routes.Library -> replacing(key, entry) { LibraryRoute() }
         is Routes.Playlist -> if (isOwnPlaylist(key.playlistId)) {
             replacing(key, entry) { SpottyFlyOwnPlaylistPage(key.playlistId) }
-        } else knowingList(key, entry, SpottyFlyListId(SpottyFlyListKind.Playlist, key.playlistId))
+        } else syncedOr(key.playlistId, knowingList(key, entry, SpottyFlyListId(SpottyFlyListKind.Playlist, key.playlistId)))
         is Routes.Album -> knowingList(key, entry, SpottyFlyListId(SpottyFlyListKind.Album, key.albumId))
         Routes.SavedTracks ->
             knowingList(key, entry, SpottyFlyListId(SpottyFlyListKind.LikedSongs, SAVED_TRACKS_COLLECTION_ID))
         else -> entry
     }
 }
+
+/** A playlist on a service that one of ours is synced with is shown as ours, not twice. */
+private fun syncedOr(remoteId: String, entry: NavEntry<NavKey>) =
+    NavEntry<NavKey>(Routes.Playlist(remoteId), contentKey = entry.contentKey, metadata = entry.metadata) {
+        val store: SpottyFlyPlaylists = koinInject()
+        val all by store.playlists.collectAsState()
+        val twin = all.firstOrNull { it.link?.remoteId == remoteId }
+        if (twin != null && LocalSpottyFly.current != null) SpottyFlyOwnPlaylistPage(twin.id) else entry.Content()
+    }
 
 /** Tells the page's header which list it is showing, for its download switch. */
 private fun knowingList(key: NavKey, entry: NavEntry<NavKey>, list: SpottyFlyListId) =

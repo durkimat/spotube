@@ -297,6 +297,7 @@ private fun RadioTab(
             SpottyFlySubChip(name, genre == name) { genre = if (genre == name) "" else name }
         }
     } }
+    SpottyFlyPagePull({ attempt++ }, Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 24.dp)) {
         item {
             // The dial says whose stations it holds: it isn't obvious otherwise.
@@ -306,6 +307,7 @@ private fun RadioTab(
         }
         status(found, stringNone = Res.string.spottyfly_broadcast_none) { attempt++ }
         covers(stations, grid)
+    }
     }
 }
 
@@ -530,6 +532,17 @@ private fun PodcastTab(
             onOpen(OpenShow(Show(origin.title, origin.by, origin.id, origin.art), false))
         }
     }
+    SpottyFlyPagePull(
+        {
+            if (searching) {
+                foundAttempt++
+                mentionedAttempt++
+            } else popularAttempt++
+        },
+        Modifier.fillMaxSize(),
+        // The other pages are what is on the phone.
+        enabled = searching || (section == Section.Discover && charted),
+    ) {
     LazyColumn(
         Modifier.fillMaxSize(),
         state = when {
@@ -631,6 +644,8 @@ private fun PodcastTab(
         }
     }
 
+    }
+
     aboutShow?.let { show ->
         ShowSheet(
             show,
@@ -668,7 +683,10 @@ private fun downloadedTiles(
 ): List<Tile> = kept.groupBy { it.origin.id }.values.map { group ->
     val origin = group.first().origin
     val count = pluralStringResource(counted, group.size, group.size)
-    Tile(origin.title, "$count  •  ${sizeText(group.sumOf { it.bytes }).replace(' ', '\u00a0')}", origin.art) { open(origin) }
+    Tile(
+        origin.title, "$count  •  ${sizeText(group.sumOf { it.bytes }).replace(' ', '\u00a0')}", origin.art,
+        source = if (origin.book) bookSource(origin.id) else "",
+    ) { open(origin) }
 }
 
 @Composable
@@ -709,7 +727,8 @@ private fun BookTab(
     var term by remember(field) { mutableStateOf("") }
     LaunchedEffect(field) { snapshotFlow { field.text.toString().trim() }.distinctUntilChanged().collect { term = it } }
     var found by remember { mutableStateOf<Answer<Book>>(Answer.Got(emptyList())) }
-    LaunchedEffect(term) {
+    var foundAttempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(term, foundAttempt) {
         if (term.length < 3) {
             found = Answer.Got(emptyList())
             return@LaunchedEffect
@@ -757,7 +776,7 @@ private fun BookTab(
     fun tiles(books: List<Book>) = books.map {
         // A cover's two lines hold the author; the running time needs a row to itself.
         val detail = listOf(it.author, if (grid) "" else it.length).filter { part -> part.isNotEmpty() }.joinToString("  •  ")
-        Tile(it.title, detail, it.art) { show(it) }
+        Tile(it.title, detail, it.art, source = bookSource(it.id)) { show(it) }
     }
     // Typing looks for a book wherever one was.
     val searching = if (own && section == Section.Discover) term.isNotEmpty() else term.length >= 3
@@ -776,7 +795,7 @@ private fun BookTab(
         show(Book(it.id, it.title, it.by, "", it.art), downloaded = true)
     }
     val going = resumes(saved, books = true).map { (origin, place) ->
-        Tile(origin.title, "${left(place)}  •  ${place.name}", origin.art) {
+        Tile(origin.title, "${left(place)}  •  ${place.name}", origin.art, source = bookSource(origin.id)) {
             wanted = place.url
             show(Book(origin.id, origin.title, origin.by, "", origin.art))
         }
@@ -791,6 +810,17 @@ private fun BookTab(
             }
         }
     }
+    SpottyFlyPagePull(
+        {
+            when {
+                own -> libraryAttempt++
+                searching -> foundAttempt++
+                else -> popularAttempt++
+            }
+        },
+        Modifier.fillMaxSize(),
+        enabled = discovering && (!own || account.signedIn),
+    ) {
     LazyColumn(Modifier.fillMaxSize(), state = places, contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 24.dp)) {
         if (!discovering) {
             if (section == Section.Continue) {
@@ -827,13 +857,14 @@ private fun BookTab(
                 Words(stringResource(Res.string.spottyfly_broadcast_books_about), 12, Modifier.padding(horizontal = 16.dp), color = MillenniumTheme.colors.muted, lines = 3)
             }
             if (searching) {
-                status(found, stringNone = Res.string.spottyfly_broadcast_none) {}
+                status(found, stringNone = Res.string.spottyfly_broadcast_none) { foundAttempt++ }
                 paged((found as? Answer.Got)?.items.orEmpty())
             } else {
                 status(popular, stringNone = Res.string.spottyfly_broadcast_none) { popularAttempt++ }
                 paged((popular as? Answer.Got)?.items.orEmpty())
             }
         }
+    }
     }
 }
 

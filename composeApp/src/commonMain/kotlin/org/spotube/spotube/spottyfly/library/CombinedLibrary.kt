@@ -182,6 +182,9 @@ class CombinedLibrary(val sources: List<SourceLibrary>, keepIds: Set<String> = e
         library.playlists.any { it.playlist.id == id } || library.albums.any { it.album.id == id } ||
             library.artists.any { it.id == id }
 
+    /** What [sourceId] calls the song [id], if it has it. */
+    fun idOn(sourceId: String, id: String): String? = copyFrom(id, sourceId)?.id
+
     /**
      * [ids] as [sourceId] knows them, leaving out what only other services have: an id means
      * nothing to a service it did not come from.

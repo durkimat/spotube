@@ -122,6 +122,7 @@ internal fun SpottyFlyEpisodesPage(
         ) { play(among, among.indexOf(episode)) }
     }
 
+    SpottyFlyPagePull(retry, Modifier.fillMaxSize(), enabled = !downloadedOnly) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 24.dp)) {
         item {
             val going = waiting(all)
@@ -157,6 +158,13 @@ internal fun SpottyFlyEpisodesPage(
                 ) { asking = true to mine.map { it.episode() } }
             }
             SpottyFlySectionTitle(origin.title)
+            if (book) Row(
+                Modifier.padding(start = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                SpottyFlySourceBadge(bookSource(origin.id), size = 18.dp)
+                Words(origin.by, 13, color = MillenniumTheme.colors.muted)
+            }
             if (going.isNotEmpty()) Note(stringResource(Res.string.spottyfly_pod_to_go, going.size))
             else if (full != null) Note(
                 stringResource(
@@ -208,6 +216,7 @@ internal fun SpottyFlyEpisodesPage(
                 if (isOpen) items(group.episodes) { episodeLine(it, listed, underSeries = group.season > 0) }
             }
         }
+    }
     }
 
     about?.let { episode ->
@@ -437,6 +446,8 @@ internal fun Line(
     /** A further remark under the detail, such as the words that matched a search. */
     note: String = "",
     onInfo: (() -> Unit)? = null,
+    /** Whose mark goes before the detail; blank for none. */
+    source: String = "",
     onClick: () -> Unit,
 ) {
     val colors = MillenniumTheme.colors
@@ -450,7 +461,10 @@ internal fun Line(
         }
         Column(Modifier.weight(1f)) {
             Words(title, 16, color = if (current) colors.accent else colors.text, weight = FontWeight.Medium, lines = 2)
-            if (detail.isNotEmpty()) Words(detail, 13, color = colors.muted, lines = 2)
+            if (detail.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                SpottyFlySourceBadge(source, Modifier.padding(end = 4.dp))
+                Words(detail, 13, color = colors.muted, lines = 2)
+            }
             if (more.isNotEmpty()) Words(more, 13, color = colors.muted, lines = 2)
             if (note.isNotEmpty()) Words(note, 12, color = colors.text, lines = 3)
         }
@@ -477,6 +491,7 @@ internal class Tile(
     val onMark: () -> Unit = {},
     /** Opens what there is to know about it; null where there is no such thing. */
     val onInfo: (() -> Unit)? = null,
+    val source: String = "",
     val onClick: () -> Unit,
 )
 
@@ -486,7 +501,7 @@ private const val ACROSS = 3
 internal fun LazyListScope.covers(tiles: List<Tile>, grid: Boolean) {
     if (!grid) {
         items(tiles) {
-            Line(it.title, it.detail, it.current, it.mark, it.art, it.onMark, onInfo = it.onInfo, onClick = it.onClick)
+            Line(it.title, it.detail, it.current, it.mark, it.art, it.onMark, onInfo = it.onInfo, source = it.source, onClick = it.onClick)
         }
         return
     }
@@ -514,10 +529,16 @@ internal fun LazyListScope.covers(tiles: List<Tile>, grid: Boolean) {
                         }
                     }
                     Words(tile.title, 13, weight = FontWeight.Medium, color = if (tile.current) colors.accent else colors.text, lines = 2)
-                    if (tile.detail.isNotEmpty()) Words(tile.detail, 11, color = colors.muted, lines = 2)
+                    if (tile.detail.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                        SpottyFlySourceBadge(tile.source, Modifier.padding(end = 4.dp), 12.dp)
+                        Words(tile.detail, 11, color = colors.muted, lines = 2)
+                    }
                 }
             }
             repeat(ACROSS - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
+
+/** Where a book comes from: the listener's own library, or the free ones. */
+internal fun bookSource(id: String) = if (id.startsWith(SHELF_ID)) SHELF_SOURCE_ID else FREE_BOOKS_ID

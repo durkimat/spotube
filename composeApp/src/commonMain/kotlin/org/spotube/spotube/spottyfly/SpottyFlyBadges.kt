@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.modules.saved_tracks.SAVED_TRACKS_COLLECTION_ID
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Smartphone
 import androidx.compose.foundation.Image
@@ -122,6 +123,7 @@ internal fun SpottyFlySourceBadge(sourceId: String, modifier: Modifier = Modifie
     val name = when (sourceId) {
         OWN_SOURCE_ID -> stringResource(Res.string.spottyfly_yours)
         RADIO_SOURCE_ID -> stringResource(Res.string.spottyfly_tab_radio)
+        FREE_BOOKS_ID -> FREE_BOOKS_NAME
         else -> pluginName(sourceId)
     }
     val chosen = pictures.pathFor(paths, sourceId)
@@ -136,6 +138,9 @@ internal fun SpottyFlySourceBadge(sourceId: String, modifier: Modifier = Modifie
         }
         sourceId == RADIO_SOURCE_ID -> Box(round.background(MillenniumTheme.colors.accent), contentAlignment = Alignment.Center) {
             AppIcon(SpottyFlyIcons.Radio, null, Modifier.size(size * 0.72f), tint = MillenniumTheme.colors.background)
+        }
+        sourceId == FREE_BOOKS_ID -> Box(round.background(MillenniumTheme.colors.accent), contentAlignment = Alignment.Center) {
+            AppIcon(SpottyFlyIcons.Book, null, Modifier.size(size * 0.72f), tint = MillenniumTheme.colors.background)
         }
         // Our own mark for Spotify: a green S in a green ring on black.
         name?.contains("spotify", ignoreCase = true) == true ->
@@ -199,6 +204,41 @@ internal fun songSource(track: MetadataTrack): String {
     return remember(track.id, library, catalogue) { library.holderOf(track.id) ?: catalogue?.pluginId.orEmpty() }
 }
 
+/** Marks the free audiobooks, read by LibriVox volunteers. */
+internal const val FREE_BOOKS_ID = "librivox"
+internal const val FREE_BOOKS_NAME = "LibriVox"
+
+/**
+ * The source of a playlist, album or artist shown by its id: the one in the library that holds it,
+ * else the service being browsed, which is where it was found.
+ */
+@Composable
+internal fun spottyFlyListSource(id: String, onPhone: Boolean = false): String {
+    if (onPhone) return PHONE_SOURCE_ID
+    if (isOwnPlaylist(id)) {
+        val made: SpottyFlyPlaylists = koinInject()
+        val all by made.playlists.collectAsState()
+        return all.firstOrNull { it.id == id }?.link?.pluginId ?: OWN_SOURCE_ID
+    }
+    if (id == SAVED_TRACKS_COLLECTION_ID || id == "saved_tracks") return OWN_SOURCE_ID
+    if (ofHolyArrs(id)) return HOLYARRS_ID
+    val collection: SpottyFlyCollection = koinInject()
+    val plugins: PluginManager = koinInject()
+    val library by collection.library.collectAsState()
+    val catalogue by plugins.selectedMetadataPlugin.collectAsState()
+    return library?.holderOfList(id)
+        ?: library?.sources?.firstOrNull { held -> held.playlists.any { it.playlist.id == id } }?.sourceId
+        ?: catalogue?.pluginId.orEmpty()
+}
+
+/** The mark of the thing [item] stands for, where rows and tiles have no source of their own. */
+@Composable
+internal fun SpottyFlyItemBadge(item: SpottyFlyItem, modifier: Modifier = Modifier, size: Dp = 12.dp) {
+    val onPhone = item.kind == SpottyFlyItemKind.LocalPlaylist || item.kind == SpottyFlyItemKind.LocalAlbum ||
+        item.kind == SpottyFlyItemKind.LocalArtist
+    SpottyFlySourceBadge(spottyFlyListSource(item.id, onPhone), modifier, size)
+}
+
 @Composable
 internal fun SpottyFlySongBadge(track: MetadataTrack) {
     if (LocalSpottyFly.current == null) return
@@ -245,6 +285,7 @@ internal fun SpottyFlyBadgeSheet(onDismiss: () -> Unit) {
     val shelf by koinInject<SpottyFlyAudiobookshelf>().account.collectAsState()
     val sources = listOf(OWN_SOURCE_ID to stringResource(Res.string.spottyfly_yours)) +
         listOf(RADIO_SOURCE_ID to stringResource(Res.string.spottyfly_tab_radio)) +
+        listOf(FREE_BOOKS_ID to FREE_BOOKS_NAME) +
         listOf(HOLYARRS_ID to HOLYARRS_NAME).filter { holyArrs.ready } +
         listOf(SHELF_SOURCE_ID to SHELF_NAME).filter { shelf.signedIn } +
         (state as? PluginManagerStates.Data)?.plugins.orEmpty().map { it.id to it.name }

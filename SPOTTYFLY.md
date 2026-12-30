@@ -35,6 +35,9 @@ Never keep two of the same thing, unless each does something the other can't.
 - A list page has one row of buttons and one menu (`SpottyFlyListRow.kt`). `TrackList` hands it its search,
   sorting and bulk actions (`LocalSpottyFlyListTools`) and shows its own row only while searching or selecting:
   a new bulk action of theirs needs adding to that menu.
+- `TrackList`'s bulk menu has the same order as our other menus, and adds through our playlist sheet
+  (`SpottyFlyAddSongs`). Pull to refresh wraps their playlist, album, Liked Songs (`CollectionView`) and artist pages
+  (`SpottyFlyPagePull`).
 - Offline mode reports "no connection" to the whole app (`SpottyFlyNetworkMonitor`), so their recovery obeys it.
 - A downloaded song plays from its file without asking any source: the proxy's protocol and prefetch
   requests (`isDownloaded`) and their `TrackPreloader` skip downloads. Check new pre-fetching for the same.
@@ -78,6 +81,9 @@ Never keep two of the same thing, unless each does something the other can't.
 - Download quality, lossless files and space (`SpottyFlyLossless.kt`, `SpottyFlySpace.kt`, `SpottyFlyDataChoices.kt`,
   `AndroidSpottyFlyConverter.kt`). Hooks: `DownloadManager` (`shrink`, `mayStart`, `resume`, `shrinkDownload`),
   `DownloadedTracks` (`converted`, `totalBytes`) and `StreamingUrlRepository.resolveByLevel`.
+- Playlist sync (`SpottyFlySync*.kt`, `SyncLink` in `SpottyFlyPlaylists.kt`): own playlists kept in step with the
+  account's through the plugin API, read page by page by position (a plugin may stop early). Hooks:
+  `CollectionView` (`LocalSpottyFlyReload`), and the playlist route in `SpottyFlyEntries.kt`.
 - A bundled, patched copy of the Spotify plugin (`SpottyFlyBundled.kt`); theirs is installed by hand.
 - Lyrics sources and saved lyrics, equaliser, sleep timer.
 - Full backup and restore.
@@ -95,7 +101,8 @@ Never keep two of the same thing, unless each does something the other can't.
 - A list page's play button pauses and resumes its own queue, also after a restart and while casting. Spotube's
   `CollectionPlaybackHelper` returns early for the queued list; ours resumes there (`resumeQueued`).
 - With the Offline mode switch on, and in airplane mode: downloaded songs play, others are skipped, nothing hangs.
-- Back up, uninstall, restore.
+- Back up, uninstall, restore (synced playlists keep their link).
+- A sync that can't read the service, or finds its playlist empty, removes nothing.
 - A downloaded song starts at once when the phone is online but the server can't be reached.
 - A download's source mark is the source that fetched it, or nothing: never a guess.
 - A replacement that fails, or is cut short, leaves the old download playing.

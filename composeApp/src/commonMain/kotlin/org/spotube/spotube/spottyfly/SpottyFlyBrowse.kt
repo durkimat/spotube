@@ -4,6 +4,10 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.foundation.layout.size
+import org.spotube.spotube.core.ui.theming.AppIcon
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
@@ -43,6 +47,7 @@ internal fun SpottyFlyBrowse(modifier: Modifier = Modifier) {
     var genres by remember { mutableStateOf<List<MetadataBrowseGenre>>(emptyList()) }
     var asking by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
+    var attempts by remember { mutableIntStateOf(0) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     val prefs: SpottyFlyPrefs = koinInject()
     val pins by prefs.homeCategories.collectAsState()
@@ -69,13 +74,13 @@ internal fun SpottyFlyBrowse(modifier: Modifier = Modifier) {
         Logger.withTag("SpottyFly").d(e) { "Couldn't load categories" }
         null
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(attempts) {
         val answer = attempt { repository.genres().orEmpty() }
         failed = answer == null
         genres = answer.orEmpty().filter { spottyFlyPlayable(it.name) }
         asking = false
     }
-    LaunchedEffect(openId) {
+    LaunchedEffect(openId, attempts) {
         sections = emptyList()
         val id = openId ?: return@LaunchedEffect
         sections = attempt { repository.list(id)?.items }.orEmpty()
@@ -87,8 +92,9 @@ internal fun SpottyFlyBrowse(modifier: Modifier = Modifier) {
         return
     }
 
+    SpottyFlyPagePull({ attempts++ }, modifier) {
     LazyColumn(
-        modifier = modifier,
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 12.dp, bottom = LocalAppShellBottomInset.current + 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -123,8 +129,11 @@ internal fun SpottyFlyBrowse(modifier: Modifier = Modifier) {
                                 .padding(12.dp),
                         ) {
                             Words(
-                                if (onHome(genre)) "\uD83D\uDCCC ${genre.name}" else genre.name,
+                                genre.name,
                                 17, weight = FontWeight.Bold, color = Color.White, lines = 2,
+                            )
+                            if (onHome(genre)) AppIcon(
+                                SpottyFlyIcons.Pin, null, Modifier.align(Alignment.BottomEnd).size(16.dp), tint = Color.White,
                             )
                         }
                     }
@@ -139,5 +148,6 @@ internal fun SpottyFlyBrowse(modifier: Modifier = Modifier) {
                 )
             }
         }
+    }
     }
 }

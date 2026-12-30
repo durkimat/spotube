@@ -194,10 +194,13 @@ private fun ShelfRow(item: SpottyFlyItem, about: String, shape: Shape, actions: 
             .padding(start = 16.dp, end = 4.dp).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Cover(item.image, Modifier.size(48.dp), shape)
+        Cover(item.image, Modifier.size(64.dp), shape)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Words(item.title, 15, weight = FontWeight.Medium)
-            Words(about, 13, color = MillenniumTheme.colors.muted)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SpottyFlyItemBadge(item, Modifier.padding(end = 4.dp), 14.dp)
+                Words(about, 13, color = MillenniumTheme.colors.muted)
+            }
         }
         RoundButton(
             SpottyFlyIcons.More, stringResource(Res.string.track_options_title),

@@ -135,7 +135,10 @@ internal fun ColumnScope.SpottyFlySpokenControls(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Words(part.title, 22, weight = FontWeight.ExtraBold, lines = 2)
-            Words(state.artists, 15, color = colors.muted)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (origin.book) SpottyFlySourceBadge(bookSource(origin.id), Modifier.padding(end = 6.dp))
+                Words(state.artists, 15, color = colors.muted)
+            }
         }
         RoundButton(SpottyFlyIcons.More, stringResource(Res.string.player_options_content_description)) { sheet = SpokenSheet.Listening }
     }

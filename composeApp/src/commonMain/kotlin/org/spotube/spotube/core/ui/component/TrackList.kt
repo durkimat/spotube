@@ -19,6 +19,7 @@ package org.spotube.spotube.core.ui.component
 
 
 
+import org.spotube.spotube.spottyfly.SpottyFlyAddSongs
 import org.spotube.spotube.spottyfly.spottyFlyLongPress
 import org.spotube.spotube.spottyfly.ClearableFieldPadding
 import org.spotube.spotube.spottyfly.ClearableField
@@ -420,6 +421,10 @@ fun TrackList(
         }
     }
 
+    // SpottyFly: several songs are added with the same sheet as one, its own playlists included.
+    var adding by remember { mutableStateOf<List<MetadataTrack>>(emptyList()) }
+    val bulkAdd: (List<MetadataTrack>) -> Unit = if (spottyFly) ({ adding = it }) else onBulkAddToPlaylist
+    if (adding.isNotEmpty()) SpottyFlyAddSongs(adding) { adding = emptyList() }
     // SpottyFly: the page's own buttons hold the search, the sorting and the menu, so the
     // row above the songs is only there while searching or selecting.
     fun closeFind() {
@@ -433,7 +438,7 @@ fun TrackList(
         finding = findOpen,
         onFind = { if (findOpen) closeFind() else findOpen = true },
         onPlayNext = onBulkPlayNext,
-        onAddToPlaylist = onBulkAddToPlaylist,
+        onAddToPlaylist = bulkAdd,
         onDownload = onBulkDownload,
         onAddToJam = onBulkAddToJam.takeIf { isInJam },
     ) else null
@@ -528,18 +533,24 @@ fun TrackList(
                         selectedTrackIds.isEmpty() || trackCount == visibleTracks.size
                     AdaptiveDropdownBottomSheet(
                         items = buildList {
-                            add(
+                            // SpottyFly lists these in the order every menu has: play, queue, playlist, download.
+                            if (!spottyFly) add(
                                 AdaptiveMenuItem(
                                     icon = Iconsax.IconsaxDirectboxReceive,
                                     label = if (isAll) stringResource(Res.string.track_list_download_all) else stringResource(Res.string.track_list_download_count, trackCount),
                                     onClick = { onBulkDownload(targetTracks) }))
                             if (!isJamGuest) {
+                                if (spottyFly) add(
+                                    AdaptiveMenuItem(
+                                        icon = Iconsax.IconsaxNext,
+                                        label = if (isAll) stringResource(Res.string.track_list_play_all_next) else stringResource(Res.string.track_list_play_count_next, trackCount),
+                                        onClick = { onBulkPlayNext(targetTracks) }))
                                 add(
                                     AdaptiveMenuItem(
                                         icon = Iconsax.IconsaxAddSquare,
                                         label = if (isAll) stringResource(Res.string.track_list_add_all_to_queue) else stringResource(Res.string.track_list_add_count_to_queue, trackCount),
                                         onClick = { onBulkAddToQueue(targetTracks) }))
-                                add(
+                                if (!spottyFly) add(
                                     AdaptiveMenuItem(
                                         icon = Iconsax.IconsaxNext,
                                         label = if (isAll) stringResource(Res.string.track_list_play_all_next) else stringResource(Res.string.track_list_play_count_next, trackCount),
@@ -549,7 +560,12 @@ fun TrackList(
                                 AdaptiveMenuItem(
                                     icon = Iconsax.IconsaxMusicPlaylist,
                                     label = if (isAll) stringResource(Res.string.track_list_add_all_to_playlist) else stringResource(Res.string.track_list_add_count_to_playlist, trackCount),
-                                    onClick = { onBulkAddToPlaylist(targetTracks) }))
+                                    onClick = { bulkAdd(targetTracks) }))
+                            if (spottyFly) add(
+                                AdaptiveMenuItem(
+                                    icon = Iconsax.IconsaxDirectboxReceive,
+                                    label = if (isAll) stringResource(Res.string.track_list_download_all) else stringResource(Res.string.track_list_download_count, trackCount),
+                                    onClick = { onBulkDownload(targetTracks) }))
                         } + if (isInJam) {
                             listOf(
                                 AdaptiveMenuItem(

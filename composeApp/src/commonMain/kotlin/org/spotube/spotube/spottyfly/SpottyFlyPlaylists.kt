@@ -48,11 +48,31 @@ data class OwnPlaylist(
     /** The file name of a chosen picture, inside the pictures folder. */
     val picture: String = "",
     val songs: List<OwnSong> = emptyList(),
+    /** Set while the playlist is kept in step with one on a service. */
+    val link: SyncLink? = null,
 )
+
+/** The playlist on a service that one of ours is kept in step with. */
+@Serializable
+data class SyncLink(
+    val pluginId: String,
+    val remoteId: String,
+    /** The name both had at the last sync. */
+    val name: String,
+    /** The service's ids of the songs both had at the last sync. */
+    val base: List<String> = emptyList(),
+    /** What the service calls each song here that it has, by the song's id. */
+    val known: Map<String, String> = emptyMap(),
+    val syncedAt: Long = 0,
+    /** Whether the service has listed it yet: one just made may take a moment to appear. */
+    val listed: Boolean = false,
+) {
+    fun missingFrom(songs: List<OwnSong>) = songs.filterNot { it.track.id in known }
+}
 
 /**
  * The listener's own playlists, kept on this phone. They can hold songs from any source, and nothing
- * here is sent to any service.
+ * here is sent to any service unless the listener turns sync on for one (`SpottyFlySync`).
  */
 class SpottyFlyPlaylists(
     private val directory: Path,
@@ -121,6 +141,9 @@ class SpottyFlyPlaylists(
                 } ?: playlist.picture,
             )
         }
+
+    /** Changes one playlist as it is at this moment. */
+    suspend fun update(id: String, how: (OwnPlaylist) -> OwnPlaylist) = change(id, how)
 
     suspend fun delete(id: String) = lock.withLock {
         find(id)?.let { drop(it.picture) }

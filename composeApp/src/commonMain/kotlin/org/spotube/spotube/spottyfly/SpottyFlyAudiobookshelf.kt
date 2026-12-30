@@ -70,7 +70,7 @@ internal const val SHELF_NAME = "Audiobookshelf"
 internal enum class ShelfSignIn { Ok, Refused, Unreachable }
 
 private const val SHELF_PORT = 14790
-private const val SHELF_ID = "abs:"
+internal const val SHELF_ID = "abs:"
 
 /**
  * Books from Audiobookshelf. Its sign-ins run out after an hour, so the player is never given one:

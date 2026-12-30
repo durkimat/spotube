@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.modules.saved_tracks.SAVED_TRACKS_COLLECTION_ID
 import androidx.compose.ui.graphics.SolidColor
 import org.spotube.spotube.modules.downloads.DownloadStatus
 import org.spotube.spotube.modules.downloads.DownloadManager
@@ -92,7 +93,7 @@ internal fun SpottyFlyCollectionHeader(
         }
         shelves.describe(SpottyFlyItem(kind, list.id, title, imageURL))
     }
-    LaunchedEffect(downloading, tracks.size, title, imageURL) {
+    LaunchedEffect(downloading, tracks, title, imageURL) {
         if (list == null || !downloading) return@LaunchedEffect
         downloader.describe(list, title, imageURL)
         if (imageURL.isNotBlank()) {
@@ -228,9 +229,21 @@ internal fun SpottyFlyCollectionHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Cover(ownerImageURL, Modifier.size(24.dp), CircleShape)
-                Words(ownerName, 13, weight = FontWeight.Bold)
+                val source = list?.let {
+                    spottyFlyListSource(if (it.kind == SpottyFlyListKind.LikedSongs) SAVED_TRACKS_COLLECTION_ID else it.id)
+                }.orEmpty()
+                if (source.isBlank()) Cover(ownerImageURL, Modifier.size(24.dp), CircleShape)
+                else SpottyFlySourceBadge(source, size = 20.dp)
+                val where = when {
+                    list?.kind != SpottyFlyListKind.Playlist -> null
+                    source == OWN_SOURCE_ID || source == HOLYARRS_ID || source.isBlank() -> null
+                    else -> stringResource(Res.string.spottyfly_cloud)
+                }
+                Words(listOfNotNull(where, ownerName).joinToString(" • "), 13, weight = FontWeight.Bold)
             }
+            val cloudList = list?.takeIf { it.kind == SpottyFlyListKind.Playlist }
+            if (cloudList != null) SpottyFlyCloudSyncStatus(cloudList.id)
+            val reread = LocalSpottyFlyReload.current ?: rememberSpottyFlyReread {}
             SpottyFlyListRow(
                 finding = tools?.finding == true,
                 onFind = tools?.onFind,
@@ -261,6 +274,7 @@ internal fun SpottyFlyCollectionHeader(
                         else downloader.turnOn(list, tracks, title, imageURL)
                     }
                 }
+                if (cloudList != null) SpottyFlyCloudSyncButton(cloudList.id, title, description, reread)
                 if (onAddSongs != null) RoundButton(
                     SpottyFlyIcons.Add, stringResource(Res.string.spottyfly_add_songs), tint = muted, onClick = onAddSongs,
                 )

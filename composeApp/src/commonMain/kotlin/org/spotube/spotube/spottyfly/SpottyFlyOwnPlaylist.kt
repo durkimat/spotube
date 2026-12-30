@@ -151,6 +151,9 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
     val listState = rememberLazyListState()
     SpottyFlyFindScroll(listState, 1, finding, find, underBar = false)
 
+    val sync: SpottyFlySync = koinInject()
+    SpottyFlySyncOnOpen(playlist)
+    SpottyFlyPagePull({ sync.launchSync(id) }, Modifier.fillMaxSize(), enabled = playlist?.link != null) {
     Column(Modifier.fillMaxSize()) {
     SpottyFlyPageBar(playlist?.name.orEmpty(), solid = true, playing = false, onPlay = null)
     LazyColumn(
@@ -165,13 +168,16 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
                 Words(playlist.name, 24, weight = FontWeight.ExtraBold, lines = 2)
                 if (playlist.description.isNotBlank()) Words(playlist.description, 13, color = colors.muted, lines = 3)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SpottyFlySourceBadge(OWN_SOURCE_ID, size = 18.dp)
+                    SpottyFlySourceBadge(playlist.link?.pluginId ?: OWN_SOURCE_ID, size = 18.dp)
                     Words(
-                        stringResource(Res.string.spottyfly_yours) + " • " +
+                        stringResource(
+                            if (playlist.link == null) Res.string.spottyfly_yours else Res.string.spottyfly_cloud,
+                        ) + " • " +
                             pluralStringResource(Res.plurals.spottyfly_song_count, songs.size, songs.size),
                         13, color = colors.muted,
                     )
                 }
+                SpottyFlyOwnSyncStatus(playlist)
                 SpottyFlyListRow(
                     finding = finding,
                     onFind = { if (finding) closeFind() else finding = true },
@@ -193,6 +199,7 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
                             else downloader.turnOn(list, tracks, playlist.name, cover.orEmpty())
                         }
                     }
+                    SpottyFlyOwnSyncButton(playlist)
                     RoundButton(SpottyFlyIcons.Add, stringResource(Res.string.spottyfly_add_songs), tint = colors.muted) {
                         navigation.navigateTo(Routes.Search)
                     }
@@ -235,6 +242,7 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
             }
         }
         SpottyFlyFindSpace(finding)
+    }
     }
     }
 
@@ -395,7 +403,20 @@ internal fun SpottyFlyEditSheet(store: SpottyFlyPlaylists, playlist: OwnPlaylist
                 }
             }
         }
-        DeviceRow(stringResource(if (sure) Res.string.spottyfly_own_delete_confirm else Res.string.spottyfly_own_delete), null) {
+        val service = playlist.link?.let { link ->
+            val plugins: org.spotube.spotube.modules.plugin.PluginManager = koinInject()
+            val state by plugins.state.collectAsState()
+            (state as? org.spotube.spotube.modules.plugin.PluginManagerStates.Data)
+                ?.plugins?.firstOrNull { it.id == link.pluginId }?.name ?: link.pluginId
+        }
+        DeviceRow(
+            when {
+                !sure -> stringResource(Res.string.spottyfly_own_delete)
+                service != null -> stringResource(Res.string.spottyfly_sync_delete_confirm, service)
+                else -> stringResource(Res.string.spottyfly_own_delete_confirm)
+            },
+            null,
+        ) {
             if (sure) onDelete() else sure = true
         }
     }
@@ -465,6 +486,7 @@ internal fun SpottyFlyAddToPlaylist(onDismiss: () -> Unit, onChosen: (String) ->
                 choose(playlist.id)
             }
         }
-        account.forEach { playlist -> DeviceRow(playlist.title, cloud) { choose(playlist.id) } }
+        val synced = all.mapNotNullTo(HashSet()) { it.link?.remoteId }
+        account.filterNot { it.id in synced }.forEach { playlist -> DeviceRow(playlist.title, cloud) { choose(playlist.id) } }
     }
 }

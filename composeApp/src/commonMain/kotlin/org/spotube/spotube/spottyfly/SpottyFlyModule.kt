@@ -376,6 +376,16 @@ val spottyFlyModule = module {
     }
     single { SpottyFlyFavourites("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
     single { SpottyFlyPlaylists("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
+    single(createdAtStart = true) {
+        val scope = this
+        SpottyFlySync(
+            get(),
+            PluginSyncService(
+                get(), get(), { scope.get<org.spotube.spotube.modules.library.LibraryRepository>() }, get(),
+            ),
+            CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        ).also { it.start() }
+    }
     single {
         val collection = get<org.spotube.spotube.spottyfly.library.SpottyFlyCollection>()
         val plugins = get<org.spotube.spotube.modules.plugin.PluginManager>()

@@ -56,6 +56,14 @@ in `SpottyFlyPage.kt`, not from new ones.
 - Rows have 64 dp pictures, stations included, and their marks are icons, never text characters.
 - Controls are in the theme colour: sliders, and the chosen one of a set of buttons.
 
+## Refreshing
+
+- Every screen that shows something read from a service or the web refreshes when pulled down: Home, Library,
+  playlist, album, Liked Songs, account likes and artist pages, Search categories, radio, podcasts, audiobooks and
+  their episode or chapter pages. Screens that show only what is on the phone don't offer it.
+- A pull on anything of the account's asks the services again (`rememberSpottyFlyReread`): the copy of the library
+  kept on the phone is only read every few hours, and reloading it alone shows nothing new.
+
 ## Menus
 
 - The same thing has the same words and the same order everywhere. For a song: Play next, Add to queue, Start a radio,
@@ -105,6 +113,9 @@ in `SpottyFlyPage.kt`, not from new ones.
 
 ## Source logos
 
+- Every playlist, album, artist and audiobook carries its source's logo wherever it is shown: rows, grid tiles,
+  Home, search results and the top of its page. Free audiobooks are marked as LibriVox (our own open book).
+- Marks are icons (a pin for pinned, a heart for Liked Songs), never emoji or text characters.
 - **Every source has a logo**, built-in ones and ones added later included. Adding a source isn't finished until it
   has one.
 - The same logo is used everywhere the source appears: the Plugins page and Recommended plugins, song and list
@@ -221,7 +232,7 @@ Podcast Index takes the listener's own key: its terms forbid one built into open
   Albums, artists and others' playlists can be taken out of the account's library. Deleting and taking out are
   asked twice. Songs the service doesn't have are left out, and it says how many. Other people's playlists are
   never changed.
-- Copying a cloud playlist makes a local one that no longer syncs. Local playlists hold songs from any source and
+- Copying a cloud playlist makes a local one that doesn't sync unless it is turned on. Local playlists hold songs from any source and
   don't require downloading.
 - Songs are songs, albums are albums, playlists are playlists: a single saved song must not create a mostly empty
   album.
@@ -236,6 +247,19 @@ Podcast Index takes the listener's own key: its terms forbid one built into open
 - The row above the songs appears only while searching or selecting. Opening the search brings its box to the
   top, so that the keyboard doesn't cover what is found.
 - The library has one search term, kept while moving between Playlists, Albums, Artists, Songs and Folders.
+
+## Playlist sync
+
+- A playlist made here is "Local" with the sync button off. Turning it on makes a playlist on the service, or joins
+  one already there; one with exactly the same name is offered first ("Merge with it"). Merging keeps both lots of songs.
+- A synced one is "Cloud", listed once. The account's own playlists are "Cloud" with the button already on.
+  Followed playlists of other people have no button.
+- It goes both ways: songs added or removed, and the name. It happens after a change, on opening the playlist, on a
+  pull and on "Sync now". The order of songs isn't synced.
+- Stopping leaves both playlists as they are (for an account's own, a Local copy is made). Deleting one never deletes
+  the other: a playlist gone from the service just stops syncing.
+- Songs the service doesn't have stay in the playlist here, and the sync panel lists them.
+- One service per playlist: the one signed in to for browsing. Its plugin's name is what the screen says.
 
 ## HolyArrs copies of downloads
 

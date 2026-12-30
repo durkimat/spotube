@@ -93,10 +93,13 @@ internal fun SpottyFlyPullToRefresh(
     modifier: Modifier = Modifier,
     /** How far down the page is covered, so the hint shows below that. */
     top: Dp = 0.dp,
+    /** False where there is nothing to load again just now. */
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     var pulled by remember { mutableStateOf(0f) }
     val refresh by rememberUpdatedState(onRefresh)
+    val wanted by rememberUpdatedState(enabled)
     val threshold = with(LocalDensity.current) { 90.dp.toPx() }
     val connection = remember {
         object : NestedScrollConnection {
@@ -108,7 +111,7 @@ internal fun SpottyFlyPullToRefresh(
             }
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
+                if (!wanted || source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
                 pulled = (pulled + available.y / 2).coerceAtMost(threshold * 1.3f)
                 return Offset(0f, available.y)
             }

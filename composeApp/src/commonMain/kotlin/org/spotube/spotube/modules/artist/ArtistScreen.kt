@@ -155,6 +155,7 @@ fun ArtistScreen(
 
                 is ArtistScreenState.Loaded -> {
                     val bottomInset = org.spotube.spotube.modules.shell.LocalAppShellBottomInset.current
+                    org.spotube.spotube.spottyfly.SpottyFlyPagePull(org.spotube.spotube.spottyfly.rememberSpottyFlyReread { viewModel.refresh() }, Modifier.fillMaxSize()) {
                     LazyColumn(
                         state = listState,
                         modifier = Modifier
@@ -265,6 +266,7 @@ fun ArtistScreen(
                                     onLoadMore = { viewModel.loadMoreFeaturedPlaylists() })
                             }
                         }
+                    }
                     }
                 }
             }

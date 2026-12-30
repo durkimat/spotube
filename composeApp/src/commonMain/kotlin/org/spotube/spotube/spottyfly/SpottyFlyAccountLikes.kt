@@ -4,6 +4,12 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.foundation.layout.Box
+import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
+import androidx.compose.runtime.*
+import org.jetbrains.compose.resources.pluralStringResource
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -68,28 +74,80 @@ internal fun SpottyFlyAccountLikes(sourceId: String) {
     val downloading = marked.any { it.list == list }
     val title = accountName(sourceId)
 
+    var more by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
+    var menuFor by remember { mutableStateOf<MetadataTrack?>(null) }
+    var toRemove by remember { mutableStateOf<Int?>(null) }
+    val allProgress by downloader.progress.collectAsState()
+    val progress = allProgress[list]
+    val entries = songs.map { QueueEntry.StreamingTrack(it, "") }
+    fun play(from: Int, shuffle: Boolean = false) {
+        if (songs.isEmpty()) return
+        scope.launch { queue.load(if (shuffle) entries.shuffled() else entries, startPosition = from) }
+    }
+    if (more) SpottyFlySheet(title, { more = false }) {
+        DeviceRow(stringResource(Res.string.spottyfly_play_next), null) {
+            scope.launch { queue.addAllAfterCurrent(entries) }
+            more = false
+        }
+        DeviceRow(stringResource(Res.string.spottyfly_add_queue), null) {
+            scope.launch { entries.forEach { queue.addToQueue(it) } }
+            more = false
+        }
+        DeviceRow(stringResource(Res.string.spottyfly_add_to_playlist), null) {
+            more = false
+            adding = true
+        }
+        if (downloading) DeviceRow(stringResource(Res.string.spottyfly_download_remove), null) {
+            more = false
+            downloader.launchTurnOff(list)
+        }
+    }
+    if (adding) SpottyFlyAddSongs(songs) { adding = false }
+    menuFor?.let { track -> SpottyFlyOwnSongMenu(track, onClose = { menuFor = null }) }
+
+    SpottyFlyPagePull(rememberSpottyFlyReread {}, Modifier.fillMaxSize(), underBar = true) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 16.dp)) {
         item {
             SpottyFlyPageBar(title, solid = true, playing = false, onPlay = null)
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                SpottyFlySourceBadge(sourceId, size = 20.dp)
+                Words(
+                    stringResource(Res.string.spottyfly_cloud) + " • " +
+                        pluralStringResource(Res.plurals.spottyfly_song_count, songs.size, songs.size),
+                    13, color = colors.muted,
+                )
+            }
             Words(
-                stringResource(Res.string.spottyfly_account_likes_about), 13, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                stringResource(Res.string.spottyfly_account_likes_about), 13, Modifier.padding(horizontal = 16.dp),
                 color = colors.muted, lines = 4,
             )
-            if (sourceId.isBlank()) DeviceRow(
-                stringResource(if (downloading) Res.string.spottyfly_account_likes_stop else Res.string.spottyfly_download_all),
-                null, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            ) {
-                if (downloading) downloader.launchTurnOff(list)
-                else scope.launch { downloader.turnOn(list, songs, title) }
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                SpottyFlyListRow(
+                    finding = false, onFind = null, onMore = { more = true }, playing = false,
+                    onShuffle = { play(0, shuffle = true) }, onPlay = { play(0) },
+                ) {
+                    // All the accounts' likes can be kept on the phone; one service's can't be alone.
+                    if (sourceId.isBlank()) ListDownloadButton(
+                        progress = progress.takeIf { downloading },
+                        tracks = songs,
+                        enabled = downloading || songs.isNotEmpty(),
+                        downloading = downloading,
+                        onRetry = { scope.launch { downloader.retryFailed() } },
+                    ) {
+                        if (downloading) downloader.launchTurnOff(list)
+                        else scope.launch { downloader.turnOn(list, songs, title) }
+                    }
+                }
             }
         }
         itemsIndexed(songs, key = { _, track -> track.id }) { index, track ->
             Row(
-                Modifier.fillMaxWidth().clickable {
-                    scope.launch {
-                        queue.load(songs.map { QueueEntry.StreamingTrack(it, "") }, startPosition = index)
-                    }
-                }.padding(horizontal = 16.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().combinedClickable(onClick = { play(index) }, onLongClick = { menuFor = track })
+                    .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -105,8 +163,13 @@ internal fun SpottyFlyAccountLikes(sourceId: String) {
                 SpottyFlyLikeButton(liked, enabled = true, stringResource(Res.string.spottyfly_add_favourite)) {
                     scope.launch { if (liked) favourites.remove(listOf(track.id)) else favourites.add(listOf(track)) }
                 }
+                RoundButton(
+                    SpottyFlyIcons.More, stringResource(Res.string.spottyfly_menu), size = 36.dp, iconSize = 20.dp,
+                    tint = colors.muted,
+                ) { menuFor = track }
             }
         }
+    }
     }
 }
 

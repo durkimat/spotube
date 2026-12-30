@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.core.ui.theming.AppIcon
 import org.spotube.spotube.modules.home.HomeScreenRepository
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
@@ -125,7 +126,8 @@ internal fun SpottyFlyHome(viewModel: HomeScreenViewModel = koinViewModel()) {
 
     Box(Modifier.fillMaxSize()) {
         SpottyFlyPullToRefresh(
-            { pulls++; viewModel.refresh() },
+            // The shortcuts come from the library kept on the phone, so the services are asked first.
+            rememberSpottyFlyReread { pulls++; viewModel.refresh() },
             Modifier.fillMaxSize().background(MillenniumTheme.colors.background),
             top = top,
         ) {
@@ -232,7 +234,8 @@ private fun Tiles(tiles: List<Triple<String, String?, Routes>>, navigation: Navi
                     ) {
                         if (route == Routes.SavedTracks) LikedCover(Modifier.size(56.dp), 0)
                         else Cover(image, Modifier.size(56.dp), RoundedCornerShape(0.dp))
-                        Words(title, 12, Modifier.padding(horizontal = 8.dp), FontWeight.Bold, lines = 2)
+                        Words(title, 12, Modifier.weight(1f).padding(horizontal = 8.dp), FontWeight.Bold, lines = 2)
+                        spottyFlyItemFor(route, title, image)?.let { SpottyFlyItemBadge(it, Modifier.padding(end = 6.dp)) }
                     }
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -273,10 +276,13 @@ private fun Recents(items: List<SpottyFlyItem>, navigation: NavigationCommands) 
                     if (item.kind == SpottyFlyItemKind.Liked) LikedCover(Modifier.size(112.dp))
                     else Cover(item.image, Modifier.size(112.dp))
                     // Older history may still carry the standard app's name for it.
-                    Words(
-                        if (item.kind == SpottyFlyItemKind.Liked) stringResource(Res.string.spottyfly_liked_songs) else item.title,
-                        12, weight = FontWeight.Bold, lines = 2,
-                    )
+                    Row {
+                        SpottyFlyItemBadge(item, Modifier.padding(top = 2.dp, end = 4.dp))
+                        Words(
+                            if (item.kind == SpottyFlyItemKind.Liked) stringResource(Res.string.spottyfly_liked_songs) else item.title,
+                            12, weight = FontWeight.Bold, lines = 2,
+                        )
+                    }
                 }
             }
         }
@@ -296,7 +302,7 @@ internal fun LikedCover(modifier: Modifier = Modifier, corner: Int = 4) {
             .background(Brush.linearGradient(listOf(Color(0xFF4B1FD1), Color(0xFF8E9BE8), Color(0xFFBFE8D9)))),
         contentAlignment = Alignment.Center,
     ) {
-        Words("\u2665\uFE0E", 20, color = Color.White)
+        AppIcon(SpottyFlyIcons.Liked, null, Modifier.fillMaxSize(0.4f), tint = Color.White)
     }
 }
 
@@ -327,10 +333,12 @@ internal fun Shelf(title: String, items: List<MetadataBrowseItem>) {
                     is MetadataBrowseItem.Artist -> Tile(
                         item.data.thumbnails.firstOrNull()?.url, item.data.name,
                         stringResource(Res.string.spottyfly_type_artist), round = true,
+                        source = spottyFlyListSource(item.data.id),
                     ) { navigation.navigateTo(Routes.Artist(item.data.id)) }
                     is MetadataBrowseItem.Track -> Tile(
                         item.data.album?.thumbnails?.firstOrNull()?.url, item.data.title,
                         item.data.artists.joinToString { it.name },
+                        source = songSource(item.data),
                     ) {
                         scope.launch {
                             queue.load(
@@ -353,14 +361,21 @@ internal fun Shelf(title: String, items: List<MetadataBrowseItem>) {
 
 @Composable
 private fun Tile(
-    image: String?, title: String, subtitle: String, round: Boolean = false, onHold: SpottyFlyItem? = null, onClick: () -> Unit,
+    image: String?, title: String, subtitle: String, round: Boolean = false, onHold: SpottyFlyItem? = null,
+    /** Whose mark a tile with no menu of its own carries. */
+    source: String = "",
+    onClick: () -> Unit,
 ) {
     val ui = LocalSpottyFly.current
     Column(
         Modifier.width(148.dp).combinedClickable(onClick = onClick, onLongClick = { if (onHold != null) ui?.menuItem = onHold }), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Cover(image, Modifier.size(148.dp), if (round) CircleShape else RoundedCornerShape(4.dp))
         Words(title, 13, weight = FontWeight.Bold)
-        if (subtitle.isNotBlank()) Words(subtitle, 12, color = MillenniumTheme.colors.muted, lines = 2)
+        if (subtitle.isNotBlank()) Row {
+            if (onHold != null) SpottyFlyItemBadge(onHold, Modifier.padding(top = 2.dp, end = 4.dp))
+            else SpottyFlySourceBadge(source, Modifier.padding(top = 2.dp, end = 4.dp), 12.dp)
+            Words(subtitle, 12, color = MillenniumTheme.colors.muted, lines = 2)
+        }
     }
 }
 

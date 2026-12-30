@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.runtime.rememberCoroutineScope
+import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -67,6 +69,17 @@ internal fun rememberAdder(): (String, List<OwnSong>, suspend () -> Unit) -> Uni
                 }
             }
         }
+    }
+}
+
+/** The sheet for adding [songs] to a playlist. */
+@Composable
+internal fun SpottyFlyAddSongs(songs: List<MetadataTrack>, onDismiss: () -> Unit) {
+    val adder = rememberAdder()
+    val sourceOf: SpottyFlySourceOf = koinInject()
+    val scope = rememberCoroutineScope()
+    SpottyFlyAddToPlaylist(onDismiss = onDismiss) { target ->
+        scope.launch { adder(target, songs.map { OwnSong(it, sourceOf(it.id)) }) {} }
     }
 }
 

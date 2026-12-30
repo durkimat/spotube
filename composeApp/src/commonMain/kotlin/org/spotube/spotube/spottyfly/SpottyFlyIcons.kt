@@ -56,6 +56,12 @@ internal object SpottyFlyIcons {
         "M14.5 16.5 A7 7 0 0 1 7.5 7 A7.5 7.5 0 1 0 17 18.5 A7 7 0 0 1 14.5 16.5 Z M11.5 8.5 H14.5 L11.5 12 H14.5 M16 2.5 H21.5 L16 8.5 H21.5",
         width = 1.8f,
     )
+    val Book = icon("book", "M3 5 C6 4 9.5 4.5 12 6.5 C14.5 4.5 18 4 21 5 V19 C18 18 14.5 18.5 12 20.5 C9.5 18.5 6 18 3 19 Z M12 6.5 V20.5", width = 1.8f)
+    val Sync = icon(
+        "sync", "M19.5 10 C18.5 6.5 15.5 4.5 12 4.5 C9.5 4.5 7.3 5.7 6 7.5 M5.5 3.5 V8 H10 " +
+            "M4.5 14 C5.5 17.5 8.5 19.5 12 19.5 C14.5 19.5 16.7 18.3 18 16.5 M18.5 20.5 V16 H14",
+    )
+    val Pin = icon("pin", "M8 3 H16 M9.5 3 V10 L6.5 14 H17.5 L14.5 10 V3 M12 14 V21")
     val Info = icon("info", "M12 3 a9 9 0 1 0 0.01 0 Z M12 11 V16.5 M12 7.6 h0.01", width = 1.8f)
     val Clock = icon("clock", "M12 3 a9 9 0 1 0 0.01 0 Z M12 7.5 V12 L15.5 14", width = 1.8f)
     val Moon = icon("moon", "M20 14.5 A8 8 0 0 1 9.5 4 A8 8 0 1 0 20 14.5 Z", width = 1.8f)

@@ -18,6 +18,8 @@
 package org.spotube.spotube.core.ui.component
 
 
+import org.spotube.spotube.spottyfly.rememberSpottyFlyReread
+import org.spotube.spotube.spottyfly.SpottyFlyPagePull
 import dev.chrisbanes.haze.rememberHazeState
 import dev.chrisbanes.haze.hazeSource
 import org.spotube.spotube.spottyfly.GlassArea
@@ -168,6 +170,10 @@ fun CollectionView(
                 onRetry = onRetry ?: {},
                 modifier = Modifier.fillMaxSize())
         } else {
+            // The page reads the library kept on the phone, so the services are asked first.
+            val reread = rememberSpottyFlyReread { onRetry?.invoke() }
+            androidx.compose.runtime.CompositionLocalProvider(org.spotube.spotube.spottyfly.LocalSpottyFlyReload provides reread) {
+            SpottyFlyPagePull(reread, Modifier.fillMaxSize(), underBar = true) {
             TrackList(
                 modifier = Modifier.fillMaxSize().then(if (glassOn(GlassArea.TopBar)) Modifier.hazeSource(behindBar) else Modifier),
                 state = listState,
@@ -253,6 +259,8 @@ fun CollectionView(
                 isInJam = isInJam,
                 isJamGuest = isJamGuest,
                 trackOptionsState = trackOptionsState)
+            }
+            }
         }
 
         if (spottyFly) SpottyFlyPageBar(

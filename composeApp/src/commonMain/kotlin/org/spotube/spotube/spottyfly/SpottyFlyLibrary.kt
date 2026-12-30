@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.core.ui.theming.AppIcon
+import androidx.compose.ui.unit.Dp
 import org.jetbrains.compose.resources.pluralStringResource
 import org.spotube.spotube.modules.saved_tracks.SavedTracksRepository
 import org.spotube.spotube.modules.downloads.DownloadStatus
@@ -277,7 +279,12 @@ internal fun SpottyFlyLibrary(libraryState: LibraryState = koinInject()) {
         val check = rememberSpottyFlyCheck()
         CompositionLocalProvider(
             LocalAsList provides (where == SpottyFlyWhere.Missing || where == SpottyFlyWhere.Requested),
-            LocalPull provides check.takeIf { where == SpottyFlyWhere.Downloaded },
+            LocalPull provides when (where) {
+                SpottyFlyWhere.Downloaded -> check
+                // The phone's own files are looked for again, not the services asked.
+                SpottyFlyWhere.Phone -> libraryState::refreshLocalTracks
+                else -> null
+            },
         ) {
         if (where == SpottyFlyWhere.HolyArrs) HolyArrsRows(navigation, what, query)
         else if (where == SpottyFlyWhere.Requested) RequestedRows(navigation, requested, query, holyArrs)
@@ -435,10 +442,14 @@ private fun ColumnScope.Playlists(
     val yours = stringResource(Res.string.spottyfly_yours)
     val made by own.playlists.collectAsState()
     val searched = data?.query.orEmpty()
+    // A synced playlist is one here and one on its service: listed once, as a Cloud one.
+    val synced = made.mapNotNullTo(HashSet()) { it.link?.remoteId }
     val ownRows = made.filter { it.name.contains(searched, ignoreCase = true) }.map { list ->
         LibraryRow(
-            list.id, ownCover(own, list), list.name, "$playlist • $yours", false, Routes.Playlist(list.id),
-            item(SpottyFlyItemKind.Playlist, list.id, list.name, ownCover(own, list)), source = OWN_SOURCE_ID,
+            list.id, ownCover(own, list), list.name, "$playlist • " + if (list.link == null) yours else cloud,
+            false, Routes.Playlist(list.id),
+            item(SpottyFlyItemKind.Playlist, list.id, list.name, ownCover(own, list)),
+            source = list.link?.pluginId ?: OWN_SOURCE_ID,
             state = states[SpottyFlyListId(SpottyFlyListKind.Playlist, list.id)],
         )
     }
@@ -446,7 +457,8 @@ private fun ColumnScope.Playlists(
     fun holder(id: String): String =
         library?.sources?.firstOrNull { source -> source.playlists.any { it.playlist.id == id } }?.sourceId
             ?: catalogue?.pluginId.orEmpty()
-    val rows = data?.items.orEmpty().map { entry ->
+    val rows = data?.items.orEmpty()
+        .filterNot { it is LibraryPlaylistEntry.Online && it.id in synced }.map { entry ->
         when (entry) {
             is LibraryPlaylistEntry.Online -> LibraryRow(
                 entry.id, entry.playlist.thumbnails.firstOrNull()?.url, entry.title,
@@ -459,7 +471,7 @@ private fun ColumnScope.Playlists(
             )
             is LibraryPlaylistEntry.Local -> LibraryRow(
                 entry.id, null, entry.title, "$playlist • $onDevice", false, Routes.LocalPlaylist(entry.id),
-                item(SpottyFlyItemKind.LocalPlaylist, entry.id, entry.title, null), source = OWN_SOURCE_ID,
+                item(SpottyFlyItemKind.LocalPlaylist, entry.id, entry.title, null), source = PHONE_SOURCE_ID,
             )
         }
     }
@@ -478,8 +490,8 @@ private fun ColumnScope.Playlists(
     val everything = if (data != null && !searching) listOf(liked) + ownRows + accounts + rows else ownRows + rows
     val all = everything.filter {
         when (where) {
-            SpottyFlyWhere.Yours -> it.source == OWN_SOURCE_ID
-            SpottyFlyWhere.Cloud -> it.source != OWN_SOURCE_ID
+            SpottyFlyWhere.Yours -> it.source == OWN_SOURCE_ID || it.source == PHONE_SOURCE_ID
+            SpottyFlyWhere.Cloud -> it.source != OWN_SOURCE_ID && it.source != PHONE_SOURCE_ID
             else -> true
         }
     }
@@ -540,13 +552,28 @@ private fun ColumnScope.DownloadedRows(
         return
     }
     val states = spottyFlyListStates(retryable = where == SpottyFlyWhere.Missing)
+    val collection: SpottyFlyCollection = koinInject()
+    val library by collection.library.collectAsState()
+    val cloud = stringResource(Res.string.spottyfly_cloud)
+    val local = stringResource(Res.string.spottyfly_yours)
+    val ownStore: SpottyFlyPlaylists = koinInject()
+    val ownLists by ownStore.playlists.collectAsState()
     val short = missing.lists.mapTo(HashSet()) { it.list.kind.name + it.list.id }
     val rows = lists.filter { wanted(it.kind) && it.title.contains(query, ignoreCase = true) }
         .filter { where != SpottyFlyWhere.Missing || it.key in short }
         .map { list ->
             val state = states.entries.firstOrNull { it.key.kind.name + it.key.id == list.key }?.value
+            // Marked as in the other views: a downloaded list is the same list, not a copy of it.
+            val id = list.item.id
+            val mine = isOwnPlaylist(id) || id == SAVED_TRACKS_COLLECTION_ID || id == "saved_tracks"
+            val linked = ownLists.firstOrNull { it.id == id }?.link?.pluginId
+            val source = if (mine) linked ?: OWN_SOURCE_ID else library?.holderOfList(id)
+                ?: library?.sources?.firstOrNull { held -> held.playlists.any { it.playlist.id == id } }?.sourceId
+            val kept = if (mine && linked == null) local else cloud.takeIf { source != null || id == ACCOUNT_LIKES_ID }
             LibraryRow(
-                list.key, list.image, list.title, state?.summary ?: list.subtitle, false, list.route, list.item,
+                list.key, list.image, list.title,
+                state?.summary ?: listOfNotNull(kept, list.subtitle).joinToString(" • "), false, list.route, list.item,
+                source = source.orEmpty(),
                 state = state,
                 play = if (where == SpottyFlyWhere.Missing) ({ opened = list.key }) else null,
             )
@@ -667,6 +694,7 @@ private fun ColumnScope.Artists(
                 LibraryRow(
                     id, image, name, pluralStringResource(Res.plurals.spottyfly_song_count, songs.size, songs.size), true,
                     Routes.Artist(id), item(SpottyFlyItemKind.Artist, id, name, image),
+                    source = library?.holderOfList(id).orEmpty(),
                 )
             }
     } else entries.mapNotNull { entry ->
@@ -720,7 +748,9 @@ private fun ColumnScope.Songs(
     val downloaded by produceState(emptyList<MetadataTrack>(), known) {
         value = known.filter { files.find(it.id, it) != null }.asReversed()
     }
-    val liked by produceState(emptyList<MetadataTrack>()) {
+    // Read again when the library is, so that a pull shows what has changed.
+    val synced by koinInject<SpottyFlyCollection>().library.collectAsState()
+    val liked by produceState(emptyList<MetadataTrack>(), synced) {
         value = try {
             likes.accountLikes()
         } catch (e: CancellationException) {
@@ -1012,8 +1042,13 @@ private fun Entries(
         row.menu?.let { return it() }
         if (row.folder != null) ui?.menuFolder = row.folder else ui?.menuItem = row.item
     }
-    fun subtitle(row: LibraryRow) =
-        if (row.item?.key in arrangement.pins) "\uD83D\uDCCC ${row.subtitle}" else row.subtitle
+    fun subtitle(row: LibraryRow) = row.subtitle
+    @Composable
+    fun Pinned(row: LibraryRow, size: Dp) {
+        if (row.item?.key in arrangement.pins) AppIcon(
+            SpottyFlyIcons.Pin, null, Modifier.padding(end = 4.dp).size(size), tint = MillenniumTheme.colors.accent,
+        )
+    }
     @Composable
     fun Art(row: LibraryRow, modifier: Modifier) {
         if (row.folder != null) Cover(null, modifier)
@@ -1052,6 +1087,7 @@ private fun Entries(
                     Art(row, Modifier.fillMaxWidth().aspectRatio(1f))
                     Words(row.title, 13, weight = FontWeight.Medium, lines = 2)
                     if (subtitle(row).isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Pinned(row, 12.dp)
                         SpottyFlySourceBadge(row.source, Modifier.padding(end = 4.dp), 12.dp)
                         Words(subtitle(row), 11, color = MillenniumTheme.colors.muted, lines = 2)
                     }
@@ -1076,6 +1112,7 @@ private fun Entries(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Words(row.title, 16, weight = FontWeight.Medium)
                         if (subtitle(row).isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Pinned(row, 14.dp)
                             SpottyFlySourceBadge(row.source, Modifier.padding(end = 4.dp))
                             Words(subtitle(row), 13, color = MillenniumTheme.colors.muted)
                         }
