@@ -20,7 +20,6 @@ import compose.icons.feathericons.ChevronDown
 import compose.icons.feathericons.ChevronUp
 import org.spotube.spotube.core.ui.theming.AppIcon
 import org.jetbrains.compose.resources.StringResource
-import org.spotube.spotube.modules.settings.components.TextInputSettingCard
 import org.spotube.spotube.core.ui.theming.AppTheme
 import com.composeunstyled.Text
 import androidx.compose.foundation.layout.Column
@@ -105,21 +104,22 @@ internal fun LazyListScope.spottyFlyPlaybackSection() {
 internal fun SpottyFlyAssistantFields(prefs: SpottyFlyPrefs = koinInject()) {
     val server by prefs.musicAssistant.collectAsState()
     Column {
-        TextInputSettingCard(
+        SpottyFlyEntry(
             title = stringResource(Res.string.spottyfly_assistant_address),
-            subtitle = server.first.ifBlank { stringResource(Res.string.spottyfly_assistant_address_help) },
+            help = stringResource(Res.string.spottyfly_assistant_address_help),
             value = server.first,
-            onValueSaved = { prefs.setMusicAssistant(it, prefs.musicAssistant.value.second) },
+            onChange = { prefs.setMusicAssistant(it, prefs.musicAssistant.value.second) },
             placeholder = "192.168.1.10",
         )
-        TextInputSettingCard(
+        SpottyFlyEntry(
             title = stringResource(Res.string.spottyfly_assistant_token),
-            subtitle = stringResource(
+            help = stringResource(
                 if (server.second.isBlank()) Res.string.spottyfly_assistant_token_help
                 else Res.string.spottyfly_assistant_token_saved
             ),
             value = server.second,
-            onValueSaved = { prefs.setMusicAssistant(prefs.musicAssistant.value.first, it) },
+            onChange = { prefs.setMusicAssistant(prefs.musicAssistant.value.first, it) },
+            secret = true,
         )
     }
 }

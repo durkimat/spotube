@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.openUrlInBrowser
 import org.spotube.spotube.modules.settings.components.SwitchSettingCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,7 +30,6 @@ import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbum
 import org.spotube.spotube.core.ui.theming.AppTheme
 import org.spotube.spotube.modules.plugin.components.PluginCallout
 import org.spotube.spotube.modules.plugin.components.PluginPanel
-import org.spotube.spotube.modules.settings.components.TextInputSettingCard
 import spotube.composeapp.generated.resources.*
 
 /** Where HolyArrs is and the key to it, for its page among the plugins. */
@@ -55,19 +55,19 @@ internal fun SpottyFlyHolyArrsFields(holyArrs: SpottyFlyHolyArrs = koinInject())
     if (said != null) PluginCallout(said, isWarning = result == HolyCheck.Refused || result == HolyCheck.CannotSave)
 
     PluginPanel {
-        TextInputSettingCard(
+        SpottyFlyEntry(
             title = stringResource(Res.string.spottyfly_holyarrs_address),
-            subtitle = server.ifBlank { stringResource(Res.string.spottyfly_holyarrs_address_help) },
+            help = stringResource(Res.string.spottyfly_holyarrs_address_help),
             value = server,
-            onValueSaved = {
+            onChange = {
                 server = it
                 result = null
             },
             placeholder = "192.168.1.10:6262",
         )
-        TextInputSettingCard(
+        SpottyFlyEntry(
             title = stringResource(Res.string.spottyfly_holyarrs_key),
-            subtitle = stringResource(
+            help = stringResource(
                 when {
                     key.isNotBlank() -> Res.string.spottyfly_holyarrs_key_entered
                     account.apiKey.isNotBlank() -> Res.string.spottyfly_holyarrs_key_saved
@@ -75,10 +75,11 @@ internal fun SpottyFlyHolyArrsFields(holyArrs: SpottyFlyHolyArrs = koinInject())
                 }
             ),
             value = key,
-            onValueSaved = {
+            onChange = {
                 key = it
                 result = null
             },
+            secret = true,
         )
         MillenniumButton(
             onClick = {
@@ -173,6 +174,7 @@ private fun SpottyFlyTailnetFields(holyArrs: SpottyFlyHolyArrs, tailnet: SpottyF
     var result by remember { mutableStateOf<TailnetCheck?>(null) }
     // Held only until it has been used.
     var key by remember { mutableStateOf("") }
+    var how by remember { mutableStateOf(false) }
 
     when (result) {
         TailnetCheck.ApiKey -> PluginCallout(stringResource(Res.string.spottyfly_tailnet_api_key), isWarning = true)
@@ -186,17 +188,16 @@ private fun SpottyFlyTailnetFields(holyArrs: SpottyFlyHolyArrs, tailnet: SpottyF
         ))
     }
     PluginPanel {
-        if (!joined) TextInputSettingCard(
+        if (!joined) SpottyFlyEntry(
             title = stringResource(Res.string.spottyfly_tailnet_key),
-            subtitle = stringResource(
-                if (key.isBlank()) Res.string.spottyfly_tailnet_key_help else Res.string.spottyfly_tailnet_key_entered,
-            ),
+            help = stringResource(Res.string.spottyfly_tailnet_key_help),
             value = key,
-            onValueSaved = {
+            onChange = {
                 key = it
                 result = null
             },
             placeholder = "tskey-auth-…",
+            secret = true,
         )
         MillenniumButton(
             onClick = {
@@ -222,7 +223,32 @@ private fun SpottyFlyTailnetFields(holyArrs: SpottyFlyHolyArrs, tailnet: SpottyF
             Text(stringResource(if (joined) Res.string.spottyfly_tailnet_leave else Res.string.spottyfly_tailnet_join))
         }
     }
+    if (!joined) MillenniumButton(
+        onClick = { how = true },
+        style = MillenniumButtonStyle.Secondary,
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(stringResource(Res.string.spottyfly_tailnet_how)) }
+    if (how) SpottyFlySheet(stringResource(Res.string.spottyfly_tailnet_how), { how = false }) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Steps(
+                stringResource(Res.string.spottyfly_tailnet_how_title),
+                listOf(
+                    stringResource(Res.string.spottyfly_tailnet_how_1),
+                    stringResource(Res.string.spottyfly_tailnet_how_2),
+                    stringResource(Res.string.spottyfly_tailnet_how_3),
+                    stringResource(Res.string.spottyfly_tailnet_how_4),
+                ),
+                stringResource(Res.string.spottyfly_tailnet_how_note),
+            )
+            MillenniumButton(
+                onClick = { openUrlInBrowser(TAILSCALE_KEYS_PAGE) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(Res.string.spottyfly_tailnet_how_open)) }
+        }
+    }
 }
+
+private const val TAILSCALE_KEYS_PAGE = "https://login.tailscale.com/admin/settings/keys"
 
 private const val SHOWN = 100
 

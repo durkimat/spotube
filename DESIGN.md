@@ -15,6 +15,16 @@ replace the old line.
 - For anything new that the listener will see, propose it (a mock-up or a few options) and let the owner choose.
 - Say what was checked and what wasn't. The owner tests on their own Android phone and reports back.
 
+## Checking a screen
+
+Do this for every new or changed screen, menu, sheet or field, before saying it is done:
+
+1. Read the rules in this file that touch it, and check each one.
+2. Look at it on a narrow phone, in dark and light, as someone who has never seen it: is it plain what can be tapped
+   and where to type?
+3. Compare it with the nearest existing screen that does the same job.
+4. Say what was looked at and what wasn't.
+
 ## Look and feel
 
 - **One visual language.** New UI follows what is already there: same menus, sheets, chips, bars and spacing. A
@@ -36,6 +46,9 @@ replace the old line.
 - Errors are calm, in place and say what is wrong. Don't throw a raw error across the middle of the screen.
 - Progress that needs no input closes itself (for example the connecting message).
 - A control that looks connected to something responds to a tap on any part of it.
+- Something to type into looks like a box before it is touched (`SpottyFlyEntry` on a service's page), never a row
+  of text that turns into one when tapped. Keys and passwords are hidden as they are typed. A key that has to be
+  fetched from a website comes with the steps and a button that opens the page.
 - Short choices are picked, not typed (the sleep timer is a scrolling wheel in 5 minute steps up to 120).
 - A liked song is a heart. No unexplained symbols such as a bare "+".
 - All words come from string resources (ours are in `spottyfly_strings.xml`), in plain English. Default country: UK.
@@ -319,6 +332,10 @@ Podcast Index takes the listener's own key: its terms forbid one built into open
 - A list page's play button plays, pauses and resumes what it started. A request to play from anywhere else
   may resume, but never pauses.
 - A new song choice must replace the old one, and the screen must never claim to play something it isn't.
+- On AirPlay the old song plays on until the new one is ready, rather than leaving a silence; the new one shows as
+  loading meanwhile. If it can't be played, the queue goes back to the song still playing and a line says so.
+- A speaker that has dropped out is connected to again by pressing play, and the song goes on from where it was:
+  there's no need to disconnect and choose it again.
 - Cast to AirPlay, DLNA, Google Cast and Music Assistant. Ask each device what formats it takes, transcode where
   needed, start at the best quality and step down quietly on errors.
 - Phone volume buttons control the speaker, with fine steps at low volume and a quiet start.

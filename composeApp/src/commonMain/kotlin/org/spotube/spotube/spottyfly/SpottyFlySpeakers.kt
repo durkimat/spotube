@@ -12,6 +12,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,6 +65,9 @@ interface SpottyFlyPhonePlayer {
 
     /** Moves the queue on, or back. */
     suspend fun skip(forward: Boolean) {}
+
+    /** Makes the queued song known as [key] the current one again, without playing it here. */
+    suspend fun returnTo(key: Any): Boolean = false
 }
 
 /**
@@ -92,6 +98,16 @@ class SpottyFlySpeakers(
     private var rest: Job? = null
     private var follow: Job? = null
     private var poll: Job? = null
+
+    /** The song on the speaker, as [SpottyFlyPhonePlayer.current] tells them apart. */
+    private var heard: Any? = null
+    /** Set when the queue was put back to [heard]: that change isn't a song to send. */
+    private var returned: Any? = null
+
+    private val kept_ = MutableSharedFlow<String>(extraBufferCapacity = 1)
+
+    /** The title of a song that couldn't be played, where the one before has carried on. */
+    val kept: SharedFlow<String> = kept_.asSharedFlow()
 
     suspend fun refresh() {
         publish()
@@ -242,7 +258,11 @@ class SpottyFlySpeakers(
         }
     }
 
-    suspend fun playPause() = onActive { if (isDirect(it)) direct!!.playPause() else assistant.playPause(it) }
+    suspend fun playPause() = onActive {
+        // A press is another go, whatever went wrong before it.
+        state_.update { state -> state.copy(castFailed = false) }
+        if (isDirect(it)) direct!!.playPause() else assistant.playPause(it)
+    }
     suspend fun next() = onActive { if (isDirect(it)) phone.skip(true) else assistant.next(it) }
     suspend fun previous() = onActive { if (isDirect(it)) phone.skip(false) else assistant.previous(it) }
 
@@ -286,7 +306,8 @@ class SpottyFlySpeakers(
             phone.pause()
             when {
                 changed -> {
-                    send(speaker)
+                    if (song == returned) return@collect
+                    if (send(speaker)) chosen = heard
                     sent = TimeSource.Monotonic.markNow()
                 }
                 // A slow song may start on the phone well after it was sent; that isn't a button press.
@@ -299,20 +320,41 @@ class SpottyFlySpeakers(
         }
     }
 
-    /** Sends what is queued, the first song starting [from] milliseconds in. */
-    private suspend fun send(speaker: String, from: Long = 0) = sending.withLock {
+    /**
+     * Sends what is queued, the first song starting [from] milliseconds in. True if it couldn't be
+     * played and the queue has been put back to the song still playing.
+     */
+    private suspend fun send(speaker: String, from: Long = 0): Boolean = sending.withLock {
+        var back = false
         rest?.cancel()
         var songs = phone.upcoming().take(MAX_SONGS)
         // A live station has no place to start from, and a song the phone hasn't loaded keeps its own.
         val first = songs.firstOrNull()
         if (from > 0 && first != null && !first.live) songs = listOf(first.copy(startMs = from)) + songs.drop(1)
-        if (songs.isEmpty()) return@withLock
+        if (songs.isEmpty()) return@withLock false
+        val key = phone.current.first().first
         state_.update { it.copy(busy = true, missing = 0, castFailed = false) }
         if (isDirect(speaker)) {
             try {
                 // One song at a time: the phone's queue says what comes next.
+                var played = false
                 val sent = casting {
-                    if (!direct!!.play(speaker, songs.first())) state_.update { it.copy(castFailed = true) }
+                    played = direct!!.play(speaker, songs.first())
+                    if (!played) state_.update { it.copy(castFailed = true) }
+                }
+                if (played) {
+                    heard = key
+                    returned = null
+                } else if (direct!!.carriedOn) {
+                    // The screen mustn't name a song while the one before it is what is heard.
+                    val before = heard
+                    if (before != null && before != key && phone.returnTo(before)) {
+                        returned = before
+                        back = true
+                        kept_.tryEmit(songs.first().title)
+                    } else if (before != key) {
+                        direct.abandon()
+                    }
                 }
                 val next = songs.getOrNull(1)
                 if (sent && next != null) scope.launch {
@@ -330,7 +372,7 @@ class SpottyFlySpeakers(
                 state_.update { it.copy(busy = false) }
                 publish()
             }
-            return@withLock
+            return@withLock back
         }
         try {
             attempt {
@@ -362,6 +404,7 @@ class SpottyFlySpeakers(
             state_.update { it.copy(busy = false) }
         }
         refresh()
+        false
     }
 
     private suspend fun seekTo(speaker: String, positionMs: Long) = try {

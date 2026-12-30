@@ -439,6 +439,136 @@ class SpottyFlyCastTest {
         }
     }
 
+    /** Plays the song before until the next is ready, as AirPlay does. */
+    private class HandingOver(private val fake: FakeRenderer = FakeRenderer()) : SpottyFlyRenderer by fake {
+        override val handsOver = true
+        var refuses = false
+        override suspend fun load(url: String, contentType: String, title: String, artist: String, artwork: String?) {
+            check(!refuses) { "No" }
+            fake.load(url, contentType, title, artist, artwork)
+        }
+        val loaded get() = fake.loaded
+        val stopped get() = fake.stopped
+        var now by fake::now
+    }
+
+    private fun platform(renderer: SpottyFlyRenderer) = object : SpottyFlyCastPlatform {
+        override val finders = listOf(object : SpottyFlyReceiverFinder {
+            override val prefix = "fake:"
+            override suspend fun find() = emptyList<SpottyFlyReceiver>()
+            override suspend fun open(id: String) = renderer
+        })
+        override fun keepAwake(on: Boolean) = Unit
+    }
+
+    @Test
+    fun `the old song plays on until the new one is ready, and carries on if it can't be had`() = server { base, _ ->
+        val renderer = HandingOver()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val direct = SpottyFlyDirectSpeakers(platform(renderer), SpottyFlyCastRelay(client), scope, pollMillis = 10)
+        val song = SpottyFlySong("One", listOf("Band"), null, source = "$base/stream/a")
+        try {
+            assertTrue(direct.play("fake:air", song))
+            assertTrue(direct.play("fake:air", song.copy(title = "Two")))
+            assertFalse(renderer.stopped, "the speaker isn't silenced between songs")
+
+            // No such song: the one playing is left alone.
+            assertFalse(direct.play("fake:air", song.copy(title = "Three", source = "$base/nothing")))
+            assertTrue(direct.carriedOn)
+            assertFalse(renderer.stopped)
+            withTimeout(3_000) { while (direct.playback.value?.playing != true) delay(10) }
+
+            // Nor one that the speaker won't open.
+            renderer.refuses = true
+            assertTrue(runCatching { direct.play("fake:air", song.copy(title = "Four")) }.isFailure)
+            assertTrue(direct.carriedOn)
+            direct.playPause()
+            assertEquals(SpottyFlyReceiverState.Paused, renderer.now)
+
+            direct.abandon()
+            assertTrue(renderer.stopped)
+            assertFalse(direct.playback.value!!.playing)
+        } finally {
+            direct.stop()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `a song that can't be cast puts the queue back to the one still playing`() = server { base, _ ->
+        val renderer = HandingOver()
+        val songs = mapOf(
+            "One" to SpottyFlySong("One", listOf("Band"), null, source = "$base/stream/a"),
+            "Two" to SpottyFlySong("Two", listOf("Band"), null, source = "$base/nothing"),
+        )
+        val returns = mutableListOf<Any>()
+        val phone = object : SpottyFlyPhonePlayer {
+            override val current = MutableStateFlow<Pair<Any?, Boolean>>("One" to false)
+            override fun upcoming() = listOf(songs.getValue(current.value.first as String))
+            override suspend fun pause() = Unit
+            override suspend fun returnTo(key: Any): Boolean {
+                returns += key
+                current.value = key to false
+                return true
+            }
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val direct = SpottyFlyDirectSpeakers(platform(renderer), SpottyFlyCastRelay(client), scope, pollMillis = 10)
+        val speakers = SpottyFlySpeakers(
+            SpottyFlyMusicAssistant(client) { "" to "" }, phone, scope, settleMillis = 10,
+            direct = direct, assistantReady = { false },
+        )
+        val told = mutableListOf<String>()
+        val listening = scope.launch { speakers.kept.collect { told += it } }
+        try {
+            speakers.playOn("fake:air")
+            delay(100)
+            phone.current.value = "Two" to false
+            withTimeout(3_000) { while (told.isEmpty()) delay(10) }
+            delay(100)
+            assertEquals(listOf<Any>("One"), returns)
+            assertEquals(listOf("Two"), told)
+            // Going back isn't a new choice: the song isn't sent again.
+            assertEquals(1, renderer.loaded.size)
+            assertFalse(renderer.stopped)
+        } finally {
+            listening.cancel()
+            direct.stop()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `play after a speaker has dropped out connects again and takes the song up where it was`() = server { base, _ ->
+        val opened = mutableListOf<FakeRenderer>()
+        val platform = object : SpottyFlyCastPlatform {
+            override val finders = listOf(object : SpottyFlyReceiverFinder {
+                override val prefix = "fake:"
+                override suspend fun find() = emptyList<SpottyFlyReceiver>()
+                override suspend fun open(id: String) = FakeRenderer().also { opened += it }
+            })
+            override fun keepAwake(on: Boolean) = Unit
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val direct = SpottyFlyDirectSpeakers(platform, SpottyFlyCastRelay(client), scope, pollMillis = 10)
+        try {
+            assertTrue(direct.play("fake:air", SpottyFlySong("One", listOf("Band"), null, source = "$base/stream/a")))
+            opened[0].at = 42_000
+            withTimeout(3_000) { while (direct.playback.value?.positionMs != 42_000L) delay(10) }
+            opened[0].now = SpottyFlyReceiverState.Failed
+            withTimeout(3_000) { while (direct.playback.value?.playing != false) delay(10) }
+            direct.playPause()
+            assertEquals(2, opened.size)
+            assertEquals(1, opened[1].loaded.size)
+            withTimeout(3_000) { while (opened[1].sought.isEmpty()) delay(10) }
+            assertEquals(listOf(42_000L), opened[1].sought)
+            withTimeout(3_000) { while (direct.playback.value?.playing != true) delay(10) }
+        } finally {
+            direct.stop()
+            scope.cancel()
+        }
+    }
+
     @Test
     fun `the volume has single steps when quiet, and every step counts on a short scale`() {
         assertEquals((0..20).toList(), volumeLadder().take(21))

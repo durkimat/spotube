@@ -35,7 +35,6 @@ import org.spotube.millennium.theme.MillenniumTheme
 import org.spotube.spotube.core.ui.theming.AppTheme
 import org.spotube.spotube.modules.plugin.components.PluginCallout
 import org.spotube.spotube.modules.plugin.components.PluginPanel
-import org.spotube.spotube.modules.settings.components.TextInputSettingCard
 import org.spotube.spotube.modules.settings.components.SwitchSettingCard
 import org.spotube.millennium.composables.MillenniumSwitch
 import org.spotube.spotube.modules.plugin.PluginEntry
@@ -221,9 +220,9 @@ internal fun SpottyFlyPodcastIndexFields(
     ) { Text(stringResource(Res.string.spottyfly_podcasts_key_get)) }
 
     PluginPanel {
-        TextInputSettingCard(
+        SpottyFlyEntry(
             title = stringResource(Res.string.spottyfly_podcasts_key),
-            subtitle = stringResource(
+            help = stringResource(
                 when {
                     key.isNotBlank() -> Res.string.spottyfly_holyarrs_key_entered
                     account.ready -> Res.string.spottyfly_holyarrs_key_saved
@@ -231,14 +230,15 @@ internal fun SpottyFlyPodcastIndexFields(
                 }
             ),
             value = key,
-            onValueSaved = {
+            onChange = {
                 key = it
                 result = null
             },
+            secret = true,
         )
-        TextInputSettingCard(
+        SpottyFlyEntry(
             title = stringResource(Res.string.spottyfly_podcasts_secret),
-            subtitle = stringResource(
+            help = stringResource(
                 when {
                     secret.isNotBlank() -> Res.string.spottyfly_holyarrs_key_entered
                     account.ready -> Res.string.spottyfly_holyarrs_key_saved
@@ -246,10 +246,11 @@ internal fun SpottyFlyPodcastIndexFields(
                 }
             ),
             value = secret,
-            onValueSaved = {
+            onChange = {
                 secret = it
                 result = null
             },
+            secret = true,
         )
         MillenniumButton(
             onClick = {

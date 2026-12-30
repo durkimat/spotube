@@ -4,29 +4,20 @@
 
 package org.spotube.spotube.spottyfly
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicSecureTextField
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.composeunstyled.Text
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.spotube.millennium.composables.MillenniumButton
 import org.spotube.millennium.composables.MillenniumTextField
-import org.spotube.millennium.theme.MillenniumTheme
 import org.spotube.spotube.core.ui.theming.AppTheme
 import org.spotube.spotube.modules.plugin.components.PluginCallout
 import org.spotube.spotube.modules.plugin.components.PluginPanel
@@ -77,25 +68,6 @@ internal fun SpottyFlyShelfFields(shelf: SpottyFlyAudiobookshelf = koinInject())
             ) { Text(stringResource(Res.string.spottyfly_books_sign_in)) }
         }
     }
-}
-
-/** Drawn like the two fields above it: [Password]'s own fill is the panel's colour, so it can't be seen there. */
-@Composable
-private fun HiddenField(placeholder: String, state: TextFieldState) {
-    val colors = MillenniumTheme.colors
-    BasicSecureTextField(
-        state,
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(colors.text.copy(alpha = 0.06f))
-            .padding(horizontal = 14.dp, vertical = 16.dp),
-        textStyle = TextStyle(color = colors.text, fontSize = 16.sp),
-        cursorBrush = SolidColor(colors.accent),
-        decorator = { field ->
-            Box {
-                if (state.text.isEmpty()) Text(placeholder, style = TextStyle(color = colors.muted, fontSize = 16.sp))
-                field()
-            }
-        },
-    )
 }
 
 /** Where audiobooks come from, listed on the Plugins page beside the other kinds of source. */

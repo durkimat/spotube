@@ -50,18 +50,28 @@ internal class AppPhonePlayer(
     /** Entries are queued without an address; this is the one the player itself fills in. */
     private fun songAddress(trackId: String): String? = port()?.let { "http://127.0.0.1:$it/stream/$trackId" }
 
+    private fun songKey(entry: QueueEntry): Any = when (entry) {
+        is QueueEntry.StreamingTrack -> entry.track.id
+        is QueueEntry.LocalTrack -> entry.name to entry.artists
+    }
+
     override val current = combine(queue.currentQueueEntryFlow, player.playerStateFlow) { entry, state ->
         // Queue entries for streamed songs carry no address, so tell songs apart by what they are.
-        val song: Any? = when (entry) {
-            is QueueEntry.StreamingTrack -> entry.track.id
-            is QueueEntry.LocalTrack -> entry.name to entry.artists
-            null -> null
-        }
+        val song: Any? = entry?.let(::songKey)
         song to (state == PlayerState.PLAYING)
     }
 
     override suspend fun skip(forward: Boolean) = withContext(Dispatchers.Main) {
         if (forward) player.skipToNext() else player.skipToPrevious()
+    }
+
+    override suspend fun returnTo(key: Any): Boolean = withContext(Dispatchers.Main) {
+        val index = queue.queueFlow.value.indexOfFirst { songKey(it) == key }
+        if (index >= 0) {
+            queue.jumpTo(index, autoPlay = false)
+            player.pause()
+        }
+        index >= 0
     }
 
     override suspend fun pause() = withContext(Dispatchers.Main) { player.pause() }

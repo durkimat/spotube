@@ -272,6 +272,7 @@
     <string name="spottyfly_cast_looking">Looking for DLNA, Google Cast and AirPlay speakers\u2026</string>
     <string name="spottyfly_cast_none">No DLNA, Google Cast or AirPlay speakers found. They need to be on the same wifi, and SpottyFly needs Android\u2019s permission to find nearby devices.</string>
     <string name="spottyfly_cast_failed">That player couldn\u2019t play this song.</string>
+    <string name="spottyfly_cast_kept">Couldn\u2019t play %1$s. The last song is still playing.</string>
     <string name="spottyfly_cast_again">Look again</string>
     <string name="spottyfly_settings_about_plugins">Where your music comes from</string>
     <string name="spottyfly_settings_about_appearance">Theme, colours and glass</string>
@@ -748,7 +749,14 @@
     <string name="spottyfly_pod_confirm_remove">Remove %1$s?</string>
     <string name="spottyfly_tailnet_key">Tailscale auth key</string>
     <string name="spottyfly_tailnet_key_help">Optional: reaches HolyArrs from anywhere</string>
-    <string name="spottyfly_tailnet_key_entered">Entered. Tap Join network to use it.</string>
+    <string name="spottyfly_tailnet_how">How to get a key</string>
+    <string name="spottyfly_tailnet_how_title">On Tailscale\u2019s website</string>
+    <string name="spottyfly_tailnet_how_1">Sign in, and under Settings \u203a Keys choose Generate auth key (not an API access token).</string>
+    <string name="spottyfly_tailnet_how_2">Turn Reusable on, so one key does for the family. Leave Ephemeral off.</string>
+    <string name="spottyfly_tailnet_how_3">Turn Pre-approved on, if it is offered.</string>
+    <string name="spottyfly_tailnet_how_4">Copy the key, which starts tskey-auth-, paste it here and tap Join network. It is shown only once.</string>
+    <string name="spottyfly_tailnet_how_note">A key lasts 90 days at most, but is only needed when a phone joins. Give the key a tag, if Tailscale offers it, and phones that join with it aren\u2019t asked to sign in again.</string>
+    <string name="spottyfly_tailnet_how_open">Open Tailscale\u2019s key page</string>
     <string name="spottyfly_tailnet_join">Join network</string>
     <string name="spottyfly_tailnet_leave">Leave network</string>
     <string name="spottyfly_tailnet_joined">On your Tailscale network. It is used only when HolyArrs can't be reached directly.</string>

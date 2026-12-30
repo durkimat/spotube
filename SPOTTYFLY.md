@@ -105,6 +105,8 @@ Never keep two of the same thing, unless each does something the other can't.
 - A station that names its song shows it; hearing one never scrobbles it.
 - A book or episode is taken up where it was left, also after reopening the app, and the music after it plays at
   normal speed.
+- An AirPlay song that can't be played leaves the one before playing, and the screen names that one.
+- Play after an AirPlay, DLNA or Cast speaker has dropped out reconnects and carries on.
 - A list page's play button pauses and resumes its own queue, also after a restart and while casting. Spotube's
   `CollectionPlaybackHelper` returns early for the queued list; ours resumes there (`resumeQueued`).
 - With the Offline mode switch on, and in airplane mode: downloaded songs play, others are skipped, nothing hangs.

@@ -112,11 +112,16 @@ private class AirPlayRenderer(
     private var session = 0L
     private var song: Decoder? = null
 
+    override val handsOver = true
+
     override suspend fun load(url: String, contentType: String, title: String, artist: String, artwork: String?) {
-        song?.finish()
-        song = null
         withContext(Dispatchers.IO) {
-            if (session != 0L && SpottyFlyAirPlayNative.state(session) == ENDED) drop()
+            if (session != 0L && SpottyFlyAirPlayNative.state(session) == ENDED) {
+                // Nothing to hand over from, and its decoder mustn't outlive the connection.
+                song?.finish()
+                song = null
+                drop()
+            }
             if (session == 0L) {
                 session = SpottyFlyAirPlayNative.open(
                     device.host.encodeToByteArray(), device.port, device.name.encodeToByteArray(),
@@ -137,9 +142,27 @@ private class AirPlayRenderer(
                     error("The AirPlay speaker didn't accept the connection")
                 }
             }
-            SpottyFlyAirPlayNative.nowPlaying(session, title.encodeToByteArray(), artist.encodeToByteArray())
         }
-        song = Decoder(url, session).also { it.start() }
+        val old = song
+        // Opened alongside the old song, and held until there is sound ready to take its place.
+        val next = Decoder(url, session, held = old != null)
+        try {
+            next.start()
+            if (old != null) {
+                var waited = 0
+                while (!next.ready && !next.failed && waited < HAND_OVER_WAIT_MS) {
+                    delay(50)
+                    waited += 50
+                }
+                check(next.ready) { "The song couldn't be opened" }
+                old.finish()
+            }
+            song = next
+            next.release(after = old?.rate)
+        } finally {
+            if (song !== next) next.finish()
+        }
+        SpottyFlyAirPlayNative.nowPlaying(session, title.encodeToByteArray(), artist.encodeToByteArray())
     }
 
     override suspend fun play() {
@@ -210,9 +233,20 @@ private const val HEARD_AFTER_MS = 1_500L
 private const val PIECE = 512 * 1024
 private const val LARGEST_COPY = 80L * 1024 * 1024
 private const val COPY_WAIT_MS = 8_000
+private const val HAND_OVER_WAIT_MS = 30_000
 
 /** Turns one song into 16-bit stereo and feeds it to the sender as fast as it is used. */
-private class Decoder(private val url: String, private val session: Long) {
+private class Decoder(
+    private val url: String,
+    private val session: Long,
+    /** Decodes as far as its first sound and waits there, leaving the sender to the song before. */
+    @Volatile private var held: Boolean = false,
+) {
+    /** Held, with sound ready to send. */
+    @Volatile var ready = false
+        private set
+    @Volatile private var formatDue = false
+    @Volatile private var rateBefore: Int? = null
     @Volatile var paused = false
     @Volatile var started = false
     @Volatile var done = false
@@ -222,7 +256,8 @@ private class Decoder(private val url: String, private val session: Long) {
     @Volatile private var wanted = -1L
     @Volatile private var from = 0L
     @Volatile private var sent = 0L
-    @Volatile private var rate = 44_100
+    @Volatile var rate = 44_100
+        private set
     private var worker: Thread? = null
 
     /**
@@ -281,6 +316,24 @@ private class Decoder(private val url: String, private val session: Long) {
                 failed = true
             }
         }
+    }
+
+    /** Lets the sound through; [after] is the sample rate of the song it follows. */
+    fun release(after: Int?) {
+        rateBefore = after
+        held = false
+    }
+
+    /** The sender is told the rate only once it has used up sound at any other. */
+    private fun setRate() {
+        if (!formatDue) return
+        val before = rateBefore
+        if (before != null && before != rate) {
+            while (!finished && SpottyFlyAirPlayNative.buffered(session) > 0) Thread.sleep(20)
+        }
+        rateBefore = null
+        formatDue = false
+        SpottyFlyAirPlayNative.format(session, rate)
     }
 
     fun finish() {
@@ -381,7 +434,8 @@ private class Decoder(private val url: String, private val session: Long) {
                     channels = now.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                     floats = now.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
                         now.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
-                    SpottyFlyAirPlayNative.format(session, rate)
+                    formatDue = true
+                    if (!held) setRate()
                 } else if (output >= 0) {
                     val data = made.getOutputBuffer(output)!!.apply {
                         position(info.offset)
@@ -416,6 +470,12 @@ private class Decoder(private val url: String, private val session: Long) {
 
     /** Waits for room, giving up if the song is dropped or moved. */
     private fun send(samples: ShortArray) {
+        if (held) {
+            ready = true
+            while (held && !finished) Thread.sleep(10)
+        }
+        if (finished) return
+        setRate()
         var at = 0
         while (at < samples.size && !finished && wanted < 0) {
             val size = minOf(2_048, samples.size - at)

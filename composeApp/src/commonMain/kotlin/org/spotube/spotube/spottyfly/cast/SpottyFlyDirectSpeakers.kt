@@ -114,14 +114,43 @@ class SpottyFlyDirectSpeakers(
         )
     }
 
+    /** The song left playing while the one after it is looked for. */
+    private class Held(
+        val sending: Sending,
+        val title: String?,
+        val state: SpottyFlyReceiverState,
+        val where: SpottyFlyReceiverPosition,
+        val target: SpottyFlyRenderer,
+    )
+
+    /** Whether the last song that couldn't be played left the one before it playing. */
+    var carriedOn = false
+        private set
+
     /**
      * False if this song can't be sent to a receiver. Whatever was playing stops at once, as
-     * finding the new song can take a while, unless [keepPlaying] says it is the same song.
+     * finding the new song can take a while, unless [keepPlaying] says it is the same song. A
+     * renderer that [handsOver][SpottyFlyRenderer.handsOver] plays the old one until the new is
+     * ready, and goes on with it if the new one can't be had.
      */
     suspend fun play(id: String, song: SpottyFlySong, keepPlaying: Boolean = false): Boolean = lock.withLock {
-        if (!keepPlaying && activeId == id) silence(song)
-        var source = song.source?.let { sendable(it) } ?: return@withLock refused("it has no address to send")
-        var type = relay.contentType(source) ?: return@withLock refused("it isn't available as one audio file")
+        carriedOn = false
+        val held = if (!keepPlaying && activeId == id) makeWay(song) else null
+        val sent = try {
+            start(id, song)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            held?.let(::carryOn)
+            throw e
+        }
+        if (!sent) held?.let(::carryOn)
+        sent
+    }
+
+    private suspend fun start(id: String, song: SpottyFlySong): Boolean {
+        var source = song.source?.let { sendable(it) } ?: return refused("it has no address to send")
+        var type = relay.contentType(source) ?: return refused("it isn't available as one audio file")
         val joining = renderer == null || activeId != id
         val target = open(id)
         // Before any sound: a speaker left high for something else shouldn't blast.
@@ -134,7 +163,7 @@ class SpottyFlyDirectSpeakers(
                 type = copyType
             } else if (!target.converts || wholeFiles == null) {
                 // A player that songs are converted for can still be sent this one, unpacked.
-                return@withLock refused("the player can't be expected to play $type, and there is no other copy")
+                return refused("the player can't be expected to play $type, and there is no other copy")
             }
         }
         val receiver = found.firstOrNull { it.id == id }
@@ -166,28 +195,65 @@ class SpottyFlyDirectSpeakers(
         volume = runCatching { target.volume() }.getOrNull()
         volumeTop = runCatching { target.volumeTop() }.getOrDefault(100)
         watch(target)
-        true
+        return true
     }
 
     /** An address or readable file for [location]; the phone's own music may need copying out first. */
     private suspend fun sendable(location: String): String? =
         if (location.startsWith("http")) location else platform.localFile(location)
 
-    /** Stops the song before [next] is looked for, so it isn't taken for it. */
-    private suspend fun silence(next: SpottyFlySong) {
-        val target = renderer ?: return
+    /**
+     * Shows [next] as on its way. The song before is stopped, so it isn't taken for it, unless the
+     * renderer can hand over from one to the other: then it is returned, to go back to on failure.
+     */
+    private suspend fun makeWay(next: SpottyFlySong): Held? {
+        val target = renderer ?: return null
+        val before = sending
+        val held = if (target.handsOver && before != null && state in AUDIBLE) {
+            Held(before, title, state, where, target)
+        } else {
+            null
+        }
         poll?.cancel()
         sending = null
         title = next.title
         state = SpottyFlyReceiverState.Loading
         where = SpottyFlyReceiverPosition(next.startMs, 0)
         publish()
+        if (held == null) hush(target)
+        return held
+    }
+
+    private fun carryOn(held: Held) {
+        if (renderer !== held.target) return
+        poll?.cancel()
+        sending = held.sending
+        title = held.title
+        state = held.state
+        where = held.where
+        carriedOn = true
+        publish()
+        watch(held.target, resumed = true)
+    }
+
+    /** Stops the song carried on with, when the screen can no longer be put back to it. */
+    suspend fun abandon() = lock.withLock {
+        val target = renderer ?: return@withLock
+        poll?.cancel()
+        sending = null
+        carriedOn = false
+        state = SpottyFlyReceiverState.Failed
+        publish()
+        hush(target)
+    }
+
+    private suspend fun hush(target: SpottyFlyRenderer) {
         try {
             target.stop()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Logger.withTag("SpottyFly").w(e) { "Couldn't stop the song before the next" }
+            Logger.withTag("SpottyFly").w(e) { "Couldn't stop the song" }
         }
     }
 
@@ -307,12 +373,60 @@ class SpottyFlyDirectSpeakers(
             }
             state = SpottyFlyReceiverState.Paused
         } else {
+            // It dropped out: asking the same connection to play again gets nowhere.
+            if (state == SpottyFlyReceiverState.Failed) return reconnect()
             // Paused, or stopped by its own remote control, or at the end of the last song.
-            target.play()
+            try {
+                target.play()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.withTag("SpottyFly").w(e) { "The receiver wouldn't carry on; connecting again" }
+                return reconnect()
+            }
             state = SpottyFlyReceiverState.Playing
             if (poll?.isActive != true) watch(target)
         }
         publish()
+    }
+
+    /**
+     * Does what disconnecting and choosing the speaker again does: a new connection, and the song
+     * sent to it from where it had got to.
+     */
+    private suspend fun reconnect() = lock.withLock {
+        val what = sending ?: return@withLock
+        val old = renderer ?: return@withLock
+        // Pressed again while the first press was still connecting.
+        if (state == SpottyFlyReceiverState.Loading) return@withLock
+        poll?.cancel()
+        state = SpottyFlyReceiverState.Loading
+        publish()
+        runCatching { old.close() }
+        renderer = null
+        try {
+            val target = open(what.id)
+            quieten(what.id, target)
+            val again = Sending(
+                what.id,
+                what.song.copy(startMs = if (what.song.live) 0 else where.positionMs),
+                what.source, what.type, what.key, what.accepted, what.ladder,
+                // Begin with the form it was last sent.
+                rung = if (what.rung in what.ladder.indices) what.rung - 1 else -1,
+            )
+            sending = again
+            send(target, again)
+            volume = runCatching { target.volume() }.getOrNull()
+            watch(target)
+        } catch (e: Exception) {
+            // Keep one to try again with on the next press.
+            if (renderer == null) renderer = old
+            if (e !is CancellationException) {
+                state = SpottyFlyReceiverState.Failed
+                publish()
+            }
+            throw e
+        }
     }
 
     suspend fun seek(positionMs: Long) {
@@ -372,9 +486,10 @@ class SpottyFlyDirectSpeakers(
     }
 
     /** Asks how it is getting on, and notices the end of the song. */
-    private fun watch(target: SpottyFlyRenderer) {
+    /** [resumed]: the song was already going, so it is neither started nor moved to its place again. */
+    private fun watch(target: SpottyFlyRenderer, resumed: Boolean = false) {
         poll = scope.launch {
-            var started = false
+            var started = resumed
             var loaded = false
             var waits = 0
             var polls = 0
@@ -446,3 +561,8 @@ class SpottyFlyDirectSpeakers(
 }
 
 private const val REBUFFERS = 3
+private val AUDIBLE = setOf(
+    SpottyFlyReceiverState.Playing,
+    SpottyFlyReceiverState.Paused,
+    SpottyFlyReceiverState.Loading,
+)

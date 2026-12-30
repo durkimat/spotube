@@ -34,6 +34,11 @@ interface SpottyFlyRenderer {
     val takesFragmented: Boolean get() = false
     /** The content types it says it plays; empty if it doesn't say. */
     suspend fun formats(): List<String> = emptyList()
+    /**
+     * Whether [load] lets the song before play on until the new one is ready to be heard, leaving it
+     * as it was if it can't be.
+     */
+    val handsOver: Boolean get() = false
     suspend fun load(url: String, contentType: String, title: String, artist: String, artwork: String?)
     suspend fun play()
     suspend fun pause()

@@ -4,6 +4,10 @@
 
 package org.spotube.spotube.spottyfly
 
+import spotube.composeapp.generated.resources.spottyfly_cast_kept
+import org.spotube.spotube.modules.shell.LocalAppSnackbarHostState
+import org.spotube.spotube.core.i18n.getString
+import androidx.compose.runtime.LaunchedEffect
 import spotube.composeapp.generated.resources.spottyfly_connected_to
 import org.spotube.spotube.core.discovery.rememberLocalNetworkPermissionRequester
 import org.spotube.millennium.composables.MillenniumDialogHeader
@@ -32,6 +36,16 @@ import org.spotube.spotube.resources.iconsax.*
 import spotube.composeapp.generated.resources.*
 
 /** Where to play: this phone and what is paired with it, a player on the network, or a Music Assistant speaker. */
+/** Says when a song couldn't be cast and the one before it was left playing. */
+@Composable
+internal fun SpottyFlyCastNotices() {
+    val speakers: SpottyFlySpeakers = koinInject()
+    val messages = LocalAppSnackbarHostState.current
+    LaunchedEffect(Unit) {
+        speakers.kept.collect { messages?.showSnackbar(getString(Res.string.spottyfly_cast_kept, it)) }
+    }
+}
+
 @Composable
 internal fun SpottyFlyDevicesDialog(onDismiss: () -> Unit) {
     val speakers: SpottyFlySpeakers = koinInject()

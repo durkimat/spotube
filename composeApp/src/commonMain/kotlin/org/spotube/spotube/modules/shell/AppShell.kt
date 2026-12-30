@@ -245,6 +245,7 @@ fun AppShell(
             LocalAppShellViewModel provides viewModel,
             LocalAppSnackbarHostState provides snackbarHostState
         ) {
+            if (LocalSpottyFly.current != null) org.spotube.spotube.spottyfly.SpottyFlyCastNotices()
             if (useSidebar) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Box(
