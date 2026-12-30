@@ -42,7 +42,7 @@ internal data class Recommended(
 
 internal val RECOMMENDED = listOf(
     Recommended("Spotify", Res.string.spottyfly_rec_spotify, SPOTIFY_REPOSITORY, "plugin.smplug", PluginAbility.METADATA, Res.drawable.plugin_logo_spotify),
-    Recommended("ListenBrainz", Res.string.spottyfly_rec_listenbrainz, "team-spotube/spotube-plugin-listenbrainz", "spotube-plugin-listenbrainz.smplug", PluginAbility.SCROBBLE, Res.drawable.plugin_logo_listenbrainz),
+    Recommended("MusicBrainz + ListenBrainz", Res.string.spottyfly_rec_listenbrainz, "durkimat/spotube-plugin-listenbrainz", "plugin.smplug", PluginAbility.SCROBBLE, Res.drawable.plugin_logo_listenbrainz),
     Recommended("Jellyfin", Res.string.spottyfly_rec_jellyfin, "durkimat/spotube-plugin-jellyfin", "jellyfin.smplug", PluginAbility.METADATA, Res.drawable.plugin_logo_jellyfin),
     Recommended("Music Assistant", Res.string.spottyfly_rec_assistant, "durkimat/spotube-plugin-music-assistant", "music-assistant.smplug", PluginAbility.METADATA, Res.drawable.plugin_logo_music_assistant),
 )

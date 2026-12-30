@@ -76,6 +76,8 @@
     <string name="spottyfly_retry">Try again</string>
     <string name="spottyfly_no_plugin">Add your music plugins and sign in to fill this page.</string>
     <string name="spottyfly_add_plugins">Add plugins</string>
+    <string name="spottyfly_song_radio_title">Song radio</string>
+    <string name="spottyfly_song_radio_help">Asked in order for songs like the one you start a radio from, and for endless playback. If the first finds too few, the next is asked too.</string>
     <string name="spottyfly_search_phone">Search finds the songs on your phone. Add a music plugin to search for more.</string>
     <string name="spottyfly_sign_in_needed">Sign in to %1$s to see your playlists and suggestions here.</string>
     <string name="spottyfly_filter_playlists">Playlists</string>
@@ -320,10 +322,10 @@
     <string name="spottyfly_for_you">For you</string>
     <string name="spottyfly_for_you_options">Options</string>
     <string name="spottyfly_for_you_name">ListenBrainz username</string>
-    <string name="spottyfly_for_you_name_help">Taken from the ListenBrainz plugin when it is signed in</string>
+    <string name="spottyfly_for_you_name_help">Taken from your ListenBrainz sign-in when there is one</string>
     <string name="spottyfly_for_you_only">Only my mixes</string>
     <string name="spottyfly_for_you_only_help">Hide the shelves that come from the music account</string>
-    <string name="spottyfly_for_you_connect">Mixes from your own listening, even on a shared account. Sign in to the ListenBrainz plugin, or enter your username under Options.</string>
+    <string name="spottyfly_for_you_connect">Mixes from your own listening, even on a shared account. Sign in to ListenBrainz under Plugins, or enter your username under Options.</string>
     <string name="spottyfly_for_you_not_now">Not now</string>
     <string name="spottyfly_for_you_looking">Getting your mixes…</string>
     <string name="spottyfly_for_you_failed">Couldn’t reach ListenBrainz. Pull down to try again.</string>
@@ -336,7 +338,7 @@
     </plurals>
     <string name="spottyfly_recommended">Recommended</string>
     <string name="spottyfly_rec_spotify">Your playlists, liked songs and search. Unofficial.</string>
-    <string name="spottyfly_rec_listenbrainz">Records what you play, for your own mixes</string>
+    <string name="spottyfly_rec_listenbrainz">Search with no account. Your listens, mixes and song radio once signed in.</string>
     <string name="spottyfly_rec_jellyfin">Music from your own Jellyfin server</string>
     <string name="spottyfly_rec_assistant">Your Music Assistant library</string>
     <string name="spottyfly_rec_add">Add</string>

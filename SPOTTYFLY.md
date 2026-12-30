@@ -91,7 +91,12 @@ Never keep two of the same thing, unless each does something the other can't.
   and the tutorial use the same tabs. Theirs is left only for wide screens. A new section of theirs on that page
   needs placing in a tab.
 - Bundled plugins (`SpottyFlyBundled.kt`): a patched copy of the Spotify one, and our Jellyfin and Music Assistant
-  ones, which take no job until set up (`takeVacantJobs` in `PluginManager`); theirs are installed by hand.
+  ones, which take no job until set up (`takeVacantJobs` in `PluginManager`); theirs are installed by hand. Also
+  our copy of the MusicBrainz + ListenBrainz one (`listenbrainz.smplug`, `BRAINZ_ID`).
+- Song radio from the service, ListenBrainz or both (`SpottyFlySuggestions.kt`). Hooks: endless playback in
+  `DeviceAudioPlayerQueue`, and the list in `DefaultAbilityPluginList`.
+- A signed-in plugin still says so after being switched away from (`SpottyFlyBackupServices`; hook in
+  `PluginViewModel.pluginAuthFlow`).
 - With no music plugin, Liked Songs and Search work from the phone (`MetadataPluginGuard(optional = true)` in
   `NavigationModule`, `SearchRepository.onPhone`, `SavedTracksViewModel`).
 - Lyrics sources and saved lyrics, equaliser, sleep timer. The equaliser also shapes AirPlay, whose sound the

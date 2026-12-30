@@ -38,6 +38,11 @@ class SpottyFlyBackupServices(private val plugins: PluginManager) {
         running(plugin, state)
     }
 
+    /** Stops our copy of a plugin, which wouldn't see a sign-in or out made on the selected one. */
+    suspend fun forget(id: String) = lock.withLock {
+        started.keys.filter { it.first == id }.forEach { key -> runCatching { started.remove(key)?.stop() } }
+    }
+
     /** Stops copies of plugins that have since been removed or replaced. */
     private suspend fun dropStale(state: PluginManagerStates.Data) {
         val installed = state.plugins.mapTo(HashSet()) { it.id }
@@ -47,7 +52,9 @@ class SpottyFlyBackupServices(private val plugins: PluginManager) {
 
     private suspend fun running(plugin: PluginEntry, state: PluginManagerStates.Data): PluginService? {
         val key = plugin.id to state.generation
-        plugins.ziplineServices.value?.values?.firstOrNull { it?.pluginId == plugin.id }?.let { active ->
+        // Only while it is selected: just after it stops being, the one there is on its way out.
+        val selected = state.selectedPlugins.values.any { it.id == plugin.id }
+        plugins.ziplineServices.value?.values?.firstOrNull { selected && it?.pluginId == plugin.id }?.let { active ->
             // Our own copy would not see a sign-in made on the selected one.
             runCatching { started.remove(key)?.stop() }
             return active

@@ -334,6 +334,8 @@ class PluginViewModel(
             .flatMapLatest { selected ->
                 flow {
                     var service = selected
+                    // SpottyFly: a copy of our own from before would go stale while this one is in use.
+                    if (service != null) accounts.forget(plugin.id)
                     if (service == null) {
                         emit(PluginAuthState())
                         // Only a plugin that can show a page can have an account to sign in to.

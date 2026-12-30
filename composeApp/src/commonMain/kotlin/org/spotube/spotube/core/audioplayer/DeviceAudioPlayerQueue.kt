@@ -642,7 +642,10 @@ class DeviceAudioPlayerQueue(
                 logger.w { "Endless playback: no metadata plugin available" }
                 return
             }
-            val recommendations = metadataService.use {
+            // SpottyFly: the song radio's sources, in the listener's order.
+            val suggestions = org.koin.mp.KoinPlatform.getKoinOrNull()
+                ?.getOrNull<org.spotube.spotube.spottyfly.SpottyFlySuggestions>()
+            val recommendations = suggestions?.like(seedTracks.map { it.track }, 20) ?: metadataService.use {
                 metadataTrackAPI.recommendationsBasedOnTracks(seedTrackIds, limit = 20)
             }
             if (endlessPlaybackSuppressed) return

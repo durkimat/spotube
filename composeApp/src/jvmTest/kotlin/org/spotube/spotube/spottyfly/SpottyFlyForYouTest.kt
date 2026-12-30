@@ -43,4 +43,12 @@ class SpottyFlyForYouTest {
         val pair = listOf(song("Under Pressure", "Queen", "David Bowie"))
         assertEquals("Under Pressure", matchSong(Wanted("Under Pressure", "Queen & David Bowie"), pair)?.title)
     }
+
+    @Test
+    fun theBundledPluginsSignInGivesNameAndServer() {
+        val saved = """{"token":"x","username":"sam","lbUrl":"https://api.listenbrainz.org/1","mbUrl":"y"}"""
+        assertEquals(Listener("sam", "https://api.listenbrainz.org"), parseListener(saved))
+        assertNull(parseListener("""{"token":"x"}"""))
+        assertNull(parseListener("not json"))
+    }
 }

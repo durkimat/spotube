@@ -122,6 +122,14 @@ internal fun matchSong(wanted: Wanted, found: List<MetadataTrack>): MetadataTrac
     }
 }
 
+/** Who the bundled plugin's saved sign-in is, or null if it can't be read. */
+internal fun parseListener(saved: String): Listener? = runCatching {
+    val fields = json.parseToJsonElement(saved).obj()
+    val name = fields?.get("username").text().ifBlank { return null }
+    val server = fields?.get("lbUrl").text().trimEnd('/').removeSuffix("/1")
+    Listener(name, server.ifBlank { OFFICIAL_SERVER })
+}.getOrNull()
+
 /**
  * Mixes from the listener's own ListenBrainz history, so that a shared music account doesn't decide
  * what is suggested. Only public information is read, by name: never the sign-in token.
@@ -178,6 +186,8 @@ internal class SpottyFlyForYou(
         val typed = _state.value.saved.typed
         if (typed.isNotBlank()) return Listener(typed)
         val stored = pluginData().asMap().entries.associate { it.key.name to it.value as? String }
+        // The one that comes with the app keeps its sign-in as one entry. Only the name and server are read.
+        stored["$BRAINZ_ID:lb_creds"]?.let(::parseListener)?.let { return it }
         val (key, name) = stored.entries.firstOrNull { it.key.endsWith(":listenbrainz.username") && !it.value.isNullOrBlank() }
             ?: return null
         val server = stored[key.removeSuffix("username") + "api_base_url"]

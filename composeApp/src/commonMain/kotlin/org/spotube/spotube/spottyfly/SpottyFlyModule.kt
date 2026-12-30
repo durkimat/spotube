@@ -60,7 +60,14 @@ val spottyFlyModule = module {
         shelves
     }
     single {
-        SpottyFlyRadio(get(), get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default))
+        SpottyFlyRadio(get(), get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default), get())
+    }
+    single {
+        val database = get<Database>()
+        SpottyFlySuggestions(get(), get(), get(), get()) {
+            database.pluginsDataStore.data.first().asMap().entries
+                .any { it.key.name == "$BRAINZ_ID:lb_creds" && parseListener(it.value as? String ?: "") != null }
+        }
     }
     single { SpottyFlyAbout(get<HttpClientFactory>().default) }
     single {

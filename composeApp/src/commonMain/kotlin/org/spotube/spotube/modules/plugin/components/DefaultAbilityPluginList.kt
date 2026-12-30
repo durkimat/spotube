@@ -114,6 +114,7 @@ import spotube.composeapp.generated.resources.plugin_selection_none
 
 private const val FOLD_AUDIOBOOKS = "sources_AUDIOBOOKS"
 private const val FOLD_PODCASTS = "sources_podcasts"
+private const val FOLD_RADIO = "sources_radio"
 private const val FOLD_AWAY = "sources_away"
 
 /** The accent color used for a plugin ability across the whole plugin UI. */
@@ -234,6 +235,18 @@ internal fun DefaultAbilityPluginList(
                         onLogin = onLogin,
                         onLogout = onLogout,
                         onConfigure = onConfigure)
+                }
+                // SpottyFly: with ListenBrainz signed in there is a second place to get a song radio from.
+                val service = selections.firstOrNull { it.ability == PluginAbility.METADATA }?.selectedPlugin
+                val brainz = installed.firstOrNull { it.plugin.id == org.spotube.spotube.spottyfly.BRAINZ_ID }
+                if (orderOnly && group === sources && service != null && brainz != null &&
+                    brainz.authState.isLoggedIn && service.id != brainz.plugin.id
+                ) {
+                    PluginRowSeparator()
+                    org.spotube.spotube.spottyfly.SpottyFlyRadioSources(
+                        service.id, service.name,
+                        open = unfolded || FOLD_RADIO in folds,
+                        onToggle = { prefs.toggleFold(FOLD_RADIO) })
                 }
             }
         }

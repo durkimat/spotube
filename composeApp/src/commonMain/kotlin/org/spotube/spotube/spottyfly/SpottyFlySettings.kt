@@ -188,6 +188,53 @@ private fun LibraryState(collection: SpottyFlyCollection = koinInject(), plugins
     }
 }
 
+/** Who is asked for songs like another, for "Start a radio" and endless playback. */
+@Composable
+internal fun SpottyFlyRadioSources(serviceId: String, serviceName: String, open: Boolean, onToggle: () -> Unit) {
+    val prefs: SpottyFlyPrefs = koinInject()
+    val saved by prefs.radioSources.collectAsState()
+    val rows = radioOrder(saved).sortedByDescending { it.on }
+    fun nameOf(id: String) = if (id == RADIO_SERVICE) serviceName else BRAINZ_NAME
+    fun save(value: List<SpottyFlySource>) {
+        if (value.any { it.on }) prefs.setRadioSources(value)
+    }
+    var explain by remember { mutableStateOf(false) }
+    Column {
+        SpottyFlyFoldHeader(
+            title = stringResource(Res.string.spottyfly_song_radio_title),
+            summary = if (open) null else rows.filter { it.on }.joinToString(", ") { nameOf(it.id) },
+            open = open,
+            onToggle = onToggle,
+            action = { SpottyFlyExplain(open) { explain = !explain } },
+        )
+        if (!open) return@Column
+        if (explain) Text(
+            stringResource(Res.string.spottyfly_song_radio_help),
+            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            style = AppTheme.typography.bodySmall,
+            color = AppTheme.colors.onSurfaceVariant,
+        )
+        SpottyFlyDragList(
+            rows,
+            key = { it.id },
+            onMoved = { moved -> save(moved.sortedByDescending { it.on }) },
+        ) { source ->
+            SwitchSettingCard(
+                title = nameOf(source.id),
+                subtitle = if (!source.on) stringResource(Res.string.spottyfly_sources_off)
+                else stringResource(Res.string.spottyfly_sources_position, rows.filter { it.on }.indexOf(source) + 1),
+                checked = source.on,
+                icon = { SpottyFlySourceBadge(if (source.id == RADIO_SERVICE) serviceId else source.id, size = 26.dp) },
+                onCheckedChange = { on ->
+                    save(rows.map { if (it.id == source.id) it.copy(on = on) else it }.sortedByDescending { it.on })
+                },
+            )
+        }
+    }
+}
+
+private const val BRAINZ_NAME = "ListenBrainz"
+
 /** The sources for the library, music or lyrics, dragged into order of preference. */
 @Composable
 private fun OrderedSources(ability: PluginAbility, open: Boolean, onToggle: () -> Unit) {

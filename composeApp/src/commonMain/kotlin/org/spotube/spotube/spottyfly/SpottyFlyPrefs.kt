@@ -134,6 +134,23 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
         _lyricsSources.value = value
     }
 
+    private val radioList = dir / "radio_sources"
+    private val _radioSources = MutableStateFlow(
+        if (fileSystem.exists(radioList)) fileSystem.read(radioList) { readUtf8() }.lines()
+            .filter { it.isNotBlank() }
+            .map { SpottyFlySource(it.removePrefix("-"), !it.startsWith("-")) }
+        else null
+    )
+
+    /** Who is asked for a song radio, in order, or null if the list has never been changed. */
+    val radioSources: StateFlow<List<SpottyFlySource>?> = _radioSources.asStateFlow()
+
+    fun setRadioSources(value: List<SpottyFlySource>) {
+        fileSystem.createDirectories(dir)
+        fileSystem.write(radioList) { writeUtf8(value.joinToString("\n") { if (it.on) it.id else "-" + it.id }) }
+        _radioSources.value = value
+    }
+
     private val libraryList = dir / "library_sources"
     private val _librarySources = MutableStateFlow(
         if (fileSystem.exists(libraryList)) fileSystem.read(libraryList) { readUtf8() }.lines()

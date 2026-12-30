@@ -140,6 +140,13 @@ in `SpottyFlyPage.kt`, not from new ones.
 - Setting up should take as little as possible, so plugins are included in the app rather than fetched. Jellyfin and
   Music Assistant come switched off: listed under "More to add" with "Set up", taking no job and contacting nothing
   until then. One the listener removes stays removed.
+- ListenBrainz and MusicBrainz are one plugin, our own copy (durkimat/spotube-plugin-listenbrainz), included the same
+  way. Searching MusicBrainz needs no account; listens, mixes and song radio need the ListenBrainz token. Its search
+  asks for every typed word, so that the recording itself comes before covers. An older ListenBrainz plugin is left
+  as it is: it isn't removed by itself.
+- "Song radio" on the Order tab says who suggests songs for "Start a radio" and endless playback: the music service
+  first, then ListenBrainz, to start with. The next is asked only when too few come back. It shows only with
+  ListenBrainz signed in beside another music service.
 - With no music plugin, Liked Songs and Search still work, on what is on the phone, and say how to get more.
 
 ## The Spotify plugin

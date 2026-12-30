@@ -48,6 +48,7 @@ internal class SpottyFlyRadio(
     private val blacklist: BlacklistRepository,
     private val queue: AudioPlayerQueue,
     private val scope: CoroutineScope,
+    private val suggestions: SpottyFlySuggestions,
 ) {
     private val state = MutableStateFlow<String?>(null)
     /** What to tell the listener, for a few seconds. */
@@ -95,15 +96,9 @@ internal class SpottyFlyRadio(
         }
     }
 
-    /** The music service's suggestions, or songs by the artist and those like them. */
+    /** What the song radio's sources suggest, or songs by the artist and those like them. */
     private suspend fun similar(seed: MetadataTrack): List<MetadataTrack> {
-        val suggested = attempt {
-            plugins.selectedMetadataPlugin.value?.let { plugin ->
-                plugins.withScope {
-                    plugin.use { metadataTrackAPI.recommendationsBasedOnTracks(listOf(seed.id), limit = RADIO_LENGTH) }
-                }
-            }
-        }.orEmpty()
+        val suggested = suggestions.like(listOf(seed), RADIO_LENGTH)
         if (suggested.size >= 5) return suggested
         val artist = seed.artists.firstOrNull()?.id?.takeIf { it.isNotBlank() } ?: return suggested
         val own = attempt { artists.topTracks(artist) }.orEmpty()
