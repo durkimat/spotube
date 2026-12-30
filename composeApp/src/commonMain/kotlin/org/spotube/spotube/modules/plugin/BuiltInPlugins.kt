@@ -24,6 +24,7 @@ import spotube.composeapp.generated.resources.plugin_logo_holyarrs
 import spotube.composeapp.generated.resources.plugin_logo_audiobookshelf
 import spotube.composeapp.generated.resources.plugin_logo_apple_podcasts
 import spotube.composeapp.generated.resources.plugin_logo_podcast_index
+import spotube.composeapp.generated.resources.plugin_logo_tailscale
 import spotube.composeapp.generated.resources.plugin_logo_spotify
 import spotube.composeapp.generated.resources.plugin_logo_lrclib
 import spotube.composeapp.generated.resources.plugin_logo_newpipe
@@ -122,6 +123,24 @@ val PODCAST_INDEX_PLUGIN = PluginEntry(
     bugs = "",
     license = "")
 
+/**
+ * SpottyFly: Tailscale, built in to reach the listener's home from anywhere. Like [HOLYARRS_PLUGIN] it isn't a
+ * plugin and is never in [BUILT_IN_PLUGINS]. It supplies nothing to hear, so it has a list of its own.
+ */
+val TAILSCALE_PLUGIN = PluginEntry(
+    name = "Tailscale",
+    version = "1.0.0",
+    apiVersion = PLUGIN_API_VERSION,
+    description = "Reaches HolyArrs at home from anywhere, as part of your own Tailscale network. It needs no " +
+        "Tailscale app and no VPN, and carries nothing but SpottyFly's requests to your server.",
+    author = "SpottyFly",
+    capabilities = listOf(PluginCapability.NETWORK_REQUESTS),
+    abilities = emptyList(),
+    contact = "",
+    repository = "https://github.com/tailscale/tailscale",
+    bugs = "",
+    license = "BSD-3-Clause")
+
 val BUILT_IN_PLUGINS = listOf(
     NEWPIPE_YOUTUBE_BUILT_IN_PLUGIN,
     LRCLIB_BUILT_IN_PLUGIN)
@@ -139,6 +158,7 @@ fun builtInPluginLogo(plugin: PluginEntry): DrawableResource? = when (plugin.id)
     AUDIOBOOKSHELF_PLUGIN.id -> Res.drawable.plugin_logo_audiobookshelf
     APPLE_PODCASTS_PLUGIN.id -> Res.drawable.plugin_logo_apple_podcasts
     PODCAST_INDEX_PLUGIN.id -> Res.drawable.plugin_logo_podcast_index
+    TAILSCALE_PLUGIN.id -> Res.drawable.plugin_logo_tailscale
     // SpottyFly: the bundled Spotify plugin carries no logo of its own.
     SPOTIFY_ID -> Res.drawable.plugin_logo_spotify
     else -> null

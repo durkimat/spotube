@@ -17,6 +17,12 @@
 
 package org.spotube.spotube.modules.plugin
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import org.spotube.spotube.spottyfly.FilterChip
+import org.spotube.spotube.spottyfly.SpottyFlyTabs
+import org.spotube.spotube.spottyfly.SpottyFlyServices
+import org.spotube.spotube.spottyfly.SpottyFlyTailnetFields
+import org.spotube.spotube.spottyfly.SpottyFlyTailnet
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.modules.settings.SpottyFlyPageHeader
 import org.spotube.spotube.core.navigation.NavigationCommands
@@ -38,6 +44,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.selection.SelectionContainer
 import com.mikepenz.markdown.m3.Markdown
+import spotube.composeapp.generated.resources.spottyfly_tab_order
+import spotube.composeapp.generated.resources.spottyfly_tab_services
 import spotube.composeapp.generated.resources.plugin_support_unavailable
 import spotube.composeapp.generated.resources.plugin_action_login
 import spotube.composeapp.generated.resources.plugin_action_logout
@@ -206,7 +214,7 @@ private const val FOLD_INSTALLED = "plugins_installed"
 private const val FOLD_DISCOVER = "plugins_discover"
 private const val FOLD_RECOMMENDED = "plugins_recommended"
 
-private fun PluginEntry.isMusicAssistant() =
+internal fun PluginEntry.isMusicAssistant() =
     name.contains("Music Assistant", ignoreCase = true) || repository.contains("plugin-music-assistant")
 
 @Composable
@@ -285,6 +293,10 @@ internal fun PluginScreenContent(
     val prefs: SpottyFlyPrefs = koinInject()
     val folds by prefs.folds.collectAsStateWithLifecycle()
     val unfolded = onboarding || tutorialState?.step != null
+    // SpottyFly: two tabs, each service listed once. The welcome pages and the tutorial keep the long page,
+    // which they point into.
+    val tabbed = !unfolded && LocalSpottyFly.current != null
+    var ordering by rememberSaveable { mutableStateOf(false) }
     val installedOpen = unfolded || FOLD_INSTALLED !in folds
     val discoverOpen = unfolded || FOLD_DISCOVER in folds
     val recommendedOpen = unfolded || FOLD_RECOMMENDED !in folds
@@ -319,6 +331,22 @@ internal fun PluginScreenContent(
         account = PluginAuthState(requiresAuth = holyArrsReady, isLoggedIn = true),
         onAccount = { holyArrs.disconnect() },
         onDismiss = { holyArrsShown = false })
+
+    // SpottyFly: and Tailscale.
+    var tailscaleShown by remember { mutableStateOf(false) }
+    val tailnet: SpottyFlyTailnet = koinInject()
+    val tailnetJoined by tailnet.joined.collectAsStateWithLifecycle()
+    if (tailscaleShown) PluginInfoDialog(
+        plugin = TAILSCALE_PLUGIN,
+        cookieDomains = emptyList(),
+        logoPath = null,
+        supportText = null,
+        isLoadingSupport = false,
+        onRemove = null,
+        // Its own fields join and leave.
+        account = null,
+        onAccount = {},
+        onDismiss = { tailscaleShown = false })
 
     // SpottyFly: and the podcast directories.
     var podcastPage by remember { mutableStateOf<PluginEntry?>(null) }
@@ -427,9 +455,14 @@ internal fun PluginScreenContent(
                     // Community plugins sit two to a row once each card gets ~340dp.
                     val discoverColumns = if (maxWidth.coerceAtMost(1280.dp) - horizontalPadding * 2 >= 700.dp) 2 else 1
                     val discoverListState = rememberLazyListState()
+                    Column(Modifier.widthIn(max = 1280.dp).fillMaxWidth().align(Alignment.TopCenter)) {
+                    if (tabbed) SpottyFlyTabs {
+                        item { FilterChip(stringResource(Res.string.spottyfly_tab_services), !ordering) { ordering = false } }
+                        item { FilterChip(stringResource(Res.string.spottyfly_tab_order), ordering) { ordering = true } }
+                    }
                     LazyColumn(
                         state = discoverListState,
-                        modifier = Modifier.widthIn(max = 1280.dp).fillMaxWidth().align(Alignment.TopCenter).verticalScrollbar(discoverListState),
+                        modifier = Modifier.fillMaxWidth().weight(1f).verticalScrollbar(discoverListState),
                         contentPadding = PaddingValues(
                             start = horizontalPadding,
                             end = horizontalPadding,
@@ -470,8 +503,34 @@ internal fun PluginScreenContent(
                                 }
                             }
                         }
+                        if (tabbed) item(key = if (ordering) "order" else "services") {
+                            if (ordering) DefaultAbilityPluginList(
+                                modifier = Modifier.fillMaxWidth(),
+                                selections = data.abilitySelections,
+                                installed = data.plugins,
+                                onSelected = viewModel::selectPlugin,
+                                onLogin = viewModel::login,
+                                onLogout = viewModel::logout,
+                                onConfigure = viewModel::configurePlugin,
+                                onPodcasts = { podcastPage = it },
+                                orderOnly = true)
+                            else SpottyFlyServices(
+                                installed = data.plugins,
+                                taken = data.abilitySelections.filter { it.selectedPlugin != null }.map { it.ability }.toSet(),
+                                onSetUp = { plugin, ability ->
+                                    if (ability != null) viewModel.selectPlugin(ability, plugin)
+                                    viewModel.login(plugin)
+                                },
+                                onOpen = viewModel::showPluginInfo,
+                                onHolyArrs = { holyArrsShown = true },
+                                onShelf = { shelfShown = true },
+                                onPodcasts = { podcastPage = it },
+                                onTailscale = { tailscaleShown = true },
+                                onSpeakers = { assistantShown = true },
+                                onInstall = { viewModel.showInstallSheet() })
+                        }
                         // SpottyFly: the plugins it is usually used with, one tap away.
-                        if (!onboarding || data.onboardingDiscover) {
+                        if (!tabbed && (!onboarding || data.onboardingDiscover)) {
                             item {
                                 PluginSectionHeader(
                                     title = stringResource(Res.string.spottyfly_recommended),
@@ -489,7 +548,9 @@ internal fun PluginScreenContent(
                                         },
                                         onHolyArrs = { holyArrsShown = true },
                                         onShelf = { shelfShown = true },
-                                        onPodcastIndex = { podcastPage = PODCAST_INDEX_PLUGIN })
+                                        onPodcastIndex = { podcastPage = PODCAST_INDEX_PLUGIN },
+                                        onTailscale = { tailscaleShown = true },
+                                        onOpen = viewModel::showPluginInfo)
                                     // Someone setting up a new phone may have all of this saved already.
                                     val backup = if (onboarding) KoinPlatform.getKoin().getOrNull<SpottyFlyBackup>() else null
                                     if (backup != null) {
@@ -499,7 +560,7 @@ internal fun PluginScreenContent(
                                 }
                             }
                         }
-                        if (!onboarding || !data.onboardingDiscover) {
+                        if (!tabbed && (!onboarding || !data.onboardingDiscover)) {
                             item {
                                 PluginSectionHeader(title = stringResource(Res.string.plugin_defaults_title))
                             }
@@ -518,7 +579,8 @@ internal fun PluginScreenContent(
                                     onConfigure = viewModel::configurePlugin,
                                     unfolded = unfolded,
                                     onAudiobooks = { shelfShown = true },
-                                    onPodcasts = { podcastPage = it })
+                                    onPodcasts = { podcastPage = it },
+                                    onTailscale = { tailscaleShown = true })
                             }
 
                             item {
@@ -550,7 +612,7 @@ internal fun PluginScreenContent(
 
                             if (installedOpen) item {
                                 PluginListPanel {
-                                    if (data.plugins.isEmpty() && !holyArrsReady && !shelfReady) {
+                                    if (data.plugins.isEmpty() && !holyArrsReady && !shelfReady && !tailnetJoined) {
                                         Column(
                                             modifier = Modifier.fillMaxWidth().padding(vertical = 36.dp, horizontal = 16.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -588,9 +650,21 @@ internal fun PluginScreenContent(
                                             onInfo = { shelfShown = true },
                                             onRemove = {})
                                     }
+                                    if (tailnetJoined) {
+                                        if (holyArrsReady || shelfReady) PluginRowSeparator()
+                                        PluginCard(
+                                            item = PluginListItem(
+                                                plugin = TAILSCALE_PLUGIN,
+                                                isSelected = false,
+                                                authState = PluginAuthState(),
+                                                logoPath = null,
+                                                isBuiltIn = true),
+                                            onInfo = { tailscaleShown = true },
+                                            onRemove = {})
+                                    }
                                     val directories = listOfNotNull(APPLE_PODCASTS_PLUGIN, PODCAST_INDEX_PLUGIN.takeIf { indexReady })
                                     directories.forEachIndexed { index, directory ->
-                                        if (index > 0 || holyArrsReady || shelfReady) PluginRowSeparator()
+                                        if (index > 0 || holyArrsReady || shelfReady || tailnetJoined) PluginRowSeparator()
                                         PluginCard(
                                             item = PluginListItem(
                                                 plugin = directory,
@@ -619,7 +693,7 @@ internal fun PluginScreenContent(
                                 }
                             }
                         }
-                        if ((!onboarding || data.onboardingDiscover) && (onboarding || data.discover.isLoading || data.discover.repos.isNotEmpty() || data.discover.error != null)) {
+                        if ((!tabbed || !ordering) && (!onboarding || data.onboardingDiscover) && (onboarding || data.discover.isLoading || data.discover.repos.isNotEmpty() || data.discover.error != null)) {
                             item {
                                 PluginSectionHeader(
                                     title = stringResource(Res.string.welcome_plugins_discover),
@@ -732,6 +806,7 @@ internal fun PluginScreenContent(
                                 }
                             }
                         }
+                    }
                     }
 
                     val density = LocalDensity.current
@@ -1001,6 +1076,7 @@ private fun PluginInfoDialog(
             }
 
             if (plugin.id == HOLYARRS_PLUGIN.id) SpottyFlyHolyArrsFields()
+            if (plugin.id == TAILSCALE_PLUGIN.id) SpottyFlyTailnetFields()
             if (plugin.id == AUDIOBOOKSHELF_PLUGIN.id) SpottyFlyShelfFields()
             if (plugin.id == APPLE_PODCASTS_PLUGIN.id) SpottyFlyAppleFields()
             if (plugin.id == PODCAST_INDEX_PLUGIN.id) SpottyFlyPodcastIndexFields()

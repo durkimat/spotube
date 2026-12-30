@@ -87,10 +87,13 @@ Never keep two of the same thing, unless each does something the other can't.
 - Artist and phone pages laid out like our playlist page (`SpottyFlyCollections.kt`). Hooks: `LocalCollectionScreen`
   returns early to ours, `ArtistScreen` swaps their header card and shelves, and `TrackList` draws no card and uses
   64 dp pictures. Anything they add to those screens needs adding to ours.
+- The Plugins page is two tabs (`SpottyFlyServices.kt`, and `DefaultAbilityPluginList` with `orderOnly`); theirs is kept
+  for the welcome pages and the tutorial. A new section of theirs on that page needs placing in a tab.
 - A bundled, patched copy of the Spotify plugin (`SpottyFlyBundled.kt`); theirs is installed by hand.
 - Lyrics sources and saved lyrics, equaliser, sleep timer. The equaliser also shapes AirPlay, whose sound the
   phone decodes itself (`SpottyFlyCastEqualizer.kt`, fed by `AudioPlayer.android.kt`'s `setEqualizer`).
-- Tailscale, for reaching HolyArrs from anywhere (`tailnet/`, `SpottyFlyTailnet.kt`, `AndroidSpottyFlyTailnet.kt`).
+- Tailscale, for reaching HolyArrs from anywhere (`TAILSCALE_PLUGIN`, never in `BUILT_IN_PLUGINS`; hooks in
+  `PluginScreen`, `PluginCard`, `DefaultAbilityPluginList`; `tailnet/`, `SpottyFlyTailnet.kt`, `AndroidSpottyFlyTailnet.kt`).
   `tailnet/build.sh` must be run before the Android app can be built. `HttpClientFactory.createProxied` and packed
   native libraries (`useLegacyPackaging`) are for it.
 - Full backup and restore.

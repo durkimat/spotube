@@ -60,6 +60,7 @@ internal fun SpottyFlyPodcastSources(
     val saved by broadcast.saved.collectAsState()
     val own = saved.shows.filter { it.byAddress }
     var adding by remember { mutableStateOf(false) }
+    var explain by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<Show?>(null) }
     val indexReady = index.account.collectAsState().value.ready
     val searched = listOfNotNull(
@@ -72,9 +73,10 @@ internal fun SpottyFlyPodcastSources(
             summary = if (open) null else (searched + own.map { it.title }).joinToString(", "),
             open = open,
             onToggle = onToggle,
+            action = { SpottyFlyExplain(open) { explain = !explain } },
         )
         if (!open) return@Column
-        Text(
+        if (explain) Text(
             stringResource(Res.string.spottyfly_podcasts_help),
             Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             style = AppTheme.typography.bodySmall,

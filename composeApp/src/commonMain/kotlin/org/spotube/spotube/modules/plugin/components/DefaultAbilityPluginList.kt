@@ -114,6 +114,7 @@ import spotube.composeapp.generated.resources.plugin_selection_none
 
 private const val FOLD_AUDIOBOOKS = "sources_AUDIOBOOKS"
 private const val FOLD_PODCASTS = "sources_podcasts"
+private const val FOLD_AWAY = "sources_away"
 
 /** The accent color used for a plugin ability across the whole plugin UI. */
 internal fun PluginAbility.accentColor(): Color = when (this) {
@@ -184,7 +185,11 @@ internal fun DefaultAbilityPluginList(
     /** SpottyFly: show every list open, for the welcome pages and the tutorial. */
     unfolded: Boolean = false,
     onAudiobooks: () -> Unit = {},
-    onPodcasts: (PluginEntry) -> Unit = {}) {
+    onPodcasts: (PluginEntry) -> Unit = {},
+    onTailscale: () -> Unit = {},
+    /** SpottyFly: only what is put in order or switched; audiobooks and Tailscale are under Services. */
+    orderOnly: Boolean = false) {
+    val tailnet: org.spotube.spotube.spottyfly.SpottyFlyTailnet = koinInject()
     val prefs: SpottyFlyPrefs = koinInject()
     val folds by prefs.folds.collectAsState()
     val holyArrs by koinInject<org.spotube.spotube.spottyfly.SpottyFlyHolyArrs>().account.collectAsState()
@@ -194,7 +199,7 @@ internal fun DefaultAbilityPluginList(
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(24.dp)) {
         listOf(sources, scrobble).filter { it.isNotEmpty() }.forEach { group ->
             // SpottyFly: audiobooks aren't a plugin job, so their sources are listed apart, after the others.
-            if (group === scrobble) PluginListPanel {
+            if (group === scrobble && !orderOnly) PluginListPanel {
                 SpottyFlyAudiobookSources(
                     open = unfolded || FOLD_AUDIOBOOKS in folds,
                     onToggle = { prefs.toggleFold(FOLD_AUDIOBOOKS) },
@@ -205,6 +210,12 @@ internal fun DefaultAbilityPluginList(
                     open = unfolded || FOLD_PODCASTS in folds,
                     onToggle = { prefs.toggleFold(FOLD_PODCASTS) },
                     onSetUp = onPodcasts)
+            }
+            if (group === scrobble && !orderOnly && tailnet.offered) PluginListPanel {
+                org.spotube.spotube.spottyfly.SpottyFlyAwaySources(
+                    open = unfolded || FOLD_AWAY in folds,
+                    onToggle = { prefs.toggleFold(FOLD_AWAY) },
+                    onSetUp = onTailscale)
             }
             PluginListPanel {
                 group.forEachIndexed { index, selection ->

@@ -4,7 +4,6 @@
 
 package org.spotube.spotube.spottyfly
 
-import org.spotube.spotube.openUrlInBrowser
 import org.spotube.spotube.modules.settings.components.SwitchSettingCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -108,7 +107,7 @@ internal fun SpottyFlyHolyArrsFields(holyArrs: SpottyFlyHolyArrs = koinInject())
         }
     }
 
-    SpottyFlyTailnetFields(holyArrs)
+    SpottyFlyAwayLine(holyArrs)
 
     if (account.ready) {
         val prefs: SpottyFlyPrefs = koinInject()
@@ -156,99 +155,28 @@ internal fun SpottyFlyHolyArrsFields(holyArrs: SpottyFlyHolyArrs = koinInject())
 }
 
 @Composable
-private fun Steps(title: String, steps: List<String>, note: String) {
+internal fun Steps(title: String, steps: List<String>, note: String) {
     Text(title, style = AppTheme.typography.titleSmall)
     steps.forEachIndexed { at, step -> Text("${at + 1}. $step", style = AppTheme.typography.bodySmall) }
     Text(note, style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurfaceVariant)
 }
 
-/** Joining the listener's Tailscale network, so that HolyArrs is reached from anywhere. */
+/** Which way HolyArrs is being reached. Tailscale itself is set up on its own page among the plugins. */
 @Composable
-private fun SpottyFlyTailnetFields(holyArrs: SpottyFlyHolyArrs, tailnet: SpottyFlyTailnet = koinInject()) {
+private fun SpottyFlyAwayLine(holyArrs: SpottyFlyHolyArrs, tailnet: SpottyFlyTailnet = koinInject()) {
     if (!tailnet.offered) return
     val joined by tailnet.joined.collectAsState()
     val reachable by holyArrs.reachable.collectAsState()
     val over by holyArrs.overTailscale.collectAsState()
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<TailnetCheck?>(null) }
-    // Held only until it has been used.
-    var key by remember { mutableStateOf("") }
-    var how by remember { mutableStateOf(false) }
-
-    when (result) {
-        TailnetCheck.ApiKey -> PluginCallout(stringResource(Res.string.spottyfly_tailnet_api_key), isWarning = true)
-        TailnetCheck.Failed -> PluginCallout(stringResource(Res.string.spottyfly_tailnet_failed), isWarning = true)
-        else -> if (joined) PluginCallout(stringResource(
-            when {
-                !reachable -> Res.string.spottyfly_tailnet_joined
-                over -> Res.string.spottyfly_tailnet_over
-                else -> Res.string.spottyfly_tailnet_direct
-            }
-        ))
-    }
-    PluginPanel {
-        if (!joined) SpottyFlyEntry(
-            title = stringResource(Res.string.spottyfly_tailnet_key),
-            help = stringResource(Res.string.spottyfly_tailnet_key_help),
-            value = key,
-            onChange = {
-                key = it
-                result = null
-            },
-            placeholder = "tskey-auth-…",
-            secret = true,
-        )
-        MillenniumButton(
-            onClick = {
-                busy = true
-                result = null
-                scope.launch {
-                    try {
-                        if (joined) tailnet.leave() else {
-                            result = tailnet.join(key)
-                            if (result == TailnetCheck.Joined) key = ""
-                        }
-                        holyArrs.nudge()
-                    } finally {
-                        busy = false
-                    }
-                }
-            },
-            enabled = !busy && (joined || key.isNotBlank()),
-            loading = busy,
-            style = if (joined) MillenniumButtonStyle.Secondary else MillenniumButtonStyle.Primary,
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-        ) {
-            Text(stringResource(if (joined) Res.string.spottyfly_tailnet_leave else Res.string.spottyfly_tailnet_join))
+    PluginCallout(stringResource(
+        when {
+            !joined -> Res.string.spottyfly_tailnet_elsewhere
+            !reachable -> Res.string.spottyfly_tailnet_joined
+            over -> Res.string.spottyfly_tailnet_over
+            else -> Res.string.spottyfly_tailnet_direct
         }
-    }
-    if (!joined) MillenniumButton(
-        onClick = { how = true },
-        style = MillenniumButtonStyle.Secondary,
-        modifier = Modifier.fillMaxWidth(),
-    ) { Text(stringResource(Res.string.spottyfly_tailnet_how)) }
-    if (how) SpottyFlySheet(stringResource(Res.string.spottyfly_tailnet_how), { how = false }) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Steps(
-                stringResource(Res.string.spottyfly_tailnet_how_title),
-                listOf(
-                    stringResource(Res.string.spottyfly_tailnet_how_1),
-                    stringResource(Res.string.spottyfly_tailnet_how_2),
-                    stringResource(Res.string.spottyfly_tailnet_how_3),
-                    stringResource(Res.string.spottyfly_tailnet_how_4),
-                ),
-                stringResource(Res.string.spottyfly_tailnet_how_note),
-            )
-            MillenniumButton(
-                onClick = { openUrlInBrowser(TAILSCALE_KEYS_PAGE) },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(Res.string.spottyfly_tailnet_how_open)) }
-        }
-    }
+    ))
 }
-
-private const val TAILSCALE_KEYS_PAGE = "https://login.tailscale.com/admin/settings/keys"
 
 private const val SHOWN = 100
 

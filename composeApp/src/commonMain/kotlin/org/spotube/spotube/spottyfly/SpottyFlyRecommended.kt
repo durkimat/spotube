@@ -5,6 +5,7 @@
 package org.spotube.spotube.spottyfly
 
 import org.spotube.spotube.modules.plugin.PODCAST_INDEX_PLUGIN
+import org.spotube.spotube.modules.plugin.TAILSCALE_PLUGIN
 import androidx.compose.runtime.*
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
@@ -55,6 +56,8 @@ internal fun SpottyFlyRecommendedRows(
     onHolyArrs: () -> Unit,
     onShelf: () -> Unit,
     onPodcastIndex: () -> Unit,
+    onTailscale: () -> Unit,
+    onOpen: (PluginEntry) -> Unit,
     plugins: PluginManager = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
@@ -64,6 +67,7 @@ internal fun SpottyFlyRecommendedRows(
     // Comes with the app, so there is nothing to add: only a server to point it at.
     SettingCardItem(
         title = HOLYARRS_NAME,
+        onClick = onHolyArrs,
         subtitle = stringResource(if (holyArrs.ready) Res.string.spottyfly_rec_ready else Res.string.spottyfly_rec_holyarrs),
         trailingContent = {
             if (!holyArrs.ready) MillenniumButton(onClick = onHolyArrs, style = MillenniumButtonStyle.Secondary) {
@@ -74,6 +78,7 @@ internal fun SpottyFlyRecommendedRows(
     val shelf by koinInject<SpottyFlyAudiobookshelf>().account.collectAsState()
     SettingCardItem(
         title = SHELF_NAME,
+        onClick = onShelf,
         subtitle = stringResource(if (shelf.signedIn) Res.string.spottyfly_rec_ready else Res.string.spottyfly_rec_shelf),
         trailingContent = {
             if (!shelf.signedIn) MillenniumButton(onClick = onShelf, style = MillenniumButtonStyle.Secondary) {
@@ -84,9 +89,22 @@ internal fun SpottyFlyRecommendedRows(
     val podcastIndex by koinInject<SpottyFlyPodcastIndex>().account.collectAsState()
     SettingCardItem(
         title = PODCAST_INDEX_PLUGIN.name,
+        onClick = onPodcastIndex,
         subtitle = stringResource(if (podcastIndex.ready) Res.string.spottyfly_rec_ready else Res.string.spottyfly_rec_podcast_index),
         trailingContent = {
             if (!podcastIndex.ready) MillenniumButton(onClick = onPodcastIndex, style = MillenniumButtonStyle.Secondary) {
+                Text(stringResource(Res.string.spottyfly_rec_set_up))
+            }
+        },
+    )
+    val tailnet: SpottyFlyTailnet = koinInject()
+    val joined by tailnet.joined.collectAsState()
+    if (tailnet.offered) SettingCardItem(
+        title = TAILSCALE_PLUGIN.name,
+        onClick = onTailscale,
+        subtitle = stringResource(if (joined) Res.string.spottyfly_away_joined else Res.string.spottyfly_rec_tailscale),
+        trailingContent = {
+            if (!joined) MillenniumButton(onClick = onTailscale, style = MillenniumButtonStyle.Secondary) {
                 Text(stringResource(Res.string.spottyfly_rec_set_up))
             }
         },
@@ -95,6 +113,8 @@ internal fun SpottyFlyRecommendedRows(
         val found = installed.firstOrNull { entry.isThis(it.plugin) }
         SettingCardItem(
             title = entry.name,
+            // One not yet added has only its button: there is nothing to open.
+            onClick = { found?.let { onOpen(it.plugin) } },
             subtitle = stringResource(
                 when {
                     failed == entry.name -> Res.string.spottyfly_rec_failed

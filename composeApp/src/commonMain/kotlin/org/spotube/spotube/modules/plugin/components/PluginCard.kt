@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.modules.plugin.components
 
+import spotube.composeapp.generated.resources.spottyfly_away_title
+import org.spotube.spotube.modules.plugin.TAILSCALE_PLUGIN
 import org.spotube.spotube.modules.plugin.APPLE_PODCASTS_PLUGIN
 import org.spotube.spotube.modules.plugin.AUDIOBOOKSHELF_PLUGIN
 import org.spotube.spotube.modules.plugin.PODCAST_INDEX_PLUGIN
@@ -176,6 +178,10 @@ private fun PluginRowMeta(item: PluginListItem) {
             color = AppTheme.colors.onSurfaceVariant)
         if (plugin.id == AUDIOBOOKSHELF_PLUGIN.id) Text(
             stringResource(Res.string.spottyfly_audiobooks_title),
+            style = AppTheme.typography.bodySmall,
+            color = AppTheme.colors.onSurfaceVariant)
+        if (plugin.id == TAILSCALE_PLUGIN.id) Text(
+            stringResource(Res.string.spottyfly_away_title),
             style = AppTheme.typography.bodySmall,
             color = AppTheme.colors.onSurfaceVariant)
         plugin.abilities.forEach { ability ->

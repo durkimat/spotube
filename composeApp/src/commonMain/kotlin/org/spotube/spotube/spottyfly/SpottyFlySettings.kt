@@ -242,6 +242,7 @@ private fun OrderedSources(ability: PluginAbility, open: Boolean, onToggle: () -
         }
     }
 
+    var explain by remember { mutableStateOf(false) }
     Column {
         SpottyFlyFoldHeader(
             title = stringResource(when {
@@ -252,9 +253,10 @@ private fun OrderedSources(ability: PluginAbility, open: Boolean, onToggle: () -
             summary = if (open) null else rows.filter { it.on }.mapNotNull { nameOf(it.id) }.joinToString(", "),
             open = open,
             onToggle = onToggle,
+            action = { SpottyFlyExplain(open) { explain = !explain } },
         )
         if (!open) return@Column
-        Text(
+        if (explain) Text(
             stringResource(when {
                 library -> Res.string.spottyfly_library_help
                 lyrics -> Res.string.spottyfly_lyrics_help
@@ -264,7 +266,7 @@ private fun OrderedSources(ability: PluginAbility, open: Boolean, onToggle: () -
             style = AppTheme.typography.bodySmall,
             color = AppTheme.colors.onSurfaceVariant,
         )
-        if (holyArrs) Text(
+        if (explain && holyArrs) Text(
             stringResource(if (library) Res.string.spottyfly_library_help_holyarrs else Res.string.spottyfly_sources_help_holyarrs),
             Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             style = AppTheme.typography.bodySmall,
@@ -281,6 +283,7 @@ private fun OrderedSources(ability: PluginAbility, open: Boolean, onToggle: () -
                 subtitle = if (!source.on) stringResource(Res.string.spottyfly_sources_off)
                 else stringResource(Res.string.spottyfly_sources_position, rows.filter { it.on }.indexOf(source) + 1),
                 checked = source.on,
+                icon = { SpottyFlySourceBadge(source.id, size = 26.dp) },
                 onCheckedChange = { on ->
                     save(rows.map { if (it.id == source.id) it.copy(on = on) else it }.sortedByDescending { it.on })
                 },

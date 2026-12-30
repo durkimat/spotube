@@ -98,9 +98,12 @@ in `SpottyFlyPage.kt`, not from new ones.
 - The now playing preview grows into the player, with the artwork travelling with it.
 - No now playing bar over Settings.
 - The queue opens at the song playing.
-- Music source settings live on the Plugins page, with collapsible sections. Don't repeat them in the side menu.
+- The Plugins page has two tabs. **Services**: everything that can be configured, each listed once with its logo, those
+  set up first, then "More to add"; a tap opens its page. **Order**: only what is put in order or switched on and off,
+  in folding lists with their explanations behind an i. Nothing is in both, and there is no third list.
+- Music source settings live on the Plugins page. Don't repeat them in the side menu.
 - A source's settings hold only what sets it up. What it is doing (requests, progress) belongs in Library.
-- Every source is shown the same way: logo, place under Recommended and Installed, details page, badge, and rows in
+- Every source is shown the same way: logo, one place under Services, details page, badge, and rows in
   the source lists. That goes for HolyArrs too, though it is built in and not a plugin.
 - Setting up a source that needs a key comes with instructions for getting one.
 - Categories live on Search; the listener chooses which also show on Home.
@@ -113,8 +116,7 @@ in `SpottyFlyPage.kt`, not from new ones.
   side menu or general Settings.
 - This applies to services built into the app as much as to real plugins. A built-in one is presented like a plugin,
   as HolyArrs is (`BuiltInPlugins.kt`, `SpottyFlyRecommended.kt`).
-- Each is offered in **Recommended plugins**, and appears in the section for what it does. A new kind of service gets
-  its own section (audiobooks: an "Audiobooks" section).
+- Each is listed under Services, saying what it is for. A new kind of service is a new row there, not a new section.
 - The screen that uses a service shows its content. When it isn't set up, it may say so and lead to the Plugins
   page, but it has no sign-in form of its own.
 - Secrets are never logged or shown back, and are kept no longer than needed (Audiobookshelf's password isn't kept).
@@ -123,7 +125,8 @@ in `SpottyFlyPage.kt`, not from new ones.
 ## Reaching HolyArrs away from home
 
 - Built into the app with Tailscale's own library: no Tailscale app, no VPN, and it carries only SpottyFly's requests
-  to HolyArrs. It is a panel on HolyArrs' page.
+  to HolyArrs. It has its own page among the plugins, with our own mark, so
+  that other things at home can use it later; HolyArrs' page only says which way it is being reached.
 - It knows when the phone is at home: HolyArrs is tried directly first, again on every change of network, and
   Tailscale rests while that works. The panel says which way it is.
 - One auth key can serve the family. It is used once and not kept, never built into the app, and an access token is
@@ -144,7 +147,7 @@ in `SpottyFlyPage.kt`, not from new ones.
 - Marks are icons (a pin for pinned, a heart for Liked Songs), never emoji or text characters.
 - **Every source has a logo**, built-in ones and ones added later included. Adding a source isn't finished until it
   has one.
-- The same logo is used everywhere the source appears: the Plugins page and Recommended plugins, song and list
+- The same logo is used everywhere the source appears: the Plugins page, song and list
   marks, the player, and the Source badges settings.
 - The listener can replace any source's mark with their own PNG in **Source badges** (and reset it), so every source
   must be listed there.
@@ -205,7 +208,7 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
   sits with the followed ones. Only the address's server is shown back: the rest can hold a subscriber's key.
 
 Podcast directories (Apple Podcasts, Podcast Index) are shown like plugins: a row each with a switch under
-Podcasts, a page of their own, and a place under Installed. Their marks are ours, not the services' logos.
+Podcasts, a page of their own, and a place under Services. Their marks are ours, not the services' logos.
 Podcast Index takes the listener's own key: its terms forbid one built into open source. Never ship one.
 
 ## Live radio
