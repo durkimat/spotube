@@ -14,12 +14,9 @@
 // NTP math (the formulas, not the GPL code, are used here).
 //
 // Wire-format notes verified against pyatv (2026-05 tree):
-//  * ANNOUNCE advertises raw PCM: `a=rtpmap:96 L16/44100/2` with the
-//    classic ALAC-style fmtp parameter list, every modern receiver
-//    (Apple + shairport-sync) accepts uncompressed L16, which spares
-//    us an ALAC encoder for Phase 1.
-//  * Payload byte order is BIG-endian s16 (RFC 3551 L16 network order;
-//    pyatv byteswaps its little-endian buffers before sending).
+//  * ANNOUNCE advertises ALAC (`a=rtpmap:96 AppleLossless`) and each packet is an
+//    uncompressed ALAC frame, so no real encoder is needed. SpottyFly changed
+//    this from raw L16, which Shairport Sync 5 played as silence.
 //  * All RTP-family packet fields are big-endian (pyatv defpacket ">").
 //  * The timeline: start_ts = ntp2ts(ntp_now); the per-packet RTP
 //    timestamp is head_ts - start_ts + latency (so it STARTS at
@@ -100,7 +97,6 @@ namespace {
 constexpr int      kFramesPerPacket = 352;          // RAOP fixed
 constexpr uint32_t kRaopRate        = 44100;        // RAOP fixed
 constexpr int      kChannels        = 2;
-constexpr int      kPayloadBytes    = kFramesPerPacket * kChannels * 2;
 constexpr int      kBacklogSize     = 1024;         // power of two
 constexpr int      kPacerMs         = 8;            // ~ 1 packet/tick
 constexpr int      kMaxPacketsPerTick = 16;         // GUI-stall catch-up cap
@@ -1077,8 +1073,9 @@ void RaopSender::sendOptions_() {
 }
 
 void RaopSender::sendAnnounce_() {
-    // pyatv ANNOUNCE_PAYLOAD: raw PCM (L16) with the classic fmtp
-    // parameter list (352 frames/packet, 16-bit, 2 ch, 44100 Hz).
+    // SpottyFly: announced as ALAC, as iTunes does, with the classic fmtp list (352
+    // frames/packet, 16-bit, 2 ch, 44100 Hz). Raw PCM (L16) played as silence on
+    // Shairport Sync 5, which decodes a classic stream as ALAC whatever it was told.
     const std::string& localIp  = localIp_;
     const std::string& remoteIp = hostIp_;
     std::string sdp;
@@ -1088,7 +1085,7 @@ void RaopSender::sendAnnounce_() {
     sdp += "c=IN IP4 " + remoteIp + "\r\n";
     sdp += "t=0 0\r\n";
     sdp += "m=audio 0 RTP/AVP 96\r\n";
-    sdp += "a=rtpmap:96 L16/44100/2\r\n";
+    sdp += "a=rtpmap:96 AppleLossless\r\n";
     sdp += "a=fmtp:96 352 0 16 40 10 14 2 255 0 0 44100\r\n";
     sendRequest_("ANNOUNCE", rtspUri_(), "application/sdp", sdp);
 }
@@ -1990,21 +1987,8 @@ void RaopSender::sendAudioPacket_() {
     be32(header, rtptime32_());
     be32(header, sessionId_);                 // SSRC = session id (pyatv)
 
-    // Payload:
-    //  * AP2 realtime (type 0x60) is HARDCODED ALAC on the receiver -> send an
-    //    uncompressed-ALAC frame (#90).
-    //  * AP1 RAOP announces L16 (RFC 3551) -> BIG-endian s16 raw PCM.
-    std::string payload;
-    if (ap2_ && ap2_->encryptAudio) {
-        payload = encodeAlacFrame_(frames, kFramesPerPacket);
-    } else {
-        payload.reserve(kPayloadBytes);
-        for (int i = 0; i < kFramesPerPacket * kChannels; ++i) {
-            const uint16_t s = uint16_t(frames[i]);
-            payload += char(s >> 8);
-            payload += char(s & 0xFF);
-        }
-    }
+    // Both transports carry uncompressed ALAC frames.
+    const std::string payload = encodeAlacFrame_(frames, kFramesPerPacket);
 
     // v0.66.x Phase 3, AP2 receivers get the payload ChaCha20-Poly1305
     // encrypted (AAD = header[4..12], trailing 8-byte nonce). AP1 = identity.

@@ -7,9 +7,9 @@
 // you drive the whole transport yourself. this class does both eras:
 //
 //   AirPlay 1 (the old, unencrypted way -- shairport-sync, apple tv 3, raop
-//   speakers/avrs): plain RTSP OPTIONS -> ANNOUNCE (SDP L16/44100/2, 352
+//   speakers/avrs): plain RTSP OPTIONS -> ANNOUNCE (SDP ALAC, 352
 //   frames/packet) -> SETUP -> RECORD -> [SET_PARAMETER volume] -> TEARDOWN,
-//   with the audio as RTP type 0x60 (big-endian L16), a 1 Hz SYNC mapping the
+//   with the audio as RTP type 0x60 (uncompressed ALAC), a 1 Hz SYNC mapping the
 //   RTP timeline onto NTP wall time, our own timing + retransmit udp servers.
 //
 //   AirPlay 2 realtime (the modern apple tv 4K / homepod / macOS path -- the
