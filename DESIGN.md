@@ -123,6 +123,8 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
   all"), then "Episodes" (matched on their names and descriptions, those with the words in the name first, with the
   matching words shown otherwise). Downloaded episodes are searched too, with no connection needed. Neither
   directory searches what is said in an episode.
+- Every podcast in a list or grid has an i button: what it is about (from its own feed, read when asked), how many
+  episodes, the latest date, Open and Follow. Podcast search results are a list only, with no grid button.
 - Lists of podcasts, books and stations offer Library's list or grid button and share its setting. Episodes and
   chapters stay lists. The tuning dial is unchanged.
 - Every episode in a feed is listed, under fold headings by series (by year when a long feed numbers none), newest

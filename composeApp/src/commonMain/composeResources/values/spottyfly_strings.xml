@@ -650,6 +650,9 @@
     <string name="spottyfly_pod_found_episodes">Episodes</string>
     <string name="spottyfly_pod_show_all">Show all %1$d</string>
     <string name="spottyfly_pod_open">Open podcast</string>
+    <string name="spottyfly_pod_latest">Latest %1$s</string>
+    <string name="spottyfly_pod_about_failed">Couldn’t read this podcast’s details. Tap to try again.</string>
+    <string name="spottyfly_pod_about_none">This podcast gives no description.</string>
     <string name="spottyfly_pod_none_continue">Nothing part heard yet.</string>
     <string name="spottyfly_pod_none_downloaded">Nothing downloaded yet.</string>
     <string name="spottyfly_pod_search_episodes">Search these episodes</string>

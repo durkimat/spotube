@@ -103,4 +103,17 @@ class SpottyFlyEpisodeSearchTest {
         broadcast.searchPodcastIndex(false)
         assertNull(broadcast.episodesAbout("lycett"))
     }
+
+    @Test
+    fun aPodcastIsDescribedByItsFeedNotItsEpisodes() {
+        fun item(date: String, n: Int) = "<item><description>Episode words</description><pubDate>Mon, $date 06:00:00 GMT</pubDate>" +
+            "<enclosure url=\"https://example.org/$n.mp3\"/></item>"
+        val feed = "<rss><channel><title>T</title><description><![CDATA[<p>All about gardens.</p>]]></description>" +
+            item("01 Jan 2026", 1) + item("05 Dec 2026", 2) + "</channel></rss>"
+        assertEquals(ShowAbout("All about gardens.", 2, "05 Dec 2026"), parseAbout(feed))
+        // Described only after its episodes, or not at all.
+        val late = "<rss><channel>" + item("01 Jan 2026", 1) + "<itunes:summary>Late words</itunes:summary></channel></rss>"
+        assertEquals("Late words", parseAbout(late).text)
+        assertEquals("", parseAbout("<rss><channel>" + item("01 Jan 2026", 1) + "</channel></rss>").text)
+    }
 }

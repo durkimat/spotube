@@ -253,6 +253,57 @@ internal fun SpottyFlyEpisodesPage(
     }
 }
 
+/** What a podcast is about, read from its feed when asked for. */
+@Composable
+internal fun ShowSheet(
+    show: Show,
+    followed: Boolean,
+    onFollow: () -> Unit,
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit,
+    broadcast: SpottyFlyBroadcast = koinInject(),
+) {
+    var attempt by remember { mutableIntStateOf(0) }
+    var loading by remember(show.feed) { mutableStateOf(true) }
+    var about by remember(show.feed) { mutableStateOf<ShowAbout?>(null) }
+    LaunchedEffect(show.feed, attempt) {
+        loading = true
+        about = broadcast.about(show)
+        loading = false
+    }
+    SpottyFlySheet(show.title, onDismiss) {
+        val read = about
+        val facts = listOfNotNull(
+            show.author.takeIf { it.isNotEmpty() && it != show.title },
+            read?.takeIf { it.episodes > 0 }?.let {
+                pluralStringResource(Res.plurals.spottyfly_pod_episodes, it.episodes, it.episodes)
+            },
+            read?.latest?.takeIf { it.isNotEmpty() }?.let { stringResource(Res.string.spottyfly_pod_latest, it) },
+        ).joinToString("  •  ")
+        if (facts.isNotEmpty()) Words(facts, 13, color = MillenniumTheme.colors.muted, lines = 4)
+        SpottyFlyActions(Modifier.padding(vertical = 10.dp)) {
+            SpottyFlyAction(stringResource(Res.string.spottyfly_pod_open), SpottyFlyIcons.Rows) {
+                onDismiss()
+                onOpen()
+            }
+            SpottyFlyAction(
+                stringResource(if (followed) Res.string.spottyfly_broadcast_following else Res.string.spottyfly_broadcast_follow),
+                if (followed) SpottyFlyIcons.Check else SpottyFlyIcons.Add, onClick = onFollow,
+            )
+        }
+        val muted = MillenniumTheme.colors.muted
+        when {
+            loading -> Words(stringResource(Res.string.spottyfly_broadcast_looking), 13, Modifier.padding(bottom = 16.dp), color = muted)
+            read == null -> Words(
+                stringResource(Res.string.spottyfly_pod_about_failed), 13,
+                Modifier.fillMaxWidth().clickable { attempt++ }.padding(bottom = 16.dp), color = muted, lines = 3,
+            )
+            read.text.isEmpty() -> Words(stringResource(Res.string.spottyfly_pod_about_none), 13, Modifier.padding(bottom = 16.dp), color = muted)
+            else -> Words(read.text, 14, Modifier.padding(bottom = 8.dp), lines = Int.MAX_VALUE)
+        }
+    }
+}
+
 /** What is said about one episode, with what can be done to it. */
 @Composable
 internal fun EpisodeSheet(
@@ -424,6 +475,8 @@ internal class Tile(
     val current: Boolean = false,
     val mark: RowMark? = null,
     val onMark: () -> Unit = {},
+    /** Opens what there is to know about it; null where there is no such thing. */
+    val onInfo: (() -> Unit)? = null,
     val onClick: () -> Unit,
 )
 
@@ -432,7 +485,9 @@ private const val ACROSS = 3
 /** [tiles] as rows or, as in Library, a grid of covers, within a list that has headings of its own. */
 internal fun LazyListScope.covers(tiles: List<Tile>, grid: Boolean) {
     if (!grid) {
-        items(tiles) { Line(it.title, it.detail, it.current, it.mark, it.art, it.onMark, onClick = it.onClick) }
+        items(tiles) {
+            Line(it.title, it.detail, it.current, it.mark, it.art, it.onMark, onInfo = it.onInfo, onClick = it.onClick)
+        }
         return
     }
     itemsIndexed(tiles.chunked(ACROSS)) { _, row ->
@@ -442,6 +497,13 @@ internal fun LazyListScope.covers(tiles: List<Tile>, grid: Boolean) {
                 Column(Modifier.weight(1f).clickable(onClick = tile.onClick), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box {
                         Cover(tile.art, Modifier.fillMaxWidth().aspectRatio(1f))
+                        tile.onInfo?.let { open ->
+                            RoundButton(
+                                SpottyFlyIcons.Info, stringResource(Res.string.spottyfly_pod_info),
+                                Modifier.align(Alignment.TopEnd).padding(4.dp).background(colors.background.copy(alpha = 0.75f), CircleShape),
+                                size = 32.dp, iconSize = 18.dp, tint = colors.text, onClick = open,
+                            )
+                        }
                         tile.mark?.icon?.let { icon ->
                             RoundButton(
                                 icon, tile.mark.description,

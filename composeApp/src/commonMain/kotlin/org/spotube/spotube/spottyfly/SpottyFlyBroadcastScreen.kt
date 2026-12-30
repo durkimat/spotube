@@ -463,6 +463,7 @@ private fun PodcastTab(
     var allPodcasts by rememberSaveable(term) { mutableStateOf(false) }
     var episodesShown by rememberSaveable(term) { mutableIntStateOf(DISCOVER_PAGE) }
     var about by remember { mutableStateOf<EpisodeFind?>(null) }
+    var aboutShow by remember { mutableStateOf<Show?>(null) }
     val results = key(term) { rememberLazyListState() }
     val queue: AudioPlayerQueue = koinInject()
     val playing by queue.currentQueueEntryFlow.collectAsState()
@@ -507,14 +508,15 @@ private fun PodcastTab(
     }
 
     fun tiles(shows: List<Show>) = shows.map { show ->
-        Tile(show.title, show.author, show.art) { onOpen(OpenShow(show, false)) }
+        Tile(show.title, show.author, show.art, onInfo = { aboutShow = show }) { onOpen(OpenShow(show, false)) }
     }
     val searching = term.length >= 3
     if (!searching) {
         SectionChips(Section.entries, section) { section = it }
     }
-    WithViewButton(grid) {
-        if (!searching && section == Section.Discover && charted) SpottyFlyFilters {
+    // Search results carry too much to read for a grid, so they are a list and offer no choice.
+    if (!searching) WithViewButton(grid) {
+        if (section == Section.Discover && charted) SpottyFlyFilters {
             items(podcastTopics) { (label, value) -> SpottyFlySubChip(label, topic == value) { topic = value } }
         }
     }
@@ -554,7 +556,7 @@ private fun PodcastTab(
                 }
                 if (found !is Answer.Got) status(found, stringNone = Res.string.spottyfly_broadcast_none) { foundAttempt++ }
                 // A few at first, so that the episodes aren't a long way down.
-                covers(tiles(if (allPodcasts) shows else shows.take(PODCASTS_FIRST)), grid)
+                covers(tiles(if (allPodcasts) shows else shows.take(PODCASTS_FIRST)), grid = false)
                 if (!allPodcasts && shows.size > PODCASTS_FIRST) item {
                     Centred {
                         SpottyFlyAction(stringResource(Res.string.spottyfly_pod_show_all, shows.size), SpottyFlyIcons.Add) {
@@ -626,6 +628,16 @@ private fun PodcastTab(
                 }
             }
         }
+    }
+
+    aboutShow?.let { show ->
+        ShowSheet(
+            show,
+            followed = saved.shows.any { it.feed == show.feed },
+            onFollow = { broadcast.toggle(show) },
+            onOpen = { onOpen(OpenShow(show, false)) },
+            onDismiss = { aboutShow = null },
+        )
     }
 
     about?.let { find ->

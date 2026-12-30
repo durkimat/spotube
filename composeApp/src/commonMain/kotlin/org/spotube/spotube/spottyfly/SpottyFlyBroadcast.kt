@@ -372,6 +372,12 @@ internal class SpottyFlyBroadcast(
         parameter("output", "json")
     }?.let(::parseArchiveBooks)
 
+    /** What a podcast's own feed says about it; null when the feed can't be had. */
+    suspend fun about(show: Show): ShowAbout? {
+        val feed = ask(show.feed) {} ?: return null
+        return withContext(Dispatchers.Default) { parseAbout(feed) }
+    }
+
     suspend fun episodes(show: Show): List<Episode>? {
         val feed = ask(show.feed) {} ?: return null
         // A long archive takes a moment to read.
@@ -612,6 +618,19 @@ internal fun parseShow(xml: String, address: String): Show? {
         element(about, "title").ifEmpty { feedHost(address) }, element(about, "itunes:author"), address,
         art.takeIf { it.startsWith("http") }.orEmpty(), byAddress = true,
     )
+}
+
+/** A podcast as its feed describes it. [latest] is the date of its first listed episode, empty if unknown. */
+internal data class ShowAbout(val text: String, val episodes: Int, val latest: String)
+
+internal fun parseAbout(xml: String): ShowAbout {
+    // The podcast's own words are outside its episodes, nearly always before them.
+    val own = xml.substringBefore("<item") + xml.substringAfterLast("</item>", "")
+    val said = element(own, "description").ifEmpty { element(own, "itunes:summary") }.ifEmpty { element(own, "itunes:subtitle") }
+    val episodes = parseFeed(xml, MAX_EPISODES)
+    // Most feeds list the newest first; some the oldest.
+    val latest = episodes.maxByOrNull { dateKey(it.date) }?.date.orEmpty()
+    return ShowAbout(plainText(said), episodes.size, latest.takeIf { dateKey(it) > 0 }.orEmpty())
 }
 
 /** "1:02:03", "62:03" or "3723" as seconds. */
