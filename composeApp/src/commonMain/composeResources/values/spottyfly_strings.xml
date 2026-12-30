@@ -428,6 +428,9 @@
     <string name="spottyfly_retry_all">Retry all</string>
     <string name="spottyfly_checking">Checking your downloaded lists…</string>
     <string name="spottyfly_check_no_connection">No connection, so the lists can’t be checked.</string>
+    <string name="spottyfly_rereading">Checking your library…</string>
+    <string name="spottyfly_reread_no_connection">No connection, so your library can’t be checked.</string>
+    <string name="spottyfly_reread_failed">Part of your library couldn’t be read. Try again shortly.</string>
     <string name="spottyfly_nothing_new">No new songs.</string>
     <string name="spottyfly_new_found">New songs found: %1$d. Downloading them now.</string>
     <string name="spottyfly_song_failed">Didn’t download</string>

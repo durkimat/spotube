@@ -1012,7 +1012,7 @@ private fun Entries(
             Modifier.padding(end = 8.dp), iconSize = 20.dp,
         ) { prefs.setLibraryGrid(!wantsGrid) }
     }
-    SpottyFlyPullToRefresh(LocalPull.current ?: onRetry, Modifier.fillMaxSize()) {
+    SpottyFlyPullToRefresh(LocalPull.current ?: rememberSpottyFlyReread(onRetry), Modifier.fillMaxSize()) {
     if (grid) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
