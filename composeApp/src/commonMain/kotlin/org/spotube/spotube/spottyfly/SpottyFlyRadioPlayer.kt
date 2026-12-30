@@ -351,7 +351,7 @@ internal fun SpottyFlyWhichSong(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Cover(track.art(), Modifier.size(48.dp))
+                Cover(track.art(), Modifier.size(64.dp))
                 Column(Modifier.weight(1f)) {
                     Words(track.title, 15, weight = FontWeight.Medium)
                     Words(

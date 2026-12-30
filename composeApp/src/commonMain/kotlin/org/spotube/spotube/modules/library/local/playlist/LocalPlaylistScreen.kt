@@ -93,6 +93,9 @@ fun LocalPlaylistScreen(
                     snackbarHostState?.show(message, issueReports)
                 }
             }
+            val edit = stringResource(Res.string.spottyfly_edit)
+            val export = stringResource(Res.string.playlist_transfer_export_action)
+            val delete = stringResource(Res.string.local_playlist_delete)
             LocalCollectionScreen(
                 title = playlist.name,
                 description = playlist.description?.takeIf { it.isNotBlank() }
@@ -109,6 +112,12 @@ fun LocalPlaylistScreen(
                 onRemoveTrack = viewModel::removeTrack,
                 onEdit = viewModel::showEdit,
                 sharedElementKey = "local_playlist_art_${playlist.id}",
+                onAddSongs = viewModel::showAddTracks,
+                menu = listOf(
+                    edit to { viewModel.showEdit() },
+                    export to { viewModel.showExport() },
+                    delete to { viewModel.confirmDelete() },
+                ),
                 extraActions = {
                     MillenniumIconButton(
                         onClick = viewModel::showExport,

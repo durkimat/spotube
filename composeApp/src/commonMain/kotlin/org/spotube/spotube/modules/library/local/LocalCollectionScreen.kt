@@ -103,7 +103,17 @@ fun LocalCollectionScreen(
     sharedElementKey: String? = null,
     /** Used by the headless layout gallery, which has no desktop Window for ApplicationMainBar. */
     showTopBar: Boolean = true,
+    /** SpottyFly's page has these as a button of its own and lines in its menu. */
+    onAddSongs: (() -> Unit)? = null,
+    menu: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
+    if (org.spotube.spotube.spottyfly.LocalSpottyFly.current != null) {
+        org.spotube.spotube.spottyfly.SpottyFlyLocalCollection(
+            title, description, artwork, round = artworkShape == androidx.compose.foundation.shape.CircleShape,
+            tracks, isPlaying, onPlay, onShuffle, onTrackClick, onRemoveTrack, onAddSongs, menu,
+        )
+        return
+    }
     val listState = rememberLazyListState()
     val collapsed by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 400 } }
     Column(Modifier.fillMaxSize()) {

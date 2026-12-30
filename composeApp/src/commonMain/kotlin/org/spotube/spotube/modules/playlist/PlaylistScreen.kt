@@ -170,7 +170,12 @@ fun PlaylistScreen(
         showFollowButton = !spottyFly && playlistId != "saved_tracks",
         // SpottyFly has its own sheet: Spotube's would also set who can see the playlist.
         onEdit = if (!isOwner) null else if (spottyFly) ({ managing = true }) else viewModel::showEditPlaylist,
-        onAddSongs = if (isOwner) ({ showAddTracksDialog = true }) else null,
+        // As on the listener's own playlists, songs are found in Search and added from their menu.
+        onAddSongs = when {
+            !isOwner -> null
+            spottyFly -> ({ navigationCommands.navigateTo(Routes.Search) })
+            else -> ({ showAddTracksDialog = true })
+        },
         extraActions = if (dataState != null && dataState.tracks.isNotEmpty()) {
             {
                 MillenniumIconButton(

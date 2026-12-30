@@ -399,26 +399,28 @@ fun TrackList(
         }
     }
 
+    val trackCardRows: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                // SpottyFly draws no card, so it leaves no room for one.
+                .padding(vertical = if (spottyFly) 0.dp else cardLook.innerPadding)
+        ) {
+            visibleTracks.forEachIndexed { displayedIndex, track ->
+                if (displayedIndex > 0 && !spottyFly) {
+                    MillenniumSeparator()
+                }
+                trackRow(displayedIndex, track)
+            }
+            trackCardFooter()
+        }
+    }
     val trackCardContent: @Composable () -> Unit = {
-        MillenniumCard(
+        if (spottyFly) trackCardRows() else MillenniumCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = cardLook.outerPadding),
-            contentPadding = PaddingValues(0.dp)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = cardLook.innerPadding, bottom = cardLook.innerPadding)
-            ) {
-                visibleTracks.forEachIndexed { displayedIndex, track ->
-                    if (displayedIndex > 0 && !spottyFly) {
-                        MillenniumSeparator()
-                    }
-                    trackRow(displayedIndex, track)
-                }
-                trackCardFooter()
-            }
-        }
+            contentPadding = PaddingValues(0.dp)) { trackCardRows() }
     }
 
     // SpottyFly: several songs are added with the same sheet as one, its own playlists included.
@@ -676,7 +678,7 @@ fun TrackList(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = if (isCompact) 6.dp else 16.dp, vertical = 8.dp),
+                .padding(horizontal = if (spottyFly) 0.dp else if (isCompact) 6.dp else 16.dp, vertical = if (spottyFly) 0.dp else 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)) {
             header?.invoke()
             if (showFilterRow) {
@@ -829,7 +831,8 @@ private fun TrackListRow(
 
                 Box(
                     modifier = Modifier
-                        .size(look.artworkSize)
+                        // SpottyFly: one size of picture on every row.
+                        .size(if (LocalSpottyFly.current != null) 64.dp else look.artworkSize)
                         .clip(look.artworkShape)
                         .hoverable(interactionSource = artworkInteractionSource),
                     contentAlignment = Alignment.Center) {

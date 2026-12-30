@@ -360,7 +360,7 @@ internal fun Shelf(title: String, items: List<MetadataBrowseItem>) {
 }
 
 @Composable
-private fun Tile(
+internal fun Tile(
     image: String?, title: String, subtitle: String, round: Boolean = false, onHold: SpottyFlyItem? = null,
     /** Whose mark a tile with no menu of its own carries. */
     source: String = "",

@@ -153,7 +153,7 @@ private fun SongRow(track: MetadataTrack, actions: SpottyFlySongActions) {
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Cover((track.album?.thumbnails?.takeIf { it.isNotEmpty() } ?: track.thumbnails)?.firstOrNull()?.url, Modifier.size(48.dp))
+        Cover((track.album?.thumbnails?.takeIf { it.isNotEmpty() } ?: track.thumbnails)?.firstOrNull()?.url, Modifier.size(64.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Words(track.title, 15, color = if (state.isCurrentlyPlaying) colors.accent else colors.text)
             Row(verticalAlignment = Alignment.CenterVertically) {

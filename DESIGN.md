@@ -55,6 +55,10 @@ in `SpottyFlyPage.kt`, not from new ones.
 - One size of section heading (`SpottyFlySectionTitle`).
 - Rows have 64 dp pictures, stations included, and their marks are icons, never text characters.
 - Controls are in the theme colour: sliders, and the chosen one of a set of buttons.
+- A page about one thing is laid out like a playlist page: back, the picture (round for an artist), the name, a line
+  with the source's mark, one row of buttons, then the rows with no card around them. That is artists (of a service or
+  the phone), phone albums and playlists, podcasts and audiobooks.
+- "Add songs" opens Search, for Local and Cloud playlists alike.
 
 ## Refreshing
 

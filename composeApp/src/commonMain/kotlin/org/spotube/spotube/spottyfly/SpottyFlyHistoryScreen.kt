@@ -159,7 +159,7 @@ internal fun SpottyFlyHistoryRows(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Cover(song.track?.art(), Modifier.size(48.dp))
+                    Cover(song.track?.art(), Modifier.size(64.dp))
                     Column(Modifier.weight(1f)) {
                         Words(song.title, 15, weight = FontWeight.Medium)
                         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -84,6 +84,9 @@ Never keep two of the same thing, unless each does something the other can't.
 - Playlist sync (`SpottyFlySync*.kt`, `SyncLink` in `SpottyFlyPlaylists.kt`): own playlists kept in step with the
   account's through the plugin API, read page by page by position (a plugin may stop early). Hooks:
   `CollectionView` (`LocalSpottyFlyReload`), and the playlist route in `SpottyFlyEntries.kt`.
+- Artist and phone pages laid out like our playlist page (`SpottyFlyCollections.kt`). Hooks: `LocalCollectionScreen`
+  returns early to ours, `ArtistScreen` swaps their header card and shelves, and `TrackList` draws no card and uses
+  64 dp pictures. Anything they add to those screens needs adding to ours.
 - A bundled, patched copy of the Spotify plugin (`SpottyFlyBundled.kt`); theirs is installed by hand.
 - Lyrics sources and saved lyrics, equaliser, sleep timer.
 - Full backup and restore.

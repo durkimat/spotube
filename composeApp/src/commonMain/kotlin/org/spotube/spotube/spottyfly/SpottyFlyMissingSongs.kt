@@ -119,7 +119,7 @@ internal fun ColumnScope.SpottyFlyMissingList(
                     .padding(horizontal = 16.dp, vertical = rowSpace(6.dp)),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {
-                Cover(track.album?.thumbnails?.firstOrNull()?.url, Modifier.size(48.dp))
+                Cover(track.album?.thumbnails?.firstOrNull()?.url, Modifier.size(64.dp))
                 Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
                     Words(track.title, 15, weight = FontWeight.Medium, color = if (out) muted else MillenniumTheme.colors.text)
                     Words(track.artists.joinToString { it.name } + " • " + state, 12, color = muted)

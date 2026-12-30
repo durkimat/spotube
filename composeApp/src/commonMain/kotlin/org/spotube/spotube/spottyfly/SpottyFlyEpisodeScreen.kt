@@ -83,6 +83,7 @@ internal fun SpottyFlyEpisodesPage(
     var opened by remember(origin.id, oldestFirst) { mutableStateOf<Set<String>?>(null) }
     var about by remember { mutableStateOf<Episode?>(null) }
     var settingAuto by remember { mutableStateOf(false) }
+    var more by remember(origin.id) { mutableStateOf(false) }
 
     val what = if (book) Res.plurals.spottyfly_pod_chapters else Res.plurals.spottyfly_pod_episodes
     val download = stringResource(Res.string.spottyfly_menu_download)
@@ -126,44 +127,62 @@ internal fun SpottyFlyEpisodesPage(
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 24.dp)) {
         item {
             val going = waiting(all)
-            SpottyFlyActions(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                SpottyFlyAction(stringResource(Res.string.spottyfly_broadcast_back), SpottyFlyIcons.Back, onClick = onBack)
-                if (followed != null) SpottyFlyAction(
-                    stringResource(if (followed) Res.string.spottyfly_broadcast_following else Res.string.spottyfly_broadcast_follow),
-                    if (followed) SpottyFlyIcons.Check else SpottyFlyIcons.Add, onClick = onFollow,
-                )
-                if (followed == true && !book) {
-                    val latest = saved.auto[origin.id]?.latest ?: 0
-                    SpottyFlyAction(
-                        if (latest == 0) stringResource(Res.string.spottyfly_auto_off)
-                        else stringResource(Res.string.spottyfly_auto_latest, latest),
-                        SpottyFlyIcons.Clock,
-                    ) { settingAuto = true }
+            val muted = MillenniumTheme.colors.muted
+            val latest = saved.auto[origin.id]?.latest ?: 0
+            val art = origin.art.ifEmpty { mine.firstOrNull()?.origin?.art.orEmpty() }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.fillMaxWidth()) {
+                    RoundButton(
+                        SpottyFlyIcons.Back, stringResource(Res.string.spottyfly_broadcast_back),
+                        Modifier.align(Alignment.TopStart), onClick = onBack,
+                    )
+                    Cover(art, Modifier.size(180.dp).align(Alignment.TopCenter))
                 }
-                if (!book && all.size > 1) SpottyFlyAction(
-                    stringResource(if (oldestFirst) Res.string.spottyfly_pod_oldest else Res.string.spottyfly_pod_newest),
-                    SpottyFlyIcons.Sort,
-                ) { broadcast.oldestFirst(origin.id, !oldestFirst) }
-                if (going.isNotEmpty()) SpottyFlyAction(stringResource(Res.string.spottyfly_pod_stop), SpottyFlyIcons.Stop) {
-                    saving.stop(going)
-                } else if (!downloadedOnly && all.any { it.url !in keptUrls }) SpottyFlyAction(
-                    stringResource(Res.string.spottyfly_pod_download_all), SpottyFlyIcons.Download,
-                ) { keep(listed) }
-                val played = mine.filter { places[it.url]?.finished == true }
-                if (downloadedOnly && !book && played.isNotEmpty()) SpottyFlyAction(
-                    stringResource(Res.string.spottyfly_pod_remove_played), SpottyFlyIcons.Trash,
-                ) { remove(played.map { it.episode() }) }
-                if (mine.isNotEmpty()) SpottyFlyAction(
-                    stringResource(Res.string.spottyfly_pod_remove_all), SpottyFlyIcons.Trash,
-                ) { asking = true to mine.map { it.episode() } }
-            }
-            SpottyFlySectionTitle(origin.title)
-            if (book) Row(
-                Modifier.padding(start = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                SpottyFlySourceBadge(bookSource(origin.id), size = 18.dp)
-                Words(origin.by, 13, color = MillenniumTheme.colors.muted)
+                Words(origin.title, 24, weight = FontWeight.ExtraBold, lines = 3)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SpottyFlySourceBadge(if (book) bookSource(origin.id) else "", size = 18.dp)
+                    Words(origin.by, 13, color = muted, lines = 2)
+                }
+                if (followed == true && !book && latest > 0) Words(
+                    stringResource(Res.string.spottyfly_auto_latest, latest), 12,
+                    Modifier.clickable { settingAuto = true }, color = MillenniumTheme.colors.accent, lines = 2,
+                )
+                // Carries on with the one part way through, else the first not yet heard.
+                val next = listed.filter { places[it.url]?.finished == false }.maxByOrNull { places[it.url]?.at ?: 0 }
+                    ?: listed.firstOrNull { places[it.url]?.finished != true }
+                    ?: listed.firstOrNull()
+                val button = rememberCollectionPlayButton(listed.any { it.url == playingUrl }) {
+                    if (next != null) play(listed, listed.indexOf(next))
+                }
+                SpottyFlyListRow(
+                    finding = false,
+                    onFind = null,
+                    onMore = { more = true },
+                    playing = button.playing,
+                    onShuffle = null,
+                    onPlay = button.onClick.takeIf { listed.isNotEmpty() },
+                ) {
+                    if (followed != null) RoundButton(
+                        if (followed) SpottyFlyIcons.Added else SpottyFlyIcons.Add,
+                        stringResource(
+                            if (followed) Res.string.spottyfly_broadcast_following else Res.string.spottyfly_broadcast_follow,
+                        ),
+                        tint = if (followed) MillenniumTheme.colors.accent else muted,
+                        onClick = onFollow,
+                    )
+                    val missing = !downloadedOnly && all.any { it.url !in keptUrls }
+                    if (going.isNotEmpty()) RoundButton(
+                        SpottyFlyIcons.Stop, stringResource(Res.string.spottyfly_pod_stop), tint = MillenniumTheme.colors.accent,
+                    ) { saving.stop(going) }
+                    else if (missing || mine.isNotEmpty()) RoundButton(
+                        SpottyFlyIcons.Download,
+                        stringResource(if (missing) Res.string.spottyfly_pod_download_all else Res.string.spottyfly_pod_remove_all),
+                        tint = if (missing) muted else MillenniumTheme.colors.accent,
+                    ) { if (missing) keep(listed) else asking = true to mine.map { it.episode() } }
+                }
             }
             if (going.isNotEmpty()) Note(stringResource(Res.string.spottyfly_pod_to_go, going.size))
             else if (full != null) Note(
@@ -217,6 +236,42 @@ internal fun SpottyFlyEpisodesPage(
             }
         }
     }
+    }
+
+    if (more) SpottyFlySheet(origin.title, { more = false }) {
+        if (!book && all.size > 1) DeviceRow(
+            stringResource(Res.string.track_list_sort),
+            stringResource(if (oldestFirst) Res.string.spottyfly_pod_oldest else Res.string.spottyfly_pod_newest),
+        ) {
+            more = false
+            broadcast.oldestFirst(origin.id, !oldestFirst)
+        }
+        if (followed == true && !book) {
+            val latest = saved.auto[origin.id]?.latest ?: 0
+            DeviceRow(
+                if (latest == 0) stringResource(Res.string.spottyfly_auto_off)
+                else stringResource(Res.string.spottyfly_auto_latest, latest),
+                null,
+            ) {
+                more = false
+                settingAuto = true
+            }
+        }
+        if (!downloadedOnly && all.any { it.url !in keptUrls }) DeviceRow(
+            stringResource(Res.string.spottyfly_pod_download_all), null,
+        ) {
+            more = false
+            keep(listed)
+        }
+        val played = mine.filter { places[it.url]?.finished == true }
+        if (!book && played.isNotEmpty()) DeviceRow(stringResource(Res.string.spottyfly_pod_remove_played), null) {
+            more = false
+            remove(played.map { it.episode() })
+        }
+        if (mine.isNotEmpty()) DeviceRow(stringResource(Res.string.spottyfly_pod_remove_all), null) {
+            more = false
+            asking = true to mine.map { it.episode() }
+        }
     }
 
     about?.let { episode ->

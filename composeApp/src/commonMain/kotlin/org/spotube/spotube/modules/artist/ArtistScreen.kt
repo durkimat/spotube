@@ -133,7 +133,12 @@ fun ArtistScreen(
             .fillMaxSize()
             .appBackground()
     ) {
-        ApplicationMainBar()
+        val spottyFly = LocalSpottyFly.current != null
+        if (spottyFly) org.spotube.spotube.spottyfly.SpottyFlyPageBar(
+            (state as? ArtistScreenState.Loaded)?.artist?.name
+                ?.takeIf { listState.firstVisibleItemIndex > 0 }.orEmpty(),
+            solid = listState.firstVisibleItemIndex > 0, playing = false, onPlay = null,
+        ) else ApplicationMainBar()
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             if (LocalSpottyFly.current != null && spottyFlyOffline()) SpottyFlyOfflinePage(
                 matching = { track -> track.artists.any { it.id == viewModel.artistId } },
@@ -162,9 +167,31 @@ fun ArtistScreen(
                             .fillMaxSize()
                             .verticalScrollbar(listState),
                         contentPadding = PaddingValues(bottom = bottomInset + 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(24.dp)
+                        verticalArrangement = Arrangement.spacedBy(if (spottyFly) 0.dp else 24.dp)
                     ) {
-                        item {
+                        if (spottyFly) item {
+                            val artist = currentState.artist
+                            org.spotube.spotube.spottyfly.SpottyFlyArtistHeader(
+                                id = artist.id,
+                                name = artist.name,
+                                picture = artist.thumbnails.firstOrNull()?.url,
+                                detail = (listOfNotNull(artist.followersCount?.let { formatFollowers(it) }) +
+                                    artist.genres.take(2)).ifEmpty {
+                                    listOf(stringResource(Res.string.spottyfly_type_artist))
+                                }.joinToString(" • "),
+                                saved = savedArtistIds.contains(artist.id),
+                                saving = currentState.isSaving,
+                                onSave = viewModel::toggleSavedArtist.takeUnless { ofHolyArrs(artist.id) },
+                                topTracks = currentState.topTracks,
+                                onPlay = viewModel::playTopTracks,
+                                onPlayNext = { viewModel.playTracksNext(currentState.topTracks) },
+                                onAddToQueue = viewModel::addTopTracksToQueue,
+                                onDownload = { viewModel.downloadTracks(currentState.topTracks) },
+                            )
+                            org.spotube.spotube.spottyfly.SpottyFlySectionTitle(stringResource(Res.string.artist_top_tracks))
+                        }
+
+                        if (!spottyFly) item {
                             ArtistHeaderCard(
                                 artist = currentState.artist,
                                 isSaved = savedArtistIds.contains(currentState.artist.id),
@@ -174,7 +201,7 @@ fun ArtistScreen(
                                 onBlacklistClick = { viewModel.toggleArtistBlacklist(currentState.artist) })
                         }
 
-                        item {
+                        if (!spottyFly) item {
                             TopTracksHeader(
                                 onPlay = viewModel::playTopTracks,
                                 onAddToQueue = viewModel::addTopTracksToQueue,
@@ -222,7 +249,11 @@ fun ArtistScreen(
                             )
                         }
 
-                        if (currentState.albums.isNotEmpty() || currentState.albumsNextPagination != null) {
+                        if (spottyFly) item {
+                            SpottyFlyArtistShelves(currentState, viewModel, navigationCommands)
+                        }
+
+                        if (!spottyFly && (currentState.albums.isNotEmpty() || currentState.albumsNextPagination != null)) {
                             item {
                                 AlbumsSection(
                                     albums = currentState.albums,
@@ -237,7 +268,7 @@ fun ArtistScreen(
                             }
                         }
 
-                        if (currentState.relatedArtists.isNotEmpty() || currentState.relatedArtistsNextPagination != null) {
+                        if (!spottyFly && (currentState.relatedArtists.isNotEmpty() || currentState.relatedArtistsNextPagination != null)) {
                             item {
                                 RelatedArtistsSection(
                                     artists = currentState.relatedArtists,
@@ -252,7 +283,7 @@ fun ArtistScreen(
                             }
                         }
 
-                        if (currentState.featuredPlaylists.isNotEmpty() || currentState.featuredPlaylistsNextPagination != null) {
+                        if (!spottyFly && (currentState.featuredPlaylists.isNotEmpty() || currentState.featuredPlaylistsNextPagination != null)) {
                             item {
                                 FeaturedPlaylistsSection(
                                     playlists = currentState.featuredPlaylists,
@@ -278,6 +309,47 @@ fun ArtistScreen(
             onDismiss = viewModel::dismissAddToPlaylistPicker,
             onPlaylistSelected = viewModel::addTracksToPlaylist
         )
+    }
+}
+
+/** The albums, artists and playlists under an artist's songs, as SpottyFly shows such things on Home. */
+@Composable
+private fun SpottyFlyArtistShelves(
+    state: ArtistScreenState.Loaded,
+    viewModel: ArtistViewModel,
+    navigation: NavigationCommands,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (state.albums.isNotEmpty() || state.albumsNextPagination != null) org.spotube.spotube.spottyfly.SpottyFlyArtistShelf(
+            stringResource(Res.string.library_tab_albums), state.albums, { viewModel.loadMoreAlbums() },
+        ) { album ->
+            val image = album.thumbnails.firstOrNull()?.url
+            org.spotube.spotube.spottyfly.Tile(
+                image, album.title, album.artists.joinToString { it.name },
+                onHold = org.spotube.spotube.spottyfly.SpottyFlyItem(
+                    org.spotube.spotube.spottyfly.SpottyFlyItemKind.Album, album.id, album.title, image.orEmpty(),
+                ),
+            ) { navigation.navigateTo(Routes.Album(album.id)) }
+        }
+        if (state.relatedArtists.isNotEmpty() || state.relatedArtistsNextPagination != null) org.spotube.spotube.spottyfly.SpottyFlyArtistShelf(
+            stringResource(Res.string.artist_related_artists), state.relatedArtists, { viewModel.loadMoreRelatedArtists() },
+        ) { artist ->
+            org.spotube.spotube.spottyfly.Tile(
+                artist.thumbnails.firstOrNull()?.url, artist.name, stringResource(Res.string.spottyfly_type_artist),
+                round = true, source = org.spotube.spotube.spottyfly.spottyFlyListSource(artist.id),
+            ) { navigation.navigateTo(Routes.Artist(artist.id)) }
+        }
+        if (state.featuredPlaylists.isNotEmpty() || state.featuredPlaylistsNextPagination != null) org.spotube.spotube.spottyfly.SpottyFlyArtistShelf(
+            stringResource(Res.string.artist_featured_playlists), state.featuredPlaylists, { viewModel.loadMoreFeaturedPlaylists() },
+        ) { playlist ->
+            val image = playlist.thumbnails.firstOrNull()?.url
+            org.spotube.spotube.spottyfly.Tile(
+                image, playlist.title, playlist.owner?.displayName.orEmpty(),
+                onHold = org.spotube.spotube.spottyfly.SpottyFlyItem(
+                    org.spotube.spotube.spottyfly.SpottyFlyItemKind.Playlist, playlist.id, playlist.title, image.orEmpty(),
+                ),
+            ) { navigation.navigateTo(Routes.Playlist(playlist.id)) }
+        }
     }
 }
 
