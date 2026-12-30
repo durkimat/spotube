@@ -76,11 +76,15 @@ class SpottyFlyBroadcastTest {
 
     @Test
     fun chaptersAndBooks() {
-        val books = parseBooks("""{"books":[{"id":"449","title":"Treasure Island","totaltime":"7:30:08","authors":[{"first_name":"Robert Louis","last_name":"Stevenson"}]}]}""")
-        assertEquals("Robert Louis Stevenson", books.single().author)
+        val books = parseArchiveBooks("""{"response":{"docs":[{"identifier":"treasure","title":"Treasure Island","creator":["Robert Louis Stevenson"],"runtime":"7:30:08"}]}}""")
+        assertEquals("Robert Louis Stevenson" to "7:30:08", books.single().author to books.single().length)
+        // Each word anywhere in the title or author, and nothing typed gets into the query as a command.
+        assertEquals("(title:treasure* OR creator:treasure*) AND (title:isl* OR creator:isl*)", archiveWords(" Treasure isl"))
+        assertEquals("(title:or* OR creator:or*)", archiveWords("\":) OR *"))
+        assertEquals(null, archiveWords(" ?! "))
         val chapters = parseChapters("""{"books":[{"sections":[{"title":"Chapters 1-2 ","listen_url":"http://www.archive.org/x.mp3","playtime":"1520"}]}]}""")
         assertEquals(Episode("Chapters 1-2", "https://www.archive.org/x.mp3", 1520), chapters.single())
-        assertTrue(parseBooks("{}").isEmpty())
+        assertTrue(parseArchiveBooks("{}").isEmpty())
     }
 
     @Test

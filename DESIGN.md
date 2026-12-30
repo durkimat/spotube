@@ -122,6 +122,10 @@ Audiobookshelf server; then bookmarks, listening stats, automatic episode downlo
   topic, from every directory switched on). Audiobooks has the same without Following. All four must fit across a narrow phone.
 - Podcast Discover takes Apple's UK chart and Podcast Index's trending list (English; it has no country) in turn,
   without repeats. It shows 100, then "Load more"; the place in the list is kept on coming back from a podcast.
+- Free book search finds each typed word anywhere in the title or author (the Internet Archive's copies of
+  LibriVox), the most downloaded first.
+- Audiobooks does the same for the free lists (popular, by topic and search, up to 500) and for the Audiobookshelf
+  library (every book, however many).
 - Podcast search gives two lists: "Podcasts" (matched by the directories on name and author; five, then "Show
   all"), then "Episodes" (matched on their names and descriptions, those with the words in the name first, with the
   matching words shown otherwise). Downloaded episodes are searched too, with no connection needed. Neither

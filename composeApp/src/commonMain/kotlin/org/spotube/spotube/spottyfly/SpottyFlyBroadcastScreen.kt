@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
@@ -717,6 +718,9 @@ private fun BookTab(
         found = Answer.Asking
         found = answer(broadcast.books(term))
     }
+    // Kept here, so that coming back from a book doesn't lose the place in a long list.
+    var shown by rememberSaveable(own, category, term) { mutableIntStateOf(DISCOVER_PAGE) }
+    val places = key(own, category, term, section) { rememberLazyListState() }
     val book = open
     var chapters by remember { mutableStateOf<Answer<Episode>>(Answer.Asking) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -751,7 +755,9 @@ private fun BookTab(
         open = it
     }
     fun tiles(books: List<Book>) = books.map {
-        Tile(it.title, listOf(it.author, it.length).filter { part -> part.isNotEmpty() }.joinToString("  •  "), it.art) { show(it) }
+        // A cover's two lines hold the author; the running time needs a row to itself.
+        val detail = listOf(it.author, if (grid) "" else it.length).filter { part -> part.isNotEmpty() }.joinToString("  •  ")
+        Tile(it.title, detail, it.art) { show(it) }
     }
     // Typing looks for a book wherever one was.
     val searching = if (own && section == Section.Discover) term.isNotEmpty() else term.length >= 3
@@ -775,7 +781,17 @@ private fun BookTab(
             show(Book(origin.id, origin.title, origin.by, "", origin.art))
         }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 24.dp)) {
+    fun LazyListScope.paged(books: List<Book>) {
+        covers(tiles(books.take(shown)), grid)
+        if (books.size > shown) item {
+            Centred {
+                SpottyFlyAction(stringResource(Res.string.spottyfly_pod_load_more), SpottyFlyIcons.Add) {
+                    shown += DISCOVER_PAGE
+                }
+            }
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = places, contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 24.dp)) {
         if (!discovering) {
             if (section == Section.Continue) {
                 if (going.isEmpty()) item { Note(stringResource(Res.string.spottyfly_pod_none_continue)) }
@@ -805,23 +821,23 @@ private fun BookTab(
             }
             val books = (library as? Answer.Got)?.items.orEmpty()
                 .filter { it.title.contains(term, ignoreCase = true) || it.author.contains(term, ignoreCase = true) }
-            covers(tiles(books), grid)
+            paged(books)
         } else {
             item {
                 Words(stringResource(Res.string.spottyfly_broadcast_books_about), 12, Modifier.padding(horizontal = 16.dp), color = MillenniumTheme.colors.muted, lines = 3)
             }
             if (searching) {
                 status(found, stringNone = Res.string.spottyfly_broadcast_none) {}
-                covers(tiles((found as? Answer.Got)?.items.orEmpty()), grid)
+                paged((found as? Answer.Got)?.items.orEmpty())
             } else {
                 status(popular, stringNone = Res.string.spottyfly_broadcast_none) { popularAttempt++ }
-                covers(tiles((popular as? Answer.Got)?.items.orEmpty()), grid)
+                paged((popular as? Answer.Got)?.items.orEmpty())
             }
         }
     }
 }
 
-internal fun <T> androidx.compose.foundation.lazy.LazyListScope.status(
+internal fun <T> LazyListScope.status(
     answer: Answer<T>,
     stringNone: org.jetbrains.compose.resources.StringResource,
     failed: org.jetbrains.compose.resources.StringResource = Res.string.spottyfly_broadcast_failed,

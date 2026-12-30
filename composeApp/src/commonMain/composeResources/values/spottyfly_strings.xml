@@ -50,7 +50,7 @@
     <string name="spottyfly_podcasts_not_a_feed">That address isn’t a podcast feed.</string>
     <string name="spottyfly_podcasts_unreachable">Couldn’t reach that address.</string>
     <string name="spottyfly_podcasts_remove">Remove this feed</string>
-    <string name="spottyfly_broadcast_search_books">Start of a book\u2019s title</string>
+    <string name="spottyfly_broadcast_search_books">Book title or author</string>
     <string name="spottyfly_broadcast_books_about">Free public-domain books read by volunteers at LibriVox.</string>
     <string name="spottyfly_broadcast_looking">Looking\u2026</string>
     <string name="spottyfly_broadcast_failed">Couldn\u2019t reach the directory. Tap to try again.</string>

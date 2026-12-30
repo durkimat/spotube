@@ -363,14 +363,8 @@ internal class SpottyFlyBroadcast(
     }
 
     /** The most downloaded LibriVox books, on [subject] or overall, from the Internet Archive's copies. */
-    suspend fun popularBooks(subject: String?): List<Book>? = ask("https://archive.org/advancedsearch.php") {
-        val about = subject?.let { " AND subject:\"$it\"" }.orEmpty()
-        parameter("q", "collection:librivoxaudio AND language:(eng OR English)$about")
-        parameter("fl[]", "identifier,title,creator")
-        parameter("sort[]", "downloads desc")
-        parameter("rows", "40")
-        parameter("output", "json")
-    }?.let(::parseArchiveBooks)
+    suspend fun popularBooks(subject: String?): List<Book>? =
+        archiveBooks(subject?.let { " AND subject:\"$it\"" }.orEmpty())
 
     /** What a podcast's own feed says about it; null when the feed can't be had. */
     suspend fun about(show: Show): ShowAbout? {
@@ -396,12 +390,22 @@ internal class SpottyFlyBroadcast(
         return FeedAdd.Added
     }
 
-    suspend fun books(title: String): List<Book>? = ask("https://librivox.org/api/feed/audiobooks/") {
-        // The ^ makes LibriVox match the start of the title.
-        parameter("title", "^$title")
-        parameter("format", "json")
-        parameter("limit", "30")
-    }?.let(::parseBooks)
+    /**
+     * Free books with each of the words typed somewhere in the title or the author, most downloaded first.
+     * The Archive is asked because LibriVox's own search only matches the start of a title.
+     */
+    suspend fun books(typed: String): List<Book>? {
+        val words = archiveWords(typed) ?: return emptyList()
+        return archiveBooks(" AND $words")
+    }
+
+    private suspend fun archiveBooks(about: String): List<Book>? = ask("https://archive.org/advancedsearch.php") {
+        parameter("q", "collection:librivoxaudio AND language:(eng OR English)$about")
+        parameter("fl[]", "identifier,title,creator,runtime")
+        parameter("sort[]", "downloads desc")
+        parameter("rows", MOST_BOOKS)
+        parameter("output", "json")
+    }?.let(::parseArchiveBooks)
 
     suspend fun chapters(book: Book): List<Episode>? =
         if (book.id.startsWith(ARCHIVE)) {
@@ -432,6 +436,9 @@ internal class SpottyFlyBroadcast(
 
 private const val ARCHIVE = "ia:"
 
+/** How many free books one list asks for; the screen shows them a page at a time. */
+private const val MOST_BOOKS = "500"
+
 /** Apple's topic numbers, with the Podcast Index category numbers that cover the same. */
 private val indexCategories = mapOf(
     1303 to "16", 1489 to "55", 1488 to "103", 1487 to "28", 1533 to "67", 1324 to "77,78", 1545 to "86",
@@ -461,9 +468,18 @@ internal fun parseArchiveBooks(text: String): List<Book> {
         val o = element as? JsonObject ?: return@mapNotNull null
         val id = o.text("identifier")
         if (id.isEmpty()) null
-        else Book(ARCHIVE + id, o.first("title"), o.first("creator"), "", "https://archive.org/services/img/$id")
+        else Book(ARCHIVE + id, o.first("title"), o.first("creator"), o.first("runtime"), "https://archive.org/services/img/$id")
     }
 }
+
+/**
+ * What was typed, as the Archive's query. Only letters and digits are passed on, so nothing typed can be
+ * read as part of the query; each word also finds longer ones that start with it. Null if there is no word.
+ */
+internal fun archiveWords(typed: String): String? = typed.lowercase().split(Regex("[^\\p{L}\\p{N}]+"))
+    .filter { it.isNotEmpty() }
+    .takeIf { it.isNotEmpty() }
+    ?.joinToString(" AND ") { "(title:$it* OR creator:$it*)" }
 
 /** The chapters among an Archive item's files, in reading order. */
 internal fun parseArchiveChapters(text: String, item: String): List<Episode> {
@@ -537,17 +553,6 @@ internal fun parseShows(text: String): List<Show> {
         val feed = o.text("feedUrl")
         if (!feed.startsWith("http")) null
         else Show(o.text("collectionName"), o.text("artistName"), feed, o.text("artworkUrl600").ifEmpty { o.text("artworkUrl100") })
-    }
-}
-
-internal fun parseBooks(text: String): List<Book> {
-    val books = runCatching { (json.parseToJsonElement(text) as JsonObject)["books"] as JsonArray }.getOrNull()
-        ?: return emptyList()
-    return books.mapNotNull { element ->
-        val o = element as? JsonObject ?: return@mapNotNull null
-        val author = ((o["authors"] as? JsonArray)?.firstOrNull() as? JsonObject)
-            ?.let { "${it.text("first_name")} ${it.text("last_name")}".trim() }.orEmpty()
-        Book(o.text("id"), o.text("title"), author, o.text("totaltime"))
     }
 }
 
