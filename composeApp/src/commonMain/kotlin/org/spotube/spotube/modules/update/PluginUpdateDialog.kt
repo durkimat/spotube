@@ -30,7 +30,7 @@ import com.composeunstyled.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.mikepenz.markdown.m3.Markdown
+import org.spotube.spotube.spottyfly.SpottyFlyMarkdown
 import org.jetbrains.compose.resources.stringResource
 import org.spotube.millennium.composables.MillenniumButton
 import org.spotube.millennium.composables.MillenniumButtonStyle
@@ -70,7 +70,7 @@ fun PluginUpdateDialog(
         content = {
             if (update.info.releaseNotes.isNotBlank()) {
                 SelectionContainer {
-                    Markdown(content = update.info.releaseNotes)
+                    SpottyFlyMarkdown(content = update.info.releaseNotes)
                 }
             } else {
                 Text(stringResource(Res.string.plugin_update_dialog_no_notes))

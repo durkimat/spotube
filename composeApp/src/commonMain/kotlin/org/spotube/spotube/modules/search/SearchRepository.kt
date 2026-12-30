@@ -35,7 +35,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.spotube.spotube.core.i18n.getString
 import spotube.composeapp.generated.resources.Res
@@ -46,7 +46,17 @@ private const val RECENT_SEARCH_PAGES = 32L
 class SearchRepository(
     private val pluginManager: PluginManager,
     private val collection: SpottyFlyCollection? = null,
+    /** SpottyFly: the songs that are the listener's own (liked and downloaded). */
+    private val own: () -> List<MetadataTrack> = { emptyList() },
 ) {
+    /** SpottyFly: which catalogue is in use, or null when there is none to search. */
+    val catalogue = pluginManager.selectedMetadataPlugin.map { it?.pluginId }.distinctUntilChanged()
+
+    /** SpottyFly: with no music service, what is in the library and on the phone can still be found. */
+    private suspend fun onPhone(query: String): List<MetadataSearchResult.Track> =
+        matching(collection?.current()?.searchTracks(query).orEmpty() + own(), query)
+            .map { MetadataSearchResult.Track(it) }
+
     /** SpottyFly: songs in the library on the phone, for when the search itself can't be made. */
     private suspend fun inLibrary(query: String) =
         collection?.current()?.searchTracks(query)?.map { MetadataSearchResult.Track(it) }?.ifEmpty { null }
@@ -81,10 +91,7 @@ class SearchRepository(
 
     init {
         scope.launch {
-            pluginManager.selectedMetadataPlugin
-                .filterNotNull()
-                .distinctUntilChanged()
-                .collect { invalidateCaches() }
+            catalogue.collect { invalidateCaches() }
         }
     }
 
@@ -99,6 +106,8 @@ class SearchRepository(
     }
 
     suspend fun loadSupportedSearchTypes(): List<MetadataSupportedSearchType> {
+        // SpottyFly: songs only, from the phone, with no catalogue to ask.
+        if (pluginManager.selectedMetadataPlugin.value == null) return listOf(MetadataSupportedSearchType.TRACK)
         return supportedTypesCache.get(Unit) {
             val plugin = pluginManager.selectedMetadataPlugin.value
                 ?: throw IllegalStateException(getString(Res.string.search_error_no_metadata_plugin))
@@ -125,6 +134,7 @@ class SearchRepository(
         query: String,
         pagination: PaginationStrategy? = null
     ): PaginationResult<MetadataSearchResult.Track> {
+        if (pluginManager.selectedMetadataPlugin.value == null) return pageOf(onPhone(query), pagination, 50)
         val key = query to pagination
         return orLocal(local = inLibrary(query)?.let { pageOf(it, pagination, 50) }) {
             // Put ahead of the first page only, so later pages don't repeat them.
@@ -196,5 +206,15 @@ class SearchRepository(
                 plugin.use { metadataSearchAPI.searchUsers(query, pagination) }
             }
         }
+    }
+}
+
+/** SpottyFly: those of [tracks] with every word of [query] in the title or an artist, each once. */
+internal fun matching(tracks: List<MetadataTrack>, query: String): List<MetadataTrack> {
+    val words = query.lowercase().split(' ').filter { it.isNotBlank() }
+    if (words.isEmpty()) return emptyList()
+    return tracks.distinctBy { it.id }.filter { track ->
+        val text = "${track.title} ${track.artists.joinToString(" ") { it.name }}".lowercase()
+        words.all { it in text }
     }
 }

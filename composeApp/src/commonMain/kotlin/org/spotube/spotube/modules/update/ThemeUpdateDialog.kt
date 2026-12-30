@@ -25,7 +25,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.composeunstyled.Text
-import com.mikepenz.markdown.m3.Markdown
+import org.spotube.spotube.spottyfly.SpottyFlyMarkdown
 import org.jetbrains.compose.resources.stringResource
 import org.spotube.millennium.composables.MillenniumButton
 import org.spotube.millennium.composables.MillenniumButtonStyle
@@ -54,7 +54,7 @@ fun ThemeUpdateDialog(
         },
         content = {
             if (update.update.notes.isNotBlank()) {
-                SelectionContainer { Markdown(content = update.update.notes) }
+                SelectionContainer { SpottyFlyMarkdown(content = update.update.notes) }
             } else {
                 Text(stringResource(Res.string.theme_update_dialog_no_notes))
             }

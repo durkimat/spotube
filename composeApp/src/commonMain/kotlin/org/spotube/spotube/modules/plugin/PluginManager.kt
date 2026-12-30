@@ -600,7 +600,8 @@ class PluginManager(
     suspend fun addPluginFromByteArray(
         bytes: ByteArray,
         allowReplacingInstalled: Boolean = false,
-        expectedPluginId: String? = null) {
+        expectedPluginId: String? = null,
+        takeVacantJobs: Boolean = true) {
         withContext(Dispatchers.IO) {
             if (!FileSystem.SYSTEM.exists(pluginsDir)) {
                 FileSystem.SYSTEM.createDirectories(pluginsDir)
@@ -678,7 +679,7 @@ class PluginManager(
                     }
                 }
 
-                addPlugin(pluginEntry)
+                addPlugin(pluginEntry, takeVacantJobs)
             } catch (e: Exception) {
                 throw Exception(getString(Res.string.plugin_error_install_failed, e.message.orEmpty()), e)
             } finally {
@@ -709,7 +710,7 @@ class PluginManager(
         }
     }
 
-    private suspend fun addPlugin(plugin: PluginEntry) {
+    private suspend fun addPlugin(plugin: PluginEntry, takeVacantJobs: Boolean = true) {
         if (plugin.isBuiltIn) {
             throw IllegalArgumentException(getString(Res.string.plugin_error_builtin_add))
         }
@@ -721,8 +722,8 @@ class PluginManager(
                 currentState.selectedPlugins.mapValues { (_, selectedPlugin) ->
                     if (selectedPlugin.id == plugin.id) plugin else selectedPlugin
                 }
-            // A newly added plugin takes the jobs nothing is doing yet.
-            val vacant = if (currentState.plugins.any { it.id == plugin.id }) emptySet()
+            // A newly added plugin takes the jobs nothing is doing yet, unless it is only there to be set up.
+            val vacant = if (!takeVacantJobs || currentState.plugins.any { it.id == plugin.id }) emptySet()
             else plugin.abilities.filterTo(HashSet()) { it !in replaced }
             val updatedSelectedPlugins = replaced + vacant.associateWith { plugin }
             val newState = PluginManagerStates.Data(

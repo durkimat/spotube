@@ -48,6 +48,7 @@ import org.spotube.spotube.core.ui.component.LoginRequiredDisplay
 import org.spotube.spotube.modules.plugin.MetadataAuthViewModel
 import org.spotube.spotube.core.ui.theming.AppTheme
 import org.spotube.spotube.modules.shell.LocalAppShellBottomInset
+import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.resources.iconsax.Iconsax
 import org.spotube.spotube.resources.iconsax.IconsaxAdd
 import org.spotube.spotube.resources.iconsax.IconsaxBoxAdd
@@ -90,12 +91,19 @@ fun MetadataPluginGuard(
     backButton: Boolean = false,
     showTopBar: Boolean = true,
     requireLogin: Boolean = false,
+    /** SpottyFly: screens that have something to show from the phone with no plugin at all. */
+    optional: Boolean = false,
     viewModel: MetadataPluginGuardViewModel = koinViewModel(),
     authViewModel: MetadataAuthViewModel = koinViewModel(),
     content: @Composable () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val authState by authViewModel.uiState.collectAsStateWithLifecycle()
+
+    if (optional && state is MetadataPluginGuardState.Missing && LocalSpottyFly.current != null) {
+        content()
+        return
+    }
 
     when (val s = state) {
         is MetadataPluginGuardState.Available ->

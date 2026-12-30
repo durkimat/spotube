@@ -121,7 +121,13 @@ class SearchScreenViewModel(
             }
         }
 
-        loadSupportedSearchTypes()
+        // SpottyFly: asked again when a music service is added or removed.
+        viewModelScope.launch {
+            repository.catalogue.collect {
+                _state.value = _state.value.copy(selectedSearchType = null)
+                loadSupportedSearchTypes()
+            }
+        }
         viewModelScope.launch { loadCurrentUser() }
     }
 

@@ -146,7 +146,7 @@ val navigationModule = module {
         }
     }
     navigation<Routes.Search> {
-        MetadataPluginGuard {
+        MetadataPluginGuard(optional = true) {
             SearchScreen()
         }
     }
@@ -242,7 +242,7 @@ val navigationModule = module {
         org.spotube.spotube.spottyfly.SpottyFlyAccountLikes(it.sourceId)
     }
     navigation<Routes.SavedTracks> {
-        MetadataPluginGuard(backButton = true) {
+        MetadataPluginGuard(backButton = true, optional = true) {
             SavedTracksScreen(
                 viewModel = koinViewModel(
                     key = SAVED_TRACKS_COLLECTION_ID,

@@ -43,7 +43,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.selection.SelectionContainer
-import com.mikepenz.markdown.m3.Markdown
+import org.spotube.spotube.spottyfly.SpottyFlyMarkdown
 import spotube.composeapp.generated.resources.spottyfly_tab_order
 import spotube.composeapp.generated.resources.spottyfly_welcome_plugins
 import spotube.composeapp.generated.resources.spottyfly_tab_services
@@ -1189,7 +1189,7 @@ private fun PluginSupportSection(supportText: String?, isLoading: Boolean) {
                         style = AppTheme.typography.bodySmall,
                         color = AppTheme.colors.onSurfaceVariant)
                     else -> SelectionContainer {
-                        Markdown(content = supportText)
+                        SpottyFlyMarkdown(content = supportText)
                     }
                 }
             }

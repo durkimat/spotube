@@ -76,6 +76,7 @@
     <string name="spottyfly_retry">Try again</string>
     <string name="spottyfly_no_plugin">Add your music plugins and sign in to fill this page.</string>
     <string name="spottyfly_add_plugins">Add plugins</string>
+    <string name="spottyfly_search_phone">Search finds the songs on your phone. Add a music plugin to search for more.</string>
     <string name="spottyfly_sign_in_needed">Sign in to %1$s to see your playlists and suggestions here.</string>
     <string name="spottyfly_filter_playlists">Playlists</string>
     <string name="spottyfly_filter_albums">Albums</string>

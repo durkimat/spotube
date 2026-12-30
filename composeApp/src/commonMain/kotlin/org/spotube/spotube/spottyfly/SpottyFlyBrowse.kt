@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.core.navigation.Routes
+
 import androidx.compose.foundation.layout.size
 import org.spotube.spotube.core.ui.theming.AppIcon
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +46,8 @@ private val TileColours = listOf(
 @Composable
 internal fun SpottyFlyBrowse(modifier: Modifier = Modifier) {
     val repository: HomeScreenRepository = koinInject()
+    val service by koinInject<org.spotube.spotube.modules.plugin.PluginManager>().selectedMetadataPlugin.collectAsState()
+    val navigation: org.spotube.spotube.core.navigation.NavigationCommands = koinInject()
     var genres by remember { mutableStateOf<List<MetadataBrowseGenre>>(emptyList()) }
     var asking by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
@@ -143,9 +147,18 @@ internal fun SpottyFlyBrowse(modifier: Modifier = Modifier) {
         } else if (!asking) {
             item {
                 Words(
-                    stringResource(if (failed) Res.string.spottyfly_browse_failed else Res.string.spottyfly_no_plugin), 14, Modifier.padding(16.dp),
-                    color = MillenniumTheme.colors.muted, lines = 3,
+                    stringResource(
+                        when {
+                            service == null -> Res.string.spottyfly_search_phone
+                            failed -> Res.string.spottyfly_browse_failed
+                            else -> Res.string.spottyfly_no_plugin
+                        }
+                    ),
+                    14, Modifier.padding(16.dp), color = MillenniumTheme.colors.muted, lines = 3,
                 )
+                if (service == null) SpottyFlyAction(
+                    stringResource(Res.string.spottyfly_add_plugins), SpottyFlyIcons.Add, Modifier.padding(horizontal = 16.dp),
+                ) { navigation.navigateTo(Routes.Plugins) }
             }
         }
     }

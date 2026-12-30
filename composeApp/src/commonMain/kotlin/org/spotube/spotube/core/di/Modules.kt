@@ -174,7 +174,13 @@ val sharedModules = module {
     viewModelOf(::MetadataAuthViewModel)
 
     // Search
-    singleOf(::SearchRepository)
+    single {
+        val scope = this
+        SearchRepository(get(), getOrNull(), own = {
+            scope.getOrNull<org.spotube.spotube.spottyfly.SpottyFlyFavourites>()?.tracks?.value.orEmpty() +
+                scope.getOrNull<org.spotube.spotube.spottyfly.SpottyFlyDownloadIndex>()?.tracks?.value.orEmpty()
+        })
+    }
     viewModelOf(::SearchScreenViewModel)
 
     // Library

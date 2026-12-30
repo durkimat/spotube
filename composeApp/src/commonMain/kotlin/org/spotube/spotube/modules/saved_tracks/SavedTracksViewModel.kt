@@ -52,8 +52,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -142,9 +142,9 @@ class SavedTracksViewModel(
     init {
         viewModelScope.launch {
             combine(
+                // SpottyFly: liked songs are the phone's own, so they load with no plugin too.
                 repository.pluginManager.selectedMetadataPlugin
-                    .filterNotNull()
-                    .flatMapLatest { plugin -> plugin.loggedInFlow.map { plugin to it } }
+                    .flatMapLatest { plugin -> plugin?.loggedInFlow?.map { plugin to it } ?: flowOf(null to false) }
                     .distinctUntilChanged(),
                 repository.libraryChanges
             ) { _, _ -> }.collect {

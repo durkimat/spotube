@@ -135,6 +135,13 @@ in `SpottyFlyPage.kt`, not from new ones.
 - One auth key can serve the family. It is used once and not kept, never built into the app, and an access token is
   refused. The phone's place on the network is not backed up, so a new phone types a key again.
 
+## Plugins that come with the app
+
+- Setting up should take as little as possible, so plugins are included in the app rather than fetched. Jellyfin and
+  Music Assistant come switched off: listed under "More to add" with "Set up", taking no job and contacting nothing
+  until then. One the listener removes stays removed.
+- With no music plugin, Liked Songs and Search still work, on what is on the phone, and say how to get more.
+
 ## The Spotify plugin
 
 - SpottyFly comes with its own copy of it, so it needn't be added by hand (`SpottyFlyBundled.kt`,
