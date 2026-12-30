@@ -82,6 +82,13 @@ import androidx.compose.foundation.LocalOverscrollFactory
 import dev.chrisbanes.haze.rememberHazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.first
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.compose.ui.unit.sp
@@ -276,6 +283,8 @@ internal fun Label(text: String, size: Int, weight: FontWeight, color: Color = M
     )
 }
 
+private val MENU_WIDTH = 300.dp
+
 /** Everything that is Spotube rather than music lives here. */
 @Composable
 private fun SideMenu(ui: SpottyFlyUi, prefs: SpottyFlyPrefs) {
@@ -293,9 +302,26 @@ private fun SideMenu(ui: SpottyFlyUi, prefs: SpottyFlyPrefs) {
     val backState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
     NavigationBackHandler(state = backState, isBackEnabled = ui.menuOpen, onBackCompleted = close)
 
+    // Swiped back to the left it came from, on the panel or beside it. A short swipe springs back.
+    var pulled by remember { mutableStateOf(0f) }
+    LaunchedEffect(ui.menuOpen) { if (ui.menuOpen) pulled = 0f }
+    val width = with(LocalDensity.current) { MENU_WIDTH.toPx() }
+    val enough = with(LocalDensity.current) { 80.dp.toPx() }
+    val scope = rememberCoroutineScope()
+    val swipe = Modifier.pointerInput(Unit) {
+        fun release() {
+            if (pulled < -enough) close()
+            else scope.launch { animate(pulled, 0f) { value, _ -> pulled = value } }
+        }
+        detectHorizontalDragGestures(onDragEnd = ::release, onDragCancel = ::release) { change, by ->
+            change.consume()
+            pulled = (pulled + by).coerceIn(-width, 0f)
+        }
+    }
+
     AnimatedVisibility(ui.menuOpen, enter = fadeIn(), exit = fadeOut()) {
         Box(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable(
+            Modifier.fillMaxSize().then(swipe).background(Color.Black.copy(alpha = 0.6f)).clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = close,
@@ -308,7 +334,8 @@ private fun SideMenu(ui: SpottyFlyUi, prefs: SpottyFlyPrefs) {
         exit = slideOutHorizontally { -it },
     ) {
         Column(
-            Modifier.width(300.dp).fillMaxHeight().then(
+            // The swipe sits outside the offset: on the moving part, the finger would seem to stand still.
+            swipe.offset { IntOffset(pulled.roundToInt(), 0) }.width(MENU_WIDTH).fillMaxHeight().then(
                 if (glassOn(GlassArea.SideMenu)) Modifier.calmGlass(RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp), MillenniumTheme.colors.background, LocalCalm.current!!.app, panel = true)
                 else Modifier.background(MillenniumTheme.colors.background)
             )

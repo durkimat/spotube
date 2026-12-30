@@ -28,6 +28,9 @@ replace the old line.
   under each name. The whole row opens it. Never a hand-made list of text.
 - **Check every new or changed screen, menu and sheet in dark and light** before saying it is done.
 - Sheets and pop-ups are themed (`SpottyFlySheet`, `DeviceRow`, `playerGlass`), including the queue and lyrics.
+- Anything that slides up from the foot of the screen is swiped down to close, and also closes on a tap outside
+  or Back. Use `SpottyFlySheet` or the app's modal sheet, never a dialog drawn to look like one.
+- The side menu slides in from the left and is swiped back that way.
 - Text is never cut off: shorten the words, or drop the least important item (for example the codec before the
   quality).
 - Errors are calm, in place and say what is wrong. Don't throw a raw error across the middle of the screen.

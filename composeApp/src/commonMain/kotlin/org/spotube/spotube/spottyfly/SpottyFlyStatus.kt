@@ -16,6 +16,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -53,9 +54,18 @@ import org.spotube.spotube.modules.downloads.DownloadedTracks
 import org.spotube.spotube.modules.plugin.PluginManager
 import org.spotube.spotube.modules.plugin.PluginManagerStates
 import org.spotube.spotube.modules.shell.PlayerUiState
+import org.spotube.millennium.composables.MillenniumModalBottomSheet
+import com.composeunstyled.SheetDetent
+import com.composeunstyled.rememberModalBottomSheetState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.SolidColor
 import spotube.composeapp.generated.resources.*
 
-/** The app's own panel, sliding up from the foot of the screen. */
+/**
+ * The app's own panel, sliding up from the foot of the screen. It is the same sheet as the menus and the
+ * queue, so it is swiped down to close like them; a tap outside and Back close it too.
+ */
 @Composable
 internal fun SpottyFlySheet(
     title: String,
@@ -64,24 +74,64 @@ internal fun SpottyFlySheet(
     typing: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (typing) {
+        TypingSheet(title, onDismiss, content)
+        return
+    }
+    val sheetState = rememberModalBottomSheetState(
+        initialDetent = SheetDetent.Hidden,
+        detents = listOf(SheetDetent.Hidden, SheetDetent.FullyExpanded),
+    )
+    var wasExpanded by remember { mutableStateOf(false) }
+    val dismiss by rememberUpdatedState(onDismiss)
+    LaunchedEffect(Unit) { sheetState.targetDetent = SheetDetent.FullyExpanded }
+    LaunchedEffect(sheetState.currentDetent) {
+        if (sheetState.currentDetent != SheetDetent.Hidden) wasExpanded = true
+        else if (wasExpanded) dismiss()
+    }
+    val glass = spottyFlySheetGlass()
+    MillenniumModalBottomSheet(
+        state = sheetState,
+        modifier = Modifier.statusBarsPadding().then(glass ?: Modifier),
+        background = if (glass != null) SolidColor(Color.Transparent) else null,
+        borderColor = if (glass != null) Color.Transparent else null,
+        // Only room for the handle: the body brings its own margins.
+        contentPadding = PaddingValues(top = 10.dp),
+    ) {
+        SheetBody(title, Modifier.fillMaxWidth().navigationBarsPadding(), 560, content)
+    }
+}
+
+@Composable
+private fun TypingSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val colors = MillenniumTheme.colors
-    val shape = if (typing) RoundedCornerShape(16.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+    val shape = RoundedCornerShape(16.dp)
     val glass = spottyFlySheetGlass(shape)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
             Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
-            contentAlignment = if (typing) Alignment.TopCenter else Alignment.BottomCenter,
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Column(
-                (if (typing) Modifier.statusBarsPadding().padding(12.dp) else Modifier).fillMaxWidth().clip(shape).then(glass ?: Modifier.background(colors.raised, shape))
+            SheetBody(
+                title,
+                Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth().clip(shape).then(glass ?: Modifier.background(colors.raised, shape))
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
-                    .navigationBarsPadding().heightIn(max = if (typing) 420.dp else 560.dp).verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-            ) {
-                Words(title, 18, Modifier.padding(bottom = 8.dp), weight = FontWeight.Bold)
-                content()
-            }
+                    .navigationBarsPadding(),
+                420,
+                content,
+            )
         }
+    }
+}
+
+@Composable
+private fun SheetBody(title: String, modifier: Modifier, tallest: Int, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.heightIn(max = tallest.dp).verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+    ) {
+        Words(title, 18, Modifier.padding(bottom = 8.dp), weight = FontWeight.Bold)
+        content()
     }
 }
 
