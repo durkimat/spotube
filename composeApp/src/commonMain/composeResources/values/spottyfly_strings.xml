@@ -6,6 +6,8 @@
     <string name="spottyfly_load_failed">Couldn't load this. Check your signal and try again.</string>
     <string name="spottyfly_page_unavailable">This page can't load without a connection. Your downloaded songs from it still play.</string>
     <string name="spottyfly_none_here">You haven't downloaded any of these songs.</string>
+    <string name="spottyfly_tutorial_services_title">What comes with SpottyFly</string>
+    <string name="spottyfly_tutorial_services_body">The plugins are already here. Tap Set up on those you have an account or server for. Any other can be installed from a link or file.</string>
     <string name="spottyfly_tutorial_plugins_body">SpottyFly uses plugins for your music catalog and audio playback. Tap here to open the Plugins page.</string>
     <string name="spottyfly_name">SpottyFly</string>
     <string name="spottyfly_welcome_description">Built on Spotube, the open-source player.\nYour playlists, with music that still plays when the signal drops.</string>
@@ -388,6 +390,7 @@
     <string name="spottyfly_why_refused">found it, but the audio wouldn’t play</string>
     <string name="spottyfly_why_nothing">doesn’t have this song</string>
     <string name="spottyfly_why_error">couldn’t be reached</string>
+    <string name="spottyfly_why_station">This looks like a station with no artist named. Only the item itself can be played, and nothing with a similar name is put in its place.</string>
     <string name="spottyfly_why_retry">Try again</string>
     <string name="spottyfly_connecting">Connecting to %1$s\u2026</string>
     <string name="spottyfly_account_likes">Account likes</string>
@@ -770,11 +773,17 @@
     <string name="spottyfly_tab_services">Services</string>
     <string name="spottyfly_tab_order">Order</string>
     <string name="spottyfly_services_ready">Set up</string>
-    <string name="spottyfly_services_more">More to add</string>
+    <string name="spottyfly_services_more">Not in use</string>
+    <string name="spottyfly_plugins_services">Services</string>
+    <string name="spottyfly_plugin_on">Switched on</string>
+    <string name="spottyfly_plugin_on_help">Switched off, it does nothing. Its sign-in is kept.</string>
+    <string name="spottyfly_plugin_switch_on">Switch on</string>
     <string name="spottyfly_welcome_plugins">Set up what you use under Services, then choose what is tried first under Order. You can skip this and change it later in Settings.</string>
     <string name="spottyfly_services_install">Install a plugin</string>
     <string name="spottyfly_service_signed_out">Not signed in</string>
-    <string name="spottyfly_kind_music">Music</string>
+    <string name="spottyfly_kind_library">Library and search</string>
+    <string name="spottyfly_kind_playback">Playback</string>
+    <string name="spottyfly_kind_library_playback">Library, search and playback</string>
     <string name="spottyfly_lyrics_kind">Lyrics</string>
     <string name="spottyfly_kind_scrobbling">Scrobbling</string>
     <string name="spottyfly_explain">About this list</string>

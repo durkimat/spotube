@@ -74,7 +74,7 @@ internal fun Scope.spottyFlyCollection(): SpottyFlyCollection {
         return libraryOrder(
             state.selectedPlugins[PluginAbility.METADATA]?.id,
             prefs.librarySources.value,
-            state.plugins.filter { PluginAbility.METADATA in it.abilities }.mapTo(HashSet()) { it.id },
+            state.on.filter { PluginAbility.METADATA in it.abilities }.mapTo(HashSet()) { it.id },
             holyArrs.account.value.ready,
         )
     }

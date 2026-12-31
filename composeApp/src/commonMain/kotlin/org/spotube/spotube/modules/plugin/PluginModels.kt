@@ -186,8 +186,13 @@ sealed class PluginManagerStates {
         // change — without it, same-version replaces produce identical JSON and
         // the DataStore's internal distinctUntilChanged blocks the state emission,
         // leaving the ziplineServices flow stuck with the old code.
-        val generation: Long = 0L
-    ) : PluginManagerStates()
+        val generation: Long = 0L,
+        /** SpottyFly: ids of the plugins switched off. They are listed, and do nothing. */
+        val off: Set<String> = emptySet(),
+    ) : PluginManagerStates() {
+        /** Those that may be put to work. */
+        val on: List<PluginEntry> get() = plugins.filterNot { it.id in off }
+    }
 
     data object Loading : PluginManagerStates()
 //    data class Error(val message: String) : PluginViewModelStates()

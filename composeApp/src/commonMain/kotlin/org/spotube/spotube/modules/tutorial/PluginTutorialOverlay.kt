@@ -83,6 +83,8 @@ import org.spotube.spotube.resources.iconsax.Iconsax
 import org.spotube.spotube.resources.iconsax.IconsaxBoxAdd
 import org.spotube.spotube.resources.iconsax.IconsaxCheckCircle
 import org.spotube.spotube.resources.iconsax.IconsaxNext
+import spotube.composeapp.generated.resources.spottyfly_tutorial_services_title
+import spotube.composeapp.generated.resources.spottyfly_tutorial_services_body
 import spotube.composeapp.generated.resources.Res
 import spotube.composeapp.generated.resources.plugin_tutorial_discover_body
 import spotube.composeapp.generated.resources.plugin_tutorial_discover_title
@@ -321,12 +323,12 @@ private fun TutorialCoachCard(
     val spottyFly by koinInject<SpottyFlyPrefs>().enabled.collectAsState()
     val titleRes = when (step) {
         PluginTutorialStep.OPEN_PLUGINS -> Res.string.plugin_tutorial_open_plugins_title
-        PluginTutorialStep.DISCOVER_AND_INSTALL -> Res.string.plugin_tutorial_discover_title
+        PluginTutorialStep.DISCOVER_AND_INSTALL -> if (spottyFly) Res.string.spottyfly_tutorial_services_title else Res.string.plugin_tutorial_discover_title
         PluginTutorialStep.SELECT_DEFAULTS -> Res.string.plugin_tutorial_select_title
     }
     val bodyRes = when (step) {
         PluginTutorialStep.OPEN_PLUGINS -> if (spottyFly) Res.string.spottyfly_tutorial_plugins_body else Res.string.plugin_tutorial_open_plugins_body
-        PluginTutorialStep.DISCOVER_AND_INSTALL -> Res.string.plugin_tutorial_discover_body
+        PluginTutorialStep.DISCOVER_AND_INSTALL -> if (spottyFly) Res.string.spottyfly_tutorial_services_body else Res.string.plugin_tutorial_discover_body
         PluginTutorialStep.SELECT_DEFAULTS -> Res.string.plugin_tutorial_select_body
     }
     val actionRes = when (step) {

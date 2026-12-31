@@ -4,6 +4,12 @@
 
 package org.spotube.spotube.spottyfly
 
+import spotube.composeapp.generated.resources.spottyfly_plugin_on_help
+import spotube.composeapp.generated.resources.spottyfly_plugin_on
+import org.spotube.millennium.composables.MillenniumSwitch
+import androidx.compose.foundation.clickable
+import org.spotube.spotube.modules.plugin.PluginManagerStates
+import org.spotube.spotube.modules.plugin.PluginManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -103,6 +109,8 @@ internal fun spottyFlySourceState(id: String, setUp: Boolean): SourceState {
     val seen by health.state.collectAsState()
     val testing by checks.testing.collectAsState()
     val searched by koinInject<SpottyFlyBroadcast>().saved.collectAsState()
+    val plugins by koinInject<PluginManager>().state.collectAsState()
+    if (id in (plugins as? PluginManagerStates.Data)?.off.orEmpty()) return SourceState.Off(switchedOff = true)
     if (id == APPLE_PODCASTS_PLUGIN.id && !searched.apple) return SourceState.Off(switchedOff = true)
     if (id == PODCAST_INDEX_PLUGIN.id && setUp && !searched.podcastIndex) return SourceState.Off(switchedOff = true)
     if (!setUp) return SourceState.Off()
@@ -126,7 +134,9 @@ internal fun SpottyFlyStatusCard(plugin: PluginEntry, signInNeeded: Boolean) {
     }
     val testing by checks.testing.collectAsState()
     val state = spottyFlySourceState(plugin.id, setUp)
-    LaunchedEffect(plugin.id, setUp) { if (setUp) checks.test(listOf(plugin.id)) }
+    // A switched off one is left alone.
+    val live = setUp && state != SourceState.Off(switchedOff = true)
+    LaunchedEffect(plugin.id, live) { if (live) checks.test(listOf(plugin.id)) }
     PluginPanel {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SpottyFlyStatusLine(state)
@@ -158,7 +168,7 @@ internal fun SpottyFlyStatusCard(plugin: PluginEntry, signInNeeded: Boolean) {
                     color = AppTheme.colors.onSurfaceVariant,
                 )
             }
-            if (setUp) MillenniumButton(
+            if (live) MillenniumButton(
                 onClick = { checks.test(listOf(plugin.id), again = true) },
                 loading = plugin.id in testing,
                 style = MillenniumButtonStyle.Secondary,
@@ -184,6 +194,31 @@ internal fun SpottyFlyConfigured(saved: List<Pair<String, String>>, change: () -
                 style = MillenniumButtonStyle.Secondary,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(stringResource(Res.string.spottyfly_status_change)) }
+        }
+    }
+}
+
+/** On a plugin that comes with the app, in place of removing it. */
+@Composable
+internal fun SpottyFlyPluginSwitch(plugin: PluginEntry, enabled: Boolean) {
+    val plugins: PluginManager = koinInject()
+    PluginPanel {
+        Row(
+            Modifier.fillMaxWidth().clickable { plugins.setPluginEnabled(plugin, !enabled) }.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(Res.string.spottyfly_plugin_on), style = AppTheme.typography.titleSmall)
+                Text(
+                    stringResource(Res.string.spottyfly_plugin_on_help),
+                    style = AppTheme.typography.bodySmall,
+                    color = AppTheme.colors.onSurfaceVariant,
+                )
+            }
+            MillenniumSwitch(
+                checked = enabled, onCheckedChange = { plugins.setPluginEnabled(plugin, it) }, contentSpacing = 0.dp,
+            )
         }
     }
 }

@@ -45,21 +45,29 @@ internal val BUNDLED = listOf(
     BundledPlugin("Spotify", "Sonic Liberation", BUNDLED_SPOTIFY_VERSION, "spotify.smplug", "bundled_spotify", takesJobs = true),
     BundledPlugin("Jellyfin", "durkimat", "1.0.0", "jellyfin.smplug", "bundled_jellyfin"),
     BundledPlugin("Music Assistant", "durkimat", "1.0.0", "music_assistant.smplug", "bundled_music_assistant"),
-    BundledPlugin("YouTube Music", "Piper Plumber", "0.3.0", "youtube_music.smplug", "bundled_youtube_music"),
+    BundledPlugin("YouTube Music", "Piper Plumber", "0.3.1", "youtube_music.smplug", "bundled_youtube_music"),
+    BundledPlugin("SoundCloud", "artemkaVG", "0.1.0", "soundcloud.smplug", "bundled_soundcloud"),
+    BundledPlugin("SoundCloud Audio", "artemkaVG", "0.1.0", "soundcloud_audio.smplug", "bundled_soundcloud_audio"),
+    BundledPlugin("CN Metadata", "zgy342", "0.3.0", "cn_metadata.smplug", "bundled_cn_metadata"),
+    BundledPlugin("LastFM", "Spotube Team", "0.2.0", "lastfm.smplug", "bundled_lastfm"),
+    BundledPlugin("Spicy Lyrics", "nilscrafthd", "0.1.3", "spicy_lyrics.smplug", "bundled_spicy_lyrics"),
     BundledPlugin("MusicBrainz + ListenBrainz", "durkimat", "1.2.0", "listenbrainz.smplug", "bundled_listenbrainz"),
 )
 
 internal val SPOTIFY_ID = BUNDLED.first().id
 internal val BRAINZ_ID = BUNDLED.last().id
 
-internal enum class Bundled { ADD, UPDATE, LEAVE }
+/** Those that come with the app are switched off rather than removed. */
+internal fun spottyFlyIncluded(pluginId: String) = BUNDLED.any { it.id == pluginId }
+
+internal enum class Bundled { ADD, ADD_OFF, UPDATE, LEAVE }
 
 /**
  * @param installed the version now installed, or null.
- * @param addedBefore whether it has been here already: one the listener removed stays removed.
+ * @param addedBefore whether it has been here already: one removed by an earlier build comes back switched off.
  */
 internal fun bundledStep(installed: String?, addedBefore: Boolean, bundled: String): Bundled {
-    if (installed == null) return if (addedBefore) Bundled.LEAVE else Bundled.ADD
+    if (installed == null) return if (addedBefore) Bundled.ADD_OFF else Bundled.ADD
     val has = runCatching { SemVer.parse(installed) }.getOrNull() ?: return Bundled.LEAVE
     return if (has < SemVer.parse(bundled)) Bundled.UPDATE else Bundled.LEAVE
 }
@@ -80,10 +88,12 @@ internal fun InstallBundledPlugins(prefs: SpottyFlyPrefs, enabled: Boolean) {
                 if (step != Bundled.LEAVE) {
                     val bytes = Res.readBytes("files/${plugin.file}")
                     if (step == Bundled.UPDATE) plugins.updatePluginFromByteArray(plugin.id, bytes)
-                    else plugins.addPluginFromByteArray(bytes, takeVacantJobs = plugin.takesJobs)
+                    else plugins.addPluginFromByteArray(
+                        bytes, takeVacantJobs = plugin.takesJobs, switchedOff = step == Bundled.ADD_OFF,
+                    )
                 }
                 // The state is saved and read back, so wait for it before the next one builds on it.
-                if (step == Bundled.ADD) plugins.state.first { now ->
+                if (step != Bundled.UPDATE) plugins.state.first { now ->
                     now is PluginManagerStates.Data && now.plugins.any { it.id == plugin.id }
                 }
                 prefs.noteBundled(plugin.marker)

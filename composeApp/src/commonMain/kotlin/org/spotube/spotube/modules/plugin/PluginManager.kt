@@ -372,7 +372,7 @@ class PluginManager(
         return state
             .filterIsInstance<PluginManagerStates.Data>()
             .map { state ->
-                state.plugins.filter {
+                state.on.filter {
                     it.abilities.contains(ability)
                 }
             }
@@ -601,7 +601,8 @@ class PluginManager(
         bytes: ByteArray,
         allowReplacingInstalled: Boolean = false,
         expectedPluginId: String? = null,
-        takeVacantJobs: Boolean = true) {
+        takeVacantJobs: Boolean = true,
+        switchedOff: Boolean = false) {
         withContext(Dispatchers.IO) {
             if (!FileSystem.SYSTEM.exists(pluginsDir)) {
                 FileSystem.SYSTEM.createDirectories(pluginsDir)
@@ -679,7 +680,7 @@ class PluginManager(
                     }
                 }
 
-                addPlugin(pluginEntry, takeVacantJobs)
+                addPlugin(pluginEntry, takeVacantJobs && !switchedOff, switchedOff)
             } catch (e: Exception) {
                 throw Exception(getString(Res.string.plugin_error_install_failed, e.message.orEmpty()), e)
             } finally {
@@ -710,7 +711,7 @@ class PluginManager(
         }
     }
 
-    private suspend fun addPlugin(plugin: PluginEntry, takeVacantJobs: Boolean = true) {
+    private suspend fun addPlugin(plugin: PluginEntry, takeVacantJobs: Boolean = true, switchedOff: Boolean = false) {
         if (plugin.isBuiltIn) {
             throw IllegalArgumentException(getString(Res.string.plugin_error_builtin_add))
         }
@@ -723,13 +724,15 @@ class PluginManager(
                     if (selectedPlugin.id == plugin.id) plugin else selectedPlugin
                 }
             // A newly added plugin takes the jobs nothing is doing yet, unless it is only there to be set up.
-            val vacant = if (!takeVacantJobs || currentState.plugins.any { it.id == plugin.id }) emptySet()
+            val off = if (switchedOff) currentState.off + plugin.id else currentState.off
+            val vacant = if (!takeVacantJobs || plugin.id in off || currentState.plugins.any { it.id == plugin.id }) emptySet()
             else plugin.abilities.filterTo(HashSet()) { it !in replaced }
             val updatedSelectedPlugins = replaced + vacant.associateWith { plugin }
             val newState = PluginManagerStates.Data(
                 plugins = updatedPlugins,
                 selectedPlugins = updatedSelectedPlugins,
-                generation = currentState.generation + 1
+                generation = currentState.generation + 1,
+                off = off,
             )
             logger.d { "addPlugin: bumped generation to ${newState.generation} for plugin ${plugin.id}" }
             updatePluginsState(newState)
@@ -749,7 +752,8 @@ class PluginManager(
             val newState = PluginManagerStates.Data(
                 plugins = updatedPlugins,
                 selectedPlugins = updatedSelectedPlugins,
-                generation = currentState.generation
+                generation = currentState.generation,
+                off = currentState.off - plugin.id,
             )
 
             withContext(Dispatchers.IO) {
@@ -763,9 +767,24 @@ class PluginManager(
         }
     }
 
+    /** SpottyFly: switches a plugin off, which takes its jobs from it, or back on. */
+    fun setPluginEnabled(plugin: PluginEntry, enabled: Boolean) {
+        val currentState = state.value as? PluginManagerStates.Data ?: return
+        val newState = if (enabled) currentState.copy(off = currentState.off - plugin.id) else {
+            val kept = currentState.selectedPlugins.filterValues { it.id != plugin.id }
+            // Something must always be able to play, so a built-in one takes over what it can.
+            val fallback = (currentState.selectedPlugins.keys - kept.keys).mapNotNull { ability ->
+                BUILT_IN_PLUGINS.firstOrNull { ability in it.abilities }?.let { ability to it }
+            }
+            currentState.copy(off = currentState.off + plugin.id, selectedPlugins = kept + fallback)
+        }
+        scope.launch { updatePluginsState(newState) }
+    }
+
     fun setSelectedPlugin(ability: PluginAbility, plugin: PluginEntry?) {
         val currentState = state.value
         if (currentState is PluginManagerStates.Data) {
+            if (plugin != null && plugin.id in currentState.off) return
             val newState = currentState.copy(
                 selectedPlugins = if (plugin == null) {
                     currentState.selectedPlugins - ability

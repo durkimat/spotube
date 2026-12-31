@@ -7,9 +7,9 @@ import kotlin.test.assertEquals
 
 class SpottyFlyBundledTest {
     @Test
-    fun addedOnceAndNeverAfterRemoval() {
+    fun oneOnceRemovedComesBackSwitchedOff() {
         assertEquals(Bundled.ADD, bundledStep(null, addedBefore = false, bundled = "1.0.0"))
-        assertEquals(Bundled.LEAVE, bundledStep(null, addedBefore = true, bundled = "1.0.0"))
+        assertEquals(Bundled.ADD_OFF, bundledStep(null, addedBefore = true, bundled = "1.0.0"))
     }
 
     @Test

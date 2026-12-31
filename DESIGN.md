@@ -109,7 +109,7 @@ in `SpottyFlyPage.kt`, not from new ones.
 - No now playing bar over Settings.
 - The queue opens at the song playing.
 - The Plugins page has two tabs. **Services**: everything that can be configured, each listed once with its logo, those
-  set up first, then "More to add"; a tap opens its page. **Order**: only what is put in order or switched on and off,
+  set up first, then "Not in use"; a tap opens its page. **Order**: only what is put in order or switched on and off,
   in folding lists with their explanations behind an i. Nothing is in both, and there is no third list.
 - The welcome pages and the tutorial show those same two tabs, so a new user learns the page they will use.
 - Music source settings live on the Plugins page. Don't repeat them in the side menu.
@@ -154,6 +154,7 @@ in `SpottyFlyPage.kt`, not from new ones.
 - It is judged from real use (library reads, songs played), Run checks, and a small read-only test of each set-up
   source when the Plugins page is opened, at most once an hour. No polling in the background.
 - With no connection nothing is blamed: the last result stays.
+- Sources are tested side by side: one that hangs must not hold up the other lights.
 - The three colours are fixed. They don't follow the accent.
 
 ## Setting-up pages
@@ -165,8 +166,8 @@ in `SpottyFlyPage.kt`, not from new ones.
 ## Plugins that come with the app
 
 - Setting up should take as little as possible, so plugins are included in the app rather than fetched. Jellyfin and
-  Music Assistant come switched off: listed under "More to add" with "Set up", taking no job and contacting nothing
-  until then. One the listener removes stays removed.
+  Music Assistant come switched off: listed under "Not in use" with "Set up", taking no job and contacting nothing
+  until then.
 - ListenBrainz and MusicBrainz are one plugin, our own copy (durkimat/spotube-plugin-listenbrainz), included the same
   way. Searching MusicBrainz needs no account; listens, mixes and song radio need the ListenBrainz token. Its search
   asks for every typed word, so that the recording itself comes before covers. An older ListenBrainz plugin is left
@@ -182,13 +183,19 @@ in `SpottyFlyPage.kt`, not from new ones.
   ListenBrainz signed in beside another music service.
 - YouTube Music is included too, our cleaned copy (durkimat/spotube-plugin-youtube-music), switched off until set
   up. NewPipe YouTube and it stay separate entries, each saying plainly what it is for.
+- A plugin that comes with the app is switched on or off, never removed. Switched off it stays listed under
+  "Not in use" with a grey light, does nothing and keeps its sign-in.
+- Included as published (all AGPL), to keep setting up simple: SoundCloud and SoundCloud Audio (artemkaVG), CN
+  Metadata, Last.fm and Spicy Lyrics, also those not set up. Lossless Sources isn't included.
+- A row says what a source is for: "Library and search", "Playback", "Lyrics", "Scrobbling". Never just "Music".
+- There is no "Discover plugins": we pick them by hand. Any other can still be added by its address or from a file.
 - With no music plugin, Liked Songs and Search still work, on what is on the phone, and say how to get more.
 
 ## The Spotify plugin
 
 - SpottyFly comes with its own copy of it, so it needn't be added by hand (`SpottyFlyBundled.kt`,
   `files/spotify.smplug`, source in durkimat/spotube-plugin-spotify). An older copy is updated in place, keeping
-  the sign-in. One the listener removes stays removed.
+  the sign-in.
 - The bundled copy has no logo of its own: it wears our green S.
 - At each release, check whether the original has fixed removal. Once it has, go back to theirs.
 
@@ -377,6 +384,8 @@ Podcast Index takes the listener's own key: its terms forbid one built into open
 
 - Downloading is only about having the audio offline; it changes nothing else about a list.
 - If one source can't supply a song, try the others, including streams delivered in pieces.
+- An item from YouTube with no artist named (a station in YouTube Music's lists) is only ever played as itself. Better
+  to say it can't be played than to put in something with a similar name.
 - Missing songs stay visible as missing, can be retried or left out, and don't retry for ever.
 - Management happens inside the normal Library and list screens, not a separate manager that looks different.
 - Downloaded lists can be checked for new songs by pulling down.

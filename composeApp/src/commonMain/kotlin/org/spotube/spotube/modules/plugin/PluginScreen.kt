@@ -17,6 +17,10 @@
 
 package org.spotube.spotube.modules.plugin
 
+import spotube.composeapp.generated.resources.spottyfly_plugins_services
+import org.spotube.spotube.spottyfly.DISCOVERY_OFFERED
+import org.spotube.spotube.spottyfly.SpottyFlyPluginSwitch
+import org.spotube.spotube.spottyfly.spottyFlyIncluded
 import androidx.compose.runtime.saveable.rememberSaveable
 import org.spotube.spotube.spottyfly.FilterChip
 import org.spotube.spotube.spottyfly.SpottyFlyTabs
@@ -419,7 +423,7 @@ internal fun PluginScreenContent(
                 logoPath = state.pluginInfoLogoPath,
                 supportText = state.supportText,
                 isLoadingSupport = state.isLoadingSupport,
-                onRemove = if (state.pluginInfoRemovable) viewModel::removeShownPlugin else null,
+                onRemove = if (state.pluginInfoRemovable && !spottyFlyIncluded(plugin.id)) viewModel::removeShownPlugin else null,
                 account = state.plugins.firstOrNull { it.plugin.id == plugin.id }?.authState,
                 onAccount = { signedIn ->
                     // Closed first, so the sign-in page isn't hidden behind this sheet.
@@ -513,7 +517,7 @@ internal fun PluginScreenContent(
                                         selected = data.onboardingDiscover,
                                         onClick = { viewModel.showOnboardingDiscovery(true) },
                                         shape = MillenniumSegmentedButtonDefaults.itemShape(0, 2)) {
-                                        Text(stringResource(Res.string.welcome_plugins_discover))
+                                        Text(stringResource(Res.string.spottyfly_plugins_services))
                                     }
                                     MillenniumSegmentedButton(
                                         selected = !data.onboardingDiscover,
@@ -720,7 +724,7 @@ internal fun PluginScreenContent(
                                 }
                             }
                         }
-                        if ((!tabbed || !ordering) && (!onboarding || tabbed || data.onboardingDiscover) && (onboarding || data.discover.isLoading || data.discover.repos.isNotEmpty() || data.discover.error != null)) {
+                        if (DISCOVERY_OFFERED && (!tabbed || !ordering) && (!onboarding || tabbed || data.onboardingDiscover) && (onboarding || data.discover.isLoading || data.discover.repos.isNotEmpty() || data.discover.error != null)) {
                             item {
                                 PluginSectionHeader(
                                     title = stringResource(Res.string.welcome_plugins_discover),
@@ -1091,6 +1095,9 @@ private fun PluginInfoDialog(
             }
 
             // SpottyFly: how it is doing, first.
+            val manager: PluginManager = koinInject()
+            val managed by manager.state.collectAsStateWithLifecycle()
+            val switchedOff = plugin.id in (managed as? PluginManagerStates.Data)?.off.orEmpty()
             if (LocalSpottyFly.current != null) {
                 SpottyFlyStatusCard(
                     plugin,
@@ -1098,7 +1105,9 @@ private fun PluginInfoDialog(
                 )
             }
 
-            if (account?.requiresAuth == true) {
+            if (spottyFlyIncluded(plugin.id)) SpottyFlyPluginSwitch(plugin, enabled = !switchedOff)
+
+            if (account?.requiresAuth == true && !switchedOff) {
                 MillenniumButton(
                     onClick = { onAccount(account.isLoggedIn) },
                     modifier = Modifier.fillMaxWidth(),

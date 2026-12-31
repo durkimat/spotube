@@ -95,7 +95,7 @@ internal class SpottyFlySuggestions(
     /** ListenBrainz knows songs by its own numbers: the seed is found there, and what it suggests found here. */
     private suspend fun fromBrainz(seeds: List<MetadataTrack>, limit: Int): List<MetadataTrack> {
         val state = plugins.state.value as? PluginManagerStates.Data ?: return emptyList()
-        val entry = state.plugins.firstOrNull { it.id == BRAINZ_ID } ?: return emptyList()
+        val entry = state.on.firstOrNull { it.id == BRAINZ_ID } ?: return emptyList()
         val main = plugins.selectedMetadataPlugin.value?.pluginId
         val seed = seeds.firstOrNull() ?: return emptyList()
         val artist = seed.artists.firstOrNull()?.name ?: return emptyList()

@@ -194,6 +194,7 @@ class StreamingUrlRepository(
         val lossless = if (request?.keep == true) sources.lossless() else null
         val format = request?.format ?: settings.streamingMusicFormat
         val candidates = sources.candidates(trackId, main)
+        val onlyItself = spottyFlyOnlyItself(track)
         if (request == null && !forceRefresh) {
             val cached = getCachedStreamUrlEntry(trackId)
             if (cached != null && cached.preferredQuality == level.nominal &&
@@ -209,7 +210,8 @@ class StreamingUrlRepository(
             else -> GRACE_MILLIS
         }
         val offer = sources.choose(trackId, level, candidates, grace, { found: Found -> found.willDo }) { supplier ->
-            val plugin = supplier.plugin ?: return@choose askOwned(sources, track, level, lossless, request)
+            val plugin = supplier.plugin
+                ?: return@choose if (onlyItself) null else askOwned(sources, track, level, lossless, request)
             var chosen: Triple<AudioSource.Streamed, AudioStream, org.spotube.spotube.spottyfly.SpottyFlyRank>? = null
             var answered = false
             // An error is not the same as not having the song.
@@ -230,7 +232,9 @@ class StreamingUrlRepository(
                         preferredFormat = format,
                         preferredQuality = level.nominal,
                         useUrlCache = false,
-                        select = { source, origin ->
+                        select = select@{ source, origin ->
+                            // A match by name would be some other recording.
+                            if (onlyItself && source.id != trackId) return@select null
                             val streams = source.streams.filter {
                                 (request?.progressiveOnly != true || it.protocol == StreamProtocol.PROGRESSIVE ||
                                     (request.pieces && it.protocol == StreamProtocol.HLS)) &&
@@ -855,3 +859,12 @@ internal fun urlSummary(url: String): String = runCatching {
     val params = keys.mapNotNull { key -> parsed.parameters[key]?.let { "$key=$it" } }
     "url=${parsed.host}${parsed.encodedPath.take(40)}" + if (params.isEmpty()) "" else " ${params.joinToString(" ")}"
 }.getOrDefault("url=<unparseable ${url.substringBefore('?').take(60)}>")
+
+private val YOUTUBE_ID = Regex("^[a-zA-Z0-9_-]{11}$")
+
+/**
+ * SpottyFly: a YouTube item with no artist, such as a station in YouTube Music's lists. Its title
+ * alone can't say what it is, so only the item itself will do.
+ */
+internal fun spottyFlyOnlyItself(track: MetadataTrack): Boolean =
+    track.artists.all { it.name.isBlank() } && YOUTUBE_ID.matches(track.id)

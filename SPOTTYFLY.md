@@ -26,6 +26,8 @@ Never keep two of the same thing, unless each does something the other can't.
 - No blacklist (`BLACKLIST_OFFERED` in `BlacklistRepository`): their screens that offer it need the same check.
 - A long press on a song row is noticed by `spottyFlyLongPress`, as the row's tile takes its own taps.
 - Renaming an account playlist uses our sheet (`SpottyFlyManage.kt`): theirs would also set who can see it.
+- No "Discover plugins" (`DISCOVERY_OFFERED`). Included plugins have a switch, not Remove
+  (`PluginManagerStates.Data.off`, `setPluginEnabled`): new code that lists plugins to put to work uses `.on`.
 - Our updater. Their app-update pop-up and donation reminder are not shown (About still links to their author).
 - No route to file a report on Spotube's project (`CAN_REPORT_ISSUES`): it would send this fork's bugs to them.
 - Saved logs hide the names of servers outside the home network (`hideServers`).
@@ -125,6 +127,9 @@ Never keep two of the same thing, unless each does something the other can't.
 
 - A song cast over AirPlay shows its full length, and its words follow past the first ten seconds.
 - Repeat one repeats while casting.
+- Updating keeps an included plugin's sign-in and whether it is switched off. Switching one off never leaves
+  nothing able to play.
+- A station entry with no artist is never replaced by a match on its name (`spottyFlyOnlyItself`).
 
 - A song heard with no connection is scrobbled once back online, with the time it was heard
   (`SpottyFlyListens`, which `ScrobbleManager` hands each listen to).

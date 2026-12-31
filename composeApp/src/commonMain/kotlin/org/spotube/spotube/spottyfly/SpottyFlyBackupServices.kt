@@ -26,7 +26,7 @@ class SpottyFlyBackupServices(private val plugins: PluginManager) {
         val state = plugins.state.value as? PluginManagerStates.Data ?: return emptyList()
         dropStale(state)
         ids.mapNotNull { id ->
-            state.plugins.firstOrNull { it.id == id && PluginAbility.AUDIO in it.abilities }
+            state.on.firstOrNull { it.id == id && PluginAbility.AUDIO in it.abilities }
                 ?.let { running(it, state) }
         }
     }
@@ -35,6 +35,7 @@ class SpottyFlyBackupServices(private val plugins: PluginManager) {
     suspend fun one(plugin: PluginEntry): PluginService? = lock.withLock {
         val state = plugins.state.value as? PluginManagerStates.Data ?: return null
         dropStale(state)
+        if (plugin.id in state.off) return null
         running(plugin, state)
     }
 
@@ -45,7 +46,7 @@ class SpottyFlyBackupServices(private val plugins: PluginManager) {
 
     /** Stops copies of plugins that have since been removed or replaced. */
     private suspend fun dropStale(state: PluginManagerStates.Data) {
-        val installed = state.plugins.mapTo(HashSet()) { it.id }
+        val installed = state.on.mapTo(HashSet()) { it.id }
         started.keys.filter { (id, generation) -> generation != state.generation || id !in installed }
             .forEach { key -> runCatching { started.remove(key)?.stop() } }
     }

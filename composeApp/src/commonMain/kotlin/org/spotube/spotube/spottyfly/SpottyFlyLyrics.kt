@@ -161,7 +161,7 @@ class SpottyFlyLyrics(
 
     private suspend fun ask(track: MetadataTrack): LyricsResponse? = (plugins.state.value as? PluginManagerStates.Data)?.let { state ->
         firstBest(
-            sources().orEmpty().mapNotNull { id -> state.plugins.firstOrNull { it.id == id && PluginAbility.LYRICS in it.abilities } },
+            sources().orEmpty().mapNotNull { id -> state.on.firstOrNull { it.id == id && PluginAbility.LYRICS in it.abilities } },
             best = 2,
             rank = ::rank,
         ) { plugin ->

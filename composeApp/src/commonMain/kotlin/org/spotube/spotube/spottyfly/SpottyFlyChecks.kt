@@ -212,7 +212,7 @@ internal class SpottyFlyChecks(
         val state = plugins.state.value as? PluginManagerStates.Data ?: return report.line("Plugins aren't loaded yet.")
         report.line("SpottyFly build $SPOTTYFLY_BUILD checks")
         report.line("These only read. Song, playlist and artist names are included.")
-        fun having(ability: PluginAbility) = state.plugins.filter { ability in it.abilities }
+        fun having(ability: PluginAbility) = state.on.filter { ability in it.abilities }
 
         var sample: MetadataTrack? = null
         for (plugin in having(PluginAbility.METADATA)) {
@@ -282,13 +282,12 @@ internal class SpottyFlyChecks(
         }
         if (due.isEmpty()) return
         checking.update { it + due }
-        scope.launch {
-            for (id in due) {
-                try {
-                    quick(id)
-                } finally {
-                    checking.update { it - id }
-                }
+        // Side by side, so that one that hangs holds up nobody else's light.
+        for (id in due) scope.launch {
+            try {
+                quick(id)
+            } finally {
+                checking.update { it - id }
             }
         }
     }
@@ -340,7 +339,7 @@ internal class SpottyFlyChecks(
 
     private suspend fun quickPlugin(id: String) {
         val state = plugins.state.value as? PluginManagerStates.Data ?: return
-        val plugin = state.plugins.firstOrNull { it.id == id } ?: return
+        val plugin = state.on.firstOrNull { it.id == id } ?: return
         val service = services.one(plugin) ?: return health.failed(id, HealthAspect.Server, "The plugin couldn't start")
         if (PluginAbility.METADATA in plugin.abilities) {
             val signedIn = withTimeoutOrNull(8.seconds) { service.loggedInFlow.first { it } } == true

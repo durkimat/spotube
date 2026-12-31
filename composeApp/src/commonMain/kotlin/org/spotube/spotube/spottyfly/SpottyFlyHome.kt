@@ -381,7 +381,7 @@ internal fun Tile(
         Modifier.width(148.dp).combinedClickable(onClick = onClick, onLongClick = { if (onHold != null) ui?.menuItem = onHold }), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Cover(image, Modifier.size(148.dp), if (round) CircleShape else RoundedCornerShape(4.dp))
         Words(title, 13, weight = FontWeight.Bold)
-        if (subtitle.isNotBlank()) Row {
+        if (subtitle.isNotBlank() || onHold != null || source.isNotBlank()) Row {
             if (onHold != null) SpottyFlyItemBadge(onHold, Modifier.padding(top = 2.dp, end = 4.dp))
             else SpottyFlySourceBadge(source, Modifier.padding(top = 2.dp, end = 4.dp), 12.dp)
             Words(subtitle, 12, color = MillenniumTheme.colors.muted, lines = 2)

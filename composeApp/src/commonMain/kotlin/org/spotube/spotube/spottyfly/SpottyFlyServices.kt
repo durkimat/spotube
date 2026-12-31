@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import spotube.composeapp.generated.resources.spottyfly_plugin_switch_on
+import org.spotube.spotube.modules.plugin.PluginManagerStates
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -85,7 +87,9 @@ internal fun SpottyFlyServices(
     val joined by tailnet.joined.collectAsState()
     val speakers by koinInject<SpottyFlyPrefs>().musicAssistant.collectAsState()
 
-    val music = stringResource(Res.string.spottyfly_kind_music)
+    val library = stringResource(Res.string.spottyfly_kind_library)
+    val playback = stringResource(Res.string.spottyfly_kind_playback)
+    val libraryAndPlayback = stringResource(Res.string.spottyfly_kind_library_playback)
     val lyrics = stringResource(Res.string.spottyfly_lyrics_kind)
     val scrobbling = stringResource(Res.string.spottyfly_kind_scrobbling)
     val books = stringResource(Res.string.spottyfly_audiobooks_title)
@@ -94,7 +98,12 @@ internal fun SpottyFlyServices(
     val setUp = stringResource(Res.string.spottyfly_rec_set_up)
 
     fun kinds(plugin: PluginEntry) = listOfNotNull(
-        music.takeIf { PluginAbility.METADATA in plugin.abilities || PluginAbility.AUDIO in plugin.abilities },
+        when {
+            PluginAbility.METADATA in plugin.abilities && PluginAbility.AUDIO in plugin.abilities -> libraryAndPlayback
+            PluginAbility.METADATA in plugin.abilities -> library
+            PluginAbility.AUDIO in plugin.abilities -> playback
+            else -> null
+        },
         lyrics.takeIf { PluginAbility.LYRICS in plugin.abilities },
         scrobbling.takeIf { PluginAbility.SCROBBLE in plugin.abilities },
     ).joinToString(", ")
@@ -107,12 +116,22 @@ internal fun SpottyFlyServices(
         else more += Service(plugin.name, about, plugin, open = open, button = setUp)
     }
 
-    builtIn(HOLYARRS_PLUGIN, music, holyArrs.ready, stringResource(Res.string.spottyfly_rec_holyarrs), onHolyArrs)
+    builtIn(HOLYARRS_PLUGIN, libraryAndPlayback, holyArrs.ready, stringResource(Res.string.spottyfly_rec_holyarrs), onHolyArrs)
 
+    val state by plugins.state.collectAsState()
+    val off = (state as? PluginManagerStates.Data)?.off.orEmpty()
+    val switchOn = stringResource(Res.string.spottyfly_plugin_switch_on)
     installed.forEach { item ->
         val recommended = RECOMMENDED.firstOrNull { it.isThis(item.plugin) }
         val open = { onOpen(item.plugin) }
-        if (item.authState.requiresAuth && !item.authState.isLoggedIn) {
+        if (item.plugin.id in off) {
+            more += Service(
+                item.plugin.name,
+                recommended?.let { stringResource(it.about) } ?: kinds(item.plugin),
+                item.plugin, item.logoPath, open, button = switchOn,
+                press = { plugins.setPluginEnabled(item.plugin, true) },
+            )
+        } else if (item.authState.requiresAuth && !item.authState.isLoggedIn) {
             more += Service(
                 item.plugin.name,
                 recommended?.let { stringResource(it.about) } ?: kinds(item.plugin),

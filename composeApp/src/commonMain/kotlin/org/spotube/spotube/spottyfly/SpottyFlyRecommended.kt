@@ -24,6 +24,9 @@ import org.spotube.spotube.modules.plugin.PluginManager
 import org.spotube.spotube.modules.settings.components.SettingCardItem
 import spotube.composeapp.generated.resources.*
 
+/** SpottyFly picks its plugins, so Spotube's search of GitHub for more isn't offered. Adding by address is. */
+internal const val DISCOVERY_OFFERED = false
+
 /** A plugin worth having, fetched from its own repository so that it arrives up to date. */
 internal data class Recommended(
     val name: String,

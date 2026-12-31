@@ -159,8 +159,9 @@ internal fun SpottyFlyOrderedSources(
         // Those in use: one that only waits to be set up is left to the Services tab.
         val state by koinInject<PluginManager>().state.collectAsState()
         val main = (state as? PluginManagerStates.Data)?.selectedPlugins?.get(ability)?.id
+        val off = (state as? PluginManagerStates.Data)?.off.orEmpty()
         installed.filter { item ->
-            item.authState.requiresAuth && !item.authState.isLoggedIn && ability in item.plugin.abilities &&
+            item.plugin.id !in off && item.authState.requiresAuth && !item.authState.isLoggedIn && ability in item.plugin.abilities &&
                 (item.plugin.id == main || on.orEmpty().any { it.id == item.plugin.id && it.on })
         }.forEach { item ->
             MillenniumButton(

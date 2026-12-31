@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.plugin
 
+import org.spotube.spotube.spottyfly.DISCOVERY_OFFERED
 import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
 import org.koin.core.component.inject
 import org.spotube.spotube.spottyfly.SpottyFlyBackupServices
@@ -184,20 +185,17 @@ class PluginViewModel(
         viewModelScope.launch {
             pluginManager.state.collect { pluginState ->
                 if (pluginState is PluginManagerStates.Data) {
-                    val installedUrls = pluginState.plugins
-                        .mapNotNull { it.repository.takeIf { r -> r.isNotBlank() } }
-                        .toSet()
                     _screenState.update {
                         it.copy(
                             discover = it.discover.copy(
-                                repos = _allRepos.filter { repo -> repo.htmlUrl !in installedUrls }
+                                repos = filterInstalledRepos(_allRepos)
                             )
                         )
                     }
                 }
             }
         }
-        loadFirstDiscoverPage()
+        if (DISCOVERY_OFFERED) loadFirstDiscoverPage()
     }
 
     private class PaginationInfo(

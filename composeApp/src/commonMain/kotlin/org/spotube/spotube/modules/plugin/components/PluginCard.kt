@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.plugin.components
 
+import org.spotube.spotube.spottyfly.spottyFlyIncluded
 import spotube.composeapp.generated.resources.spottyfly_away_title
 import org.spotube.spotube.modules.plugin.TAILSCALE_PLUGIN
 import org.spotube.spotube.modules.plugin.APPLE_PODCASTS_PLUGIN
@@ -141,7 +142,7 @@ internal fun PluginCard(
         if (item.isRemoving) {
             MillenniumSpokeSpinner(size = 16.dp)
         } else {
-            if (!item.isBuiltIn) {
+            if (!item.isBuiltIn && !spottyFlyIncluded(item.plugin.id)) {
                 MillenniumIconButton(
                     onClick = onRemove,
                     style = MillenniumIconButtonStyle.Quiet) {
