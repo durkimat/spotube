@@ -50,7 +50,6 @@ import org.spotube.millennium.theme.MillenniumTheme
 import org.spotube.spotube.core.audioplayer.QueueEntry
 import org.spotube.spotube.core.audioplayer.recovery.PlaybackRecoveryService
 import org.spotube.spotube.core.audioplayer.recovery.PlaybackRecoveryState
-import org.spotube.spotube.core.server.spottyFlyOnlyItself
 import org.spotube.spotube.modules.downloads.DownloadedTracks
 import org.spotube.spotube.modules.plugin.PluginManager
 import org.spotube.spotube.modules.plugin.PluginManagerStates
@@ -215,10 +214,6 @@ private fun SpottyFlyWhy(state: PlayerUiState, close: () -> Unit) {
     val trackId = (state.currentQueueEntry as? QueueEntry.StreamingTrack)?.track?.id
     SpottyFlySheet(stringResource(Res.string.spottyfly_why_title, state.title), close) {
         val list = tried[trackId].orEmpty()
-        val track = (state.currentQueueEntry as? QueueEntry.StreamingTrack)?.track
-        if (track != null && spottyFlyOnlyItself(track)) {
-            Words(stringResource(Res.string.spottyfly_why_station), 14, lines = 5)
-        }
         if (list.isEmpty()) Words(stringResource(Res.string.spottyfly_why_unknown), 14, lines = 4)
         list.forEach { one ->
             val outcome = when (one.outcome) {

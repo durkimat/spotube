@@ -122,6 +122,8 @@ Never keep two of the same thing, unless each does something the other can't.
 - A joined song's length is written into its header (`Mp4Duration.kt`). Hooks: `SegmentJoiner`, `HlsWholeSong` and the
   cache hit in `StreamProxy`.
 - Lyrics resume following after a hand scroll (`LyricsView.kt`, theirs, changed).
+- Home keeps what it shows when fetching more fails or the scroll cancels it (`HomeScreenViewModel.loadMoreData`,
+  theirs, changed).
 
 ## Must keep working
 
@@ -129,7 +131,6 @@ Never keep two of the same thing, unless each does something the other can't.
 - Repeat one repeats while casting.
 - Updating keeps an included plugin's sign-in and whether it is switched off. Switching one off never leaves
   nothing able to play.
-- A station entry with no artist is never replaced by a match on its name (`spottyFlyOnlyItself`).
 
 - A song heard with no connection is scrobbled once back online, with the time it was heard
   (`SpottyFlyListens`, which `ScrobbleManager` hands each listen to).

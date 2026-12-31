@@ -390,7 +390,6 @@
     <string name="spottyfly_why_refused">found it, but the audio wouldn’t play</string>
     <string name="spottyfly_why_nothing">doesn’t have this song</string>
     <string name="spottyfly_why_error">couldn’t be reached</string>
-    <string name="spottyfly_why_station">This looks like a station with no artist named. Only the item itself can be played, and nothing with a similar name is put in its place.</string>
     <string name="spottyfly_why_retry">Try again</string>
     <string name="spottyfly_connecting">Connecting to %1$s\u2026</string>
     <string name="spottyfly_account_likes">Account likes</string>

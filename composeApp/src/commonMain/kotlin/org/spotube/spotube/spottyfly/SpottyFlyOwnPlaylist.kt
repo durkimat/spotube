@@ -69,7 +69,7 @@ import spotube.composeapp.generated.resources.*
 /** A chosen picture, or else the first song's cover. */
 internal fun ownCover(playlists: SpottyFlyPlaylists, playlist: OwnPlaylist): String? =
     playlists.picturePath(playlist)
-        ?: playlist.songs.firstNotNullOfOrNull { it.track.album?.thumbnails?.firstOrNull()?.url }
+        ?: playlist.songs.firstNotNullOfOrNull { it.track.art() }
 
 /** One of the listener's own playlists. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -223,7 +223,7 @@ internal fun SpottyFlyOwnPlaylistPage(id: String) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Cover(track.album?.thumbnails?.firstOrNull()?.url, Modifier.size(64.dp))
+                    Cover(track.art(), Modifier.size(64.dp))
                     Column(Modifier.weight(1f)) {
                         Words(track.title, 15, weight = FontWeight.Medium)
                         Row(verticalAlignment = Alignment.CenterVertically) {

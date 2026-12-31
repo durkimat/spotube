@@ -51,6 +51,8 @@ Do this for every new or changed screen, menu, sheet or field, before saying it 
 - The side menu slides in from the left and is swiped back that way.
 - Text is never cut off: shorten the words, or drop the least important item (for example the codec before the
   quality).
+- What is already on screen stays when fetching more fails.
+- A song's picture is its album's, or else its own: a row or tile is never left blank while either exists.
 - Errors are calm, in place and say what is wrong. Don't throw a raw error across the middle of the screen.
 - A service that only needs signing in to, or isn't there, is said plainly with a button to do it, never as the
   service's error (`SpottyFlyError`).
@@ -384,8 +386,8 @@ Podcast Index takes the listener's own key: its terms forbid one built into open
 
 - Downloading is only about having the audio offline; it changes nothing else about a list.
 - If one source can't supply a song, try the others, including streams delivered in pieces.
-- An item from YouTube with no artist named (a station in YouTube Music's lists) is only ever played as itself. Better
-  to say it can't be played than to put in something with a similar name.
+- YouTube Music's "Listen together" stations can only be played in its own app, so that row isn't shown (our copy of
+  the plugin leaves it out). Don't show what can only be played as a lookalike.
 - Missing songs stay visible as missing, can be retried or left out, and don't retry for ever.
 - Management happens inside the normal Library and list screens, not a separate manager that looks different.
 - Downloaded lists can be checked for new songs by pulling down.
@@ -435,6 +437,6 @@ Podcast Index takes the listener's own key: its terms forbid one built into open
 - Removed: the spectrum analyser.
 - Parked until the owner raises them: a richer visual effects engine, a fuller comparison with mornye, audio
   through Music Assistant.
-- On the backlog: the Spotify Web API, to have Spotify Connect speakers (the owner's Amazon ones among them) play.
-  Not looked into yet.
+- Ruled out: Spotify Connect speakers through Spotify's Web API. It would only play Spotify's own songs, and their
+  developer policy is against apps that join several sources.
 - Nothing is submitted to the Spotube project without the owner reading it first and saying so.

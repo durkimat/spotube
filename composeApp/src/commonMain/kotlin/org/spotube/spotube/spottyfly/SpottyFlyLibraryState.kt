@@ -149,7 +149,7 @@ internal fun spottyFlyMissing(): SpottyFlyMissing {
             )
         }
         LibraryRow(
-            track.id, track.album?.thumbnails?.firstOrNull()?.url, track.title,
+            track.id, track.art(), track.title,
             listOfNotNull(track.artists.joinToString { it.name }, state.summary).joinToString(" • "),
             false, null, state = state, play = { onSong(track) },
         )

@@ -100,21 +100,6 @@ class SpottyFlySourcesTest {
     }
 
     @Test
-    fun aStationWithNoArtistIsNeverSwappedForSomethingOfTheSameName() = runTest {
-        val station = track.copy(id = "abcdefghijk", artists = emptyList())
-        val lookalike = source("lookalike", lossy("other", 256))
-        suspend fun play(main: FakeAudioPluginService) = StreamingUrlRepository(
-            pluginManager = FakeAudioPluginSource(main),
-            audioPlayerQueue = FakeStreamingAudioPlayerQueue(),
-            matchedTracksRepository = FakeTrackSourceRepository(),
-            settingsRepository = FakeUserSettingsSource(),
-            sources = sources(),
-        ).resolveStreamInfo(station)?.url
-        assertEquals(null, play(lookalike))
-        assertEquals("real", play(source("abcdefghijk", lossy("real", 128))))
-    }
-
-    @Test
     fun theOrderDecidesBetweenSourcesThatBothMeetIt() = runTest {
         var asked = 0
         val first = source("first", lossy("first256", 256))

@@ -793,7 +793,7 @@ private fun ColumnScope.Songs(
     val rows = online.mapIndexed { position, track ->
         val here = track.id in saved
         LibraryRow(
-            track.id, track.album?.thumbnails?.firstOrNull()?.url, track.title,
+            track.id, track.art(), track.title,
             listOfNotNull(cloud.takeIf { !here }, track.artists.joinToString { it.name }).joinToString(" • "),
             false, null,
             source = spottyFlyAudioSource(
@@ -915,7 +915,7 @@ private fun ColumnScope.HolyArrsRows(
             val here = downloaded.mapTo(HashSet()) { it.id }
             songs.mapIndexed { position, track ->
                 LibraryRow(
-                    track.id, track.album?.thumbnails?.firstOrNull()?.url, track.title,
+                    track.id, track.art(), track.title,
                     listOfNotNull(track.artists.joinToString { it.name }, track.album?.title).joinToString(" • "),
                     false, null, source = HOLYARRS_ID,
                     state = SpottyFlyRowState(done = true).takeIf { track.id in here },
@@ -1201,7 +1201,7 @@ internal fun Downloaded(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Cover(track.album?.thumbnails?.firstOrNull()?.url, Modifier.size(64.dp))
+                Cover(track.art(), Modifier.size(64.dp))
                 Column(Modifier.weight(1f)) {
                     Words(track.title, 16, weight = FontWeight.Medium)
                     Row(verticalAlignment = Alignment.CenterVertically) {

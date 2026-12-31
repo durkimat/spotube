@@ -346,7 +346,7 @@ internal fun Shelf(title: String, items: List<MetadataBrowseItem>) {
                         source = spottyFlyListSource(item.data.id),
                     ) { navigation.navigateTo(Routes.Artist(item.data.id)) }
                     is MetadataBrowseItem.Track -> Tile(
-                        item.data.album?.thumbnails?.firstOrNull()?.url, item.data.title,
+                        item.data.art(), item.data.title,
                         item.data.artists.joinToString { it.name },
                         source = songSource(item.data),
                     ) {
