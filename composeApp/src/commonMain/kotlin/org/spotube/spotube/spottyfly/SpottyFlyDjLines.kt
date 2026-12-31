@@ -6,15 +6,21 @@ package org.spotube.spotube.spottyfly
 
 import kotlin.random.Random
 
-/** Who is on. Pitch and speed are what tell the characters apart, whatever voice the phone has. */
-internal enum class DjCharacter(val key: String, val pitch: Float, val speed: Float, val drifts: Boolean = false) {
-    Deadpan("deadpan", 0.7f, 0.9f),
-    Intern("intern", 1.45f, 1.3f),
-    Fly("fly", 1.9f, 1.15f, drifts = true),
-    LateNight("late", 0.6f, 0.8f),
+/**
+ * Who is on. Pitch, speed, accent and how much they move from sentence to sentence ([swing], multiplying both) tell
+ * the characters apart, whatever voices the phone has.
+ */
+internal enum class DjCharacter(
+    val key: String, val pitch: Float, val speed: Float, val country: String,
+    val swing: List<Float> = listOf(1f), val drifts: Boolean = false,
+) {
+    Deadpan("deadpan", 0.65f, 0.82f, "GB"),
+    Intern("intern", 1.5f, 1.3f, "AU", listOf(1f, 1.15f, 1.3f, 0.9f)),
+    Fly("fly", 2f, 1.15f, "GB", listOf(1f, 1.12f, 0.9f), drifts = true),
+    Host("host", 1.05f, 1.05f, "US", listOf(1.3f, 0.75f, 1.45f, 1f)),
 }
 
-private const val REMEMBERED = 250
+private const val REMEMBERED = 400
 private val PLACE = Regex("""\{(\w+)\}""")
 
 /** What the DJ knows about the song it is about to name. */
@@ -82,8 +88,21 @@ internal class DjLines(
                 !brief && chance(0.6) -> add(pick("${who}_intro"))
             }
             add(pick("theme_${run.theme.key}", run.values))
+            add(pick("plain_${run.theme.key}", run.values))
             if (hello || brief || chance(0.65)) add(if (brief) pick("fact_first", mapOf("song" to facts.song, "artist" to facts.artist)) else fact(facts))
             if (!brief && chance(0.6)) add(pick(if (chance(0.7)) "${who}_aside" else "aside_shared"))
         }.filterNotNull().joinToString(" ")
+    }
+
+    /** What is said between two songs of a run: short, as it is said over the start of the next one. */
+    fun between(character: DjCharacter, song: String, artist: String, last: String?, lastArtist: String?): String {
+        val before = buildMap {
+            last?.let { put("last", it) }
+            lastArtist?.let { put("lastartist", it) }
+        }
+        val back = if (before.isNotEmpty() && chance(0.35)) pick("back_shared", before) else null
+        val next = pick("next_${character.key}", mapOf("song" to song, "artist" to artist))
+        val aside = if (back == null && chance(0.25)) pick("${character.key}_aside") else null
+        return listOfNotNull(back, next, aside).joinToString(" ")
     }
 }

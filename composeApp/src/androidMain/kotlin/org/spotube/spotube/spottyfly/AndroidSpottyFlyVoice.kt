@@ -61,22 +61,24 @@ class AndroidSpottyFlyVoice(private val context: Context) : SpottyFlyVoice {
             .sortedWith(compareBy<Voice> { it.locale.country != "GB" }.thenBy { it.name })
     }.getOrDefault(emptyList())
 
-    override suspend fun say(text: String, pitch: Float, speed: Float, variant: Int, drifts: Boolean): Boolean {
+    override suspend fun say(text: String, style: SpottyFlyVoiceStyle): Boolean {
         val speech = engine() ?: return false
         val choice = voices(speech)
-        val british = choice.filter { it.locale.country == "GB" }.ifEmpty { choice }
-        if (british.isNotEmpty()) speech.voice = british[variant % british.size]
+        val wanted = choice.filter { it.locale.country == style.country }.ifEmpty { choice }
+        if (wanted.isNotEmpty()) speech.voice = wanted[style.variant % wanted.size]
         else speech.language = Locale.UK
-        speech.setPitch(pitch)
-        speech.setSpeechRate(speed)
         // A sentence at a time, so that one that drifts can change sides.
         val parts = text.split(Regex("(?<=[.!?])\\s+")).filter { it.isNotBlank() }
         var last: CompletableDeferred<Boolean>? = null
         parts.forEachIndexed { at, part ->
             val id = "dj${count++}"
             val done = CompletableDeferred<Boolean>().also { waiting[id] = it }
+            // Each sentence its own pitch and pace; both are taken up when the sentence is queued.
+            val swing = style.swing[at % style.swing.size]
+            speech.setPitch(style.pitch * swing)
+            speech.setSpeechRate(style.speed * (1 + (swing - 1) / 2))
             val extras = Bundle().apply {
-                if (drifts) putFloat(TextToSpeech.Engine.KEY_PARAM_PAN, if (at % 2 == 0) -0.8f else 0.8f)
+                if (style.drifts) putFloat(TextToSpeech.Engine.KEY_PARAM_PAN, if (at % 2 == 0) -0.8f else 0.8f)
             }
             val queued = speech.speak(part, if (at == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, extras, id)
             if (queued != TextToSpeech.SUCCESS) finish(id, false)

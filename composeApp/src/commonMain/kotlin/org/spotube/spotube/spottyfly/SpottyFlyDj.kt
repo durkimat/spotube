@@ -31,10 +31,18 @@ import org.spotube.spotube.core.audioplayer.QueueEntry
 
 /** The phone reading the DJ's lines aloud. */
 interface SpottyFlyVoice {
-    /** Returns once it has been said; false when the phone couldn't. [drifts] moves it from ear to ear. */
-    suspend fun say(text: String, pitch: Float, speed: Float, variant: Int, drifts: Boolean): Boolean
+    /** Returns once it has been said; false when the phone couldn't. */
+    suspend fun say(text: String, style: SpottyFlyVoiceStyle): Boolean
     fun stop()
 }
+
+/**
+ * How a line is to sound: the accent asked for where the phone has it, [variant] to pick among voices, pitch and
+ * speed, what each sentence in turn multiplies both by, and whether it moves from ear to ear.
+ */
+data class SpottyFlyVoiceStyle(
+    val country: String, val variant: Int, val pitch: Float, val speed: Float, val swing: List<Float>, val drifts: Boolean,
+)
 
 /** How loud the music stays under the DJ. */
 private const val UNDER = 0.18f
@@ -45,6 +53,9 @@ internal data class DjState(
     val character: DjCharacter = DjCharacter.Deadpan,
     val brief: Boolean = false,
     val theme: DjTheme? = null,
+    /** Which song of the run is playing, from 1, and how many it has; 0 before it is known. */
+    val at: Int = 0,
+    val of: Int = 0,
     val line: String = "",
     /** There is too little to make a run from. */
     val tooFew: Boolean = false,
@@ -84,7 +95,9 @@ internal class SpottyFlyDj(
 
     private val _state = MutableStateFlow(
         DjState(
-            character = DjCharacter.entries.firstOrNull { it.key == kept.character } ?: DjCharacter.Deadpan,
+            // The late-night host of build 101 became the game show host.
+            character = DjCharacter.entries.firstOrNull { it.key == kept.character.replace("late", "host") }
+                ?: DjCharacter.Deadpan,
             brief = kept.brief,
         )
     )
@@ -95,7 +108,8 @@ internal class SpottyFlyDj(
     private val plan = mutableListOf<Planned>()
     private val played = mutableSetOf<String>()
     private val themes = ArrayDeque<DjTheme>()
-    private var runs = 0
+    /** The song last spoken over, so that it is only introduced once. */
+    private var introduced: String? = null
     /** Whether the player has reached one of the DJ's songs since it last filled the queue. */
     private var reached = false
     private var watching: Job? = null
@@ -143,7 +157,7 @@ internal class SpottyFlyDj(
         voice?.stop()
         plan.clear()
         queue.setEndlessPlaybackSuppressed(false)
-        _state.update { it.copy(on = false, busy = false, theme = null, line = "") }
+        _state.update { it.copy(on = false, busy = false, theme = null, line = "", at = 0, of = 0) }
     }
 
     fun choose(character: DjCharacter) = change {
@@ -207,10 +221,10 @@ internal class SpottyFlyDj(
     private suspend fun begin(run: DjRun, hello: Boolean = false, preface: String? = null) {
         plan.clear()
         plan += Planned(run, announced = true)
-        runs = 0
         reached = false
+        introduced = run.songs.first().track.id
         val line = link(run, hello, preface)
-        _state.update { it.copy(theme = run.theme, line = line) }
+        _state.update { it.copy(theme = run.theme, line = line, at = 1, of = run.songs.size) }
         // Quietened before the first note.
         if (speaks()) duck(UNDER)
         notChosen()
@@ -230,6 +244,18 @@ internal class SpottyFlyDj(
         return lines().link(run, _state.value.character, facts, hello, _state.value.brief, preface)
     }
 
+    private suspend fun between(run: DjRun, place: Int): String {
+        val next = run.songs[place].track
+        // The one before it in the set, which isn't what played if the listener skipped about.
+        val last = run.songs.getOrNull(place - 1)?.track
+        return lines().between(
+            _state.value.character,
+            song = spokenTitle(next.title), artist = next.artists.firstOrNull()?.name.orEmpty(),
+            last = last?.let { spokenTitle(it.title) },
+            lastArtist = last?.artists?.firstOrNull()?.name,
+        )
+    }
+
     private fun watch() {
         watching = scope.launch {
             queue.currentQueueEntryFlow.collect { entry ->
@@ -245,14 +271,19 @@ internal class SpottyFlyDj(
                 if (at < 0) return@collect
                 reached = true
                 val planned = plan[at]
-                if (!planned.announced) {
-                    planned.announced = true
-                    runs++
-                    // Talking less means every other run.
-                    val speakUp = !_state.value.brief || runs % 2 == 0
-                    _state.update { it.copy(theme = planned.run.theme) }
-                    if (speakUp) {
-                        val line = link(planned.run)
+                val place = planned.run.songs.indexOfFirst { it.track.id == id }
+                _state.update { it.copy(theme = planned.run.theme, at = place + 1, of = planned.run.songs.size) }
+                val starting = !planned.announced
+                planned.announced = true
+                if (id != introduced) {
+                    introduced = id
+                    // Talking less means only as a set starts.
+                    val line = when {
+                        starting -> link(planned.run)
+                        !_state.value.brief -> between(planned.run, place)
+                        else -> null
+                    }
+                    if (line != null) {
                         _state.update { it.copy(line = line) }
                         speak(line)
                         keep()
@@ -285,7 +316,13 @@ internal class SpottyFlyDj(
             }
             try {
                 duck(UNDER)
-                val said = voice?.say(line, character.pitch, character.speed, character.ordinal, character.drifts) == true
+                val said = voice?.say(
+                    line,
+                    SpottyFlyVoiceStyle(
+                        character.country, character.ordinal, character.pitch, character.speed, character.swing,
+                        character.drifts,
+                    ),
+                ) == true
                 _state.update { it.copy(silent = !said) }
             } finally {
                 // Also when cut off, so the music is never left quiet.

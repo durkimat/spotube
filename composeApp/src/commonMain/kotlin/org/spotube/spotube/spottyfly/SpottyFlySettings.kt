@@ -97,6 +97,34 @@ internal fun LazyListScope.spottyFlyPlaybackSection() {
                 )
             })
     )
+    settingsSectionCard(items = listOf({ DjWho() }, { DjTalk() }))
+}
+
+@Composable
+private fun DjWho(dj: SpottyFlyDj = koinInject()) {
+    val state by dj.state.collectAsState()
+    SelectionSettingCard(
+        title = stringResource(Res.string.spottyfly_dj_who),
+        selectedOption = state.character,
+        options = DjCharacter.entries,
+        optionLabel = { stringResource(it.label) },
+        optionHelp = { stringResource(it.about) },
+        onOptionSelected = dj::choose,
+    )
+}
+
+@Composable
+private fun DjTalk(dj: SpottyFlyDj = koinInject()) {
+    val state by dj.state.collectAsState()
+    SelectionSettingCard(
+        title = stringResource(Res.string.spottyfly_dj_talk),
+        selectedOption = state.brief,
+        options = listOf(false, true),
+        optionLabel = {
+            stringResource(if (it) Res.string.spottyfly_dj_talk_less else Res.string.spottyfly_dj_talk_usual)
+        },
+        onOptionSelected = dj::setBrief,
+    )
 }
 
 /** Where to find the server whose speakers can be played on. */

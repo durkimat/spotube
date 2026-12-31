@@ -889,10 +889,11 @@
     <string name="spottyfly_dj_stop">Stop</string>
     <string name="spottyfly_dj_else">Something else</string>
     <string name="spottyfly_dj_again">Say again</string>
-    <string name="spottyfly_dj_who">Who is on</string>
-    <string name="spottyfly_dj_talk">Talking</string>
-    <string name="spottyfly_dj_talk_usual">Every run</string>
-    <string name="spottyfly_dj_talk_less">Less</string>
+    <string name="spottyfly_dj_who">DJ: who is on</string>
+    <string name="spottyfly_dj_talk">DJ: talking</string>
+    <string name="spottyfly_dj_talk_usual">Every song</string>
+    <string name="spottyfly_dj_talk_less">Every four songs</string>
+    <string name="spottyfly_dj_at">Song %1$d of %2$d</string>
     <string name="spottyfly_dj_too_few">The DJ needs a few songs to work with. Play, like or download some first.</string>
     <string name="spottyfly_dj_silent">Shown but not spoken: the voice only comes from this phone, and needs its text-to-speech switched on.</string>
     <string name="spottyfly_dj_deadpan">The deadpan unit</string>
@@ -901,8 +902,8 @@
     <string name="spottyfly_dj_intern_about">First day. Every day.</string>
     <string name="spottyfly_dj_fly">The Fly</string>
     <string name="spottyfly_dj_fly_about">Small, squeaky, drifts from ear to ear</string>
-    <string name="spottyfly_dj_late">The late-night host</string>
-    <string name="spottyfly_dj_late_about">Deep, quiet and far too serious</string>
+    <string name="spottyfly_dj_host">The game show host</string>
+    <string name="spottyfly_dj_host_about">LOUD. Believes there is an audience.</string>
     <string name="spottyfly_dj_favourites">Your favourites</string>
     <string name="spottyfly_dj_forgotten">Lost property</string>
     <string name="spottyfly_dj_liked">From your hearts</string>

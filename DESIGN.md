@@ -285,18 +285,22 @@ Agreed after build 99 and built in build 100.
 
 ## DJ (beta)
 
-Built in build 101 for the owner to try; the choices below the first two lines are ours until they say.
+Built in build 101; changed after the owner tried it.
 
 - It must be funny, with plenty of variety in what is said and in the ideas for what to play, and it pokes fun at its
-  own robotic voice.
-- It runs on the phone and works with no connection. The beta calls no outside service to write or speak. Later, an
-  online source may refresh the lines and ideas while connected, as an addition to the built-in ones, never instead.
+  own robotic voice. The owner finds the voice clear and good, and wants it more over the top.
+- It runs on the phone and works with no connection. It calls no outside service to write or speak. Later, an online
+  source may refresh the lines and ideas while connected, as an addition to the built-in ones, never instead.
 - Lines are written, not generated: pieces combined at random, none repeated until many others have been said.
-- A button on Home. It plays runs of four songs around one idea, says a few words over the start of each (the music
-  drops while it talks), and goes on until stopped or something else is chosen.
-- Four characters, "Something else", "Say again", and "Talking: Every run / Less".
-- The voice is the phone's own text-to-speech, preferring one that works offline. It speaks only from the phone: with
-  sound on a speaker the words are shown, not spoken.
+- **In use it is only controls.** "DJ" on Home starts it in one tap; once on, it shows the set's name, which song of
+  it is playing, "Something else", "Say again" and "Stop". What the DJ says is never printed.
+- **Its choices are in Settings, Playback**, not on the DJ: who is on, and talking "Every song" (to start with) or
+  "Every four songs".
+- Sets of four around one idea. It says what the idea is as a set starts, and says a short word over the start of
+  every other song (the music drops while it talks).
+- Four characters who must sound plainly unlike each other: deadpan, overexcited intern, the Fly and a game show
+  host. (A late-night host sounded too like the deadpan one.)
+- The voice is the phone's own text-to-speech, preferring one that works offline. It speaks only from the phone.
 
 ## Audiobooks and podcasts
 

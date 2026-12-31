@@ -53,6 +53,18 @@ class SpottyFlyDjTest {
     }
 
     @Test
+    fun betweenSongsTheNextOneIsNamedAndNothingUnknownIsLookedBackOn() {
+        val lines = DjLines(
+            mapOf("next_host" to listOf("Next, {song}!"), "back_shared" to listOf("That was {last}.")),
+            random = Random(3),
+        )
+        val said = List(30) { lines.between(DjCharacter.Host, "Two", "Band", "One", "Band") }
+        assertTrue(said.all { it.endsWith("Next, Two!") })
+        assertTrue(said.any { it.startsWith("That was One.") })
+        assertTrue(List(30) { lines.between(DjCharacter.Host, "Two", "Band", null, null) }.all { it == "Next, Two!" })
+    }
+
+    @Test
     fun titlesAreSaidWithoutTheirSmallPrint() {
         assertEquals("Song", spokenTitle("Song (feat. Someone) - Remastered 2011"))
         assertEquals("(Intro)", spokenTitle("(Intro)"))
