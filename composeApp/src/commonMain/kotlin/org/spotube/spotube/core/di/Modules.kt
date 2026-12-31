@@ -193,9 +193,12 @@ val sharedModules = module {
         LibraryRepository(
             get(), get(), getOrNull(),
             own = getOrNull(),
+            sentBy = { id -> scope.getOrNull<org.spotube.spotube.spottyfly.SpottyFlyForeign>()?.senderOf(id) },
             queued = { id ->
                 scope.get<AudioPlayerQueue>().queueFlow.value
                     .filterIsInstance<QueueEntry.StreamingTrack>().firstOrNull { it.track.id == id }?.track
+                    // SpottyFly: a song another service sent is known here, and the one browsed hasn't got it.
+                    ?: scope.getOrNull<org.spotube.spotube.spottyfly.SpottyFlyForeign>()?.song(id)
             },
         )
     }
@@ -350,6 +353,8 @@ val sharedModules = module {
             queued = { id ->
                 scope.get<AudioPlayerQueue>().queueFlow.value
                     .filterIsInstance<QueueEntry.StreamingTrack>().firstOrNull { it.track.id == id }?.track
+                    // SpottyFly: a song another service sent is known here, and the one browsed hasn't got it.
+                    ?: scope.getOrNull<org.spotube.spotube.spottyfly.SpottyFlyForeign>()?.song(id)
             },
         )
     }

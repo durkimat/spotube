@@ -75,6 +75,8 @@ in `SpottyFlyPage.kt`, not from new ones.
 - Main tabs are large and solid (`SpottyFlyTabs`); choices within a tab are small and outlined (`SpottyFlySubChip` in
   `SpottyFlyFilters`). Both stay put under the header while the list scrolls beneath.
 - Search is a magnifier in the header that opens a field under it, not a box that is always there.
+- Radio has one search term, kept while moving between Live radio, Podcasts and Audiobooks, as Library's is between
+  its tabs. Inside an open podcast the search is its own.
 - Something that does a job (play all, add songs, remove download) is a button with an icon (`SpottyFlyAction`), so it
   is never mistaken for a tab that is selected.
 - One size of section heading (`SpottyFlySectionTitle`).
@@ -161,6 +163,27 @@ sources and plugins as little as possible, and look the same as they are switche
   top speed.
 - Offline the layout stays the same: tiles and Recently played grey out what isn't downloaded, "For you" offers only
   what downloads can fill, and categories and the services' sections are hidden.
+
+## Search
+
+Agreed after build 99 and built in build 100.
+
+- The Search tab is the universal search: songs, artists, albums, playlists, radio stations, podcasts and audiobooks,
+  as filters in one row. Library's and Radio's searches stay, as narrower ones, built from the same result rows and
+  menus, so that the main search is never missing what a local one finds.
+- It asks every service that is on, without repeats, each result marked with its source. New answers go below what is
+  already being looked at.
+- "All" has a best match, then a few of each kind under a heading with "See all"; the listener's own playlists and
+  downloads come first, as "Yours".
+- Downloads are searchable offline, categories are combined across services, "Users" is dropped, and recent searches
+  show only while the box is empty.
+- A local search ends with 'Search everywhere for "…"', which opens Search with the words filled in.
+
+## Equaliser
+
+- Boosts must not distort. "Automatic headroom" (on to start) lowers the level by the curve's largest boost, and says
+  by how much; peaks are held under full scale by a limiter rather than bent. The owner should never have to pull the
+  overall level down by hand to get a clean sound.
 
 ## Services, sign-ins and keys
 

@@ -37,6 +37,7 @@ import org.spotube.spotube.core.audioplayer.equalizer.EqualizerService
 import org.spotube.spotube.core.audioplayer.equalizer.EQUALIZER_MAX_SAVED_PRESETS
 import org.spotube.spotube.core.audioplayer.equalizer.EQUALIZER_PRESET_NAME_MAX_LENGTH
 import org.spotube.spotube.core.audioplayer.equalizer.EqualizerSettings
+import org.spotube.spotube.core.audioplayer.equalizer.peakBoostDb
 import org.spotube.spotube.core.audioplayer.equalizer.SAVED_EQUALIZER_PRESET_ID_PREFIX
 import org.spotube.spotube.core.audioplayer.equalizer.withNewSavedPreset
 import org.spotube.spotube.core.audioplayer.equalizer.withSavedPreset
@@ -87,6 +88,9 @@ data class EqualizerUiState(
     val hasUnsavedCurve: Boolean = false,
     /** Only a hand-edited curve can be saved: built-in and saved presets already are. */
     val showSavePresetButton: Boolean = false,
+    /** SpottyFly: whether boosts are made room for, and by how much at present. */
+    val autoHeadroom: Boolean = true,
+    val headroomLabel: String? = null,
     val preampDb: Float = 0f,
     val preampLabel: String = formatGainDb(0f),
     val bands: List<EqualizerBandUi> = EqualizerSettings().toBandsUi(),
@@ -154,6 +158,8 @@ class EqualizerViewModel(
     fun setBandGain(index: Int, gainDb: Float) = edit { withBandGain(index, gainDb.snapToStep()) }
 
     fun setPreamp(preampDb: Float) = edit { withPreamp(preampDb.snapToStep()) }
+
+    fun setAutoHeadroom(on: Boolean) = edit { copy(autoHeadroom = on) }
 
     fun reset() = edit { withPreset(EqualizerPreset.Flat).withPreamp(0f) }
 
@@ -238,6 +244,8 @@ private fun EqualizerSettings.toUiState(): EqualizerUiState {
         selectedSavedPreset = saved.firstOrNull { it.id == presetId },
         canSaveMorePresets = savedPresets.size < EQUALIZER_MAX_SAVED_PRESETS,
         hasUnsavedCurve = presetId == EQUALIZER_CUSTOM_PRESET_ID,
+        autoHeadroom = autoHeadroom,
+        headroomLabel = peakBoostDb(bandGainsDb).takeIf { autoHeadroom && enabled && it >= 0.05f }?.let { formatGainDb(-it) },
         preampDb = preampDb,
         preampLabel = formatGainDb(preampDb),
         bands = toBandsUi(),

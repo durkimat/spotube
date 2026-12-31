@@ -20,12 +20,9 @@ package org.spotube.spotube.modules.search
 
 import org.spotube.spotube.spottyfly.ClearableField
 import org.spotube.spotube.spottyfly.FilterChip
-import org.spotube.spotube.spottyfly.SpottyFlySearchResults
 import org.spotube.spotube.spottyfly.SpottyFlySongActions
 import org.spotube.spotube.spottyfly.spottyFlyStartRadio
-import org.spotube.spotube.spottyfly.spottyFlyOffline
 import org.spotube.spotube.spottyfly.LocalSpottyFly
-import org.spotube.spotube.spottyfly.SpottyFlyBrowse
 import org.spotube.spotube.core.ui.theming.appBackground
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
@@ -172,18 +169,6 @@ private val GridMinCellSize = 180.dp
 
 @Composable
 fun SearchScreen(viewModel: SearchScreenViewModel = koinViewModel()) {
-    // SpottyFly: the radio can ask for its station's words to be searched for.
-    val asked: org.spotube.spotube.spottyfly.SpottyFlyHistoryRequest = org.koin.compose.koinInject()
-    val words by asked.search.collectAsStateWithLifecycle()
-    LaunchedEffect(words) {
-        words?.let {
-            // After the empty field has reported itself, which would otherwise wipe what is put in.
-            androidx.compose.runtime.withFrameNanos {}
-            androidx.compose.runtime.withFrameNanos {}
-            viewModel.applyRecentSearch(it)
-            asked.search.value = null
-        }
-    }
     val audioPlayerQueue: AudioPlayerQueue = koinInject()
     val shareService: ShareService = koinInject()
     val remotePlaybackController: RemotePlaybackController = koinInject()
@@ -214,8 +199,6 @@ fun SearchScreen(viewModel: SearchScreenViewModel = koinViewModel()) {
 
     val isExpanded =
         currentWindowWidthBreakpoint() isAtLeast WindowBreakpoints.Expanded && getPlatform().isDesktop()
-
-    val spottyFlyIdle = LocalSpottyFly.current != null && (state.query.isBlank() || spottyFlyOffline())
 
     fun isTrackBlacklisted(track: MetadataTrack): Boolean {
         val trackIds = blacklistedTracks.map { it.id }.toSet()
@@ -344,6 +327,20 @@ fun SearchScreen(viewModel: SearchScreenViewModel = koinViewModel()) {
         remotePlaybackController.requestTracksPlayNext(tracks, searchResultsTitle)
     }
 
+    // SpottyFly has one search over everything; theirs below is only for without it.
+    if (LocalSpottyFly.current != null) Box(Modifier.fillMaxSize().appBackground().windowInsetsPadding(WindowInsets.statusBars)) {
+        org.spotube.spotube.spottyfly.SpottyFlySearchScreen(
+            viewModel,
+            SpottyFlySongActions(
+                play = ::playSingleTrack,
+                act = ::handleTrackOptionsAction,
+                state = ::getTrackOptionsStateReactive,
+                open = { navigationCommands.navigateTo(it.route) },
+                inJam = jamActive,
+                jamGuest = isJamGuest,
+            ),
+        )
+    } else
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -391,7 +388,7 @@ fun SearchScreen(viewModel: SearchScreenViewModel = koinViewModel()) {
                     )
                 }
 
-                if (state.supportedSearchTypes.isNotEmpty() && !spottyFlyIdle) {
+                if (state.supportedSearchTypes.isNotEmpty()) {
                     SearchTabs(
                         types = state.supportedSearchTypes,
                         selectedType = selectedType,
@@ -402,8 +399,6 @@ fun SearchScreen(viewModel: SearchScreenViewModel = koinViewModel()) {
 
             val searchTabStateHolder = rememberSaveableStateHolder()
             when {
-                spottyFlyIdle -> SpottyFlyBrowse(Modifier.fillMaxSize())
-
                 state.isLoadingSearchTypes -> {
                     SearchLoadingIndicator(
                         modifier = Modifier
@@ -418,36 +413,6 @@ fun SearchScreen(viewModel: SearchScreenViewModel = koinViewModel()) {
                             .fillMaxSize()
                     )
                 }
-
-                LocalSpottyFly.current != null && selectedType != MetadataSupportedSearchType.USER ->
-                    searchTabStateHolder.SaveableStateProvider(selectedType) {
-                        SpottyFlySearchResults(
-                            type = selectedType,
-                            tracks = state.tracks,
-                            albums = state.albums,
-                            artists = state.artists,
-                            playlists = state.playlists,
-                            actions = SpottyFlySongActions(
-                                play = ::playSingleTrack,
-                                act = ::handleTrackOptionsAction,
-                                state = ::getTrackOptionsStateReactive,
-                                open = { navigationCommands.navigateTo(it.route) },
-                                inJam = jamActive,
-                                jamGuest = isJamGuest,
-                            ),
-                            onMore = { type ->
-                                when (type) {
-                                    MetadataSupportedSearchType.TRACK -> viewModel.loadNextTracks()
-                                    MetadataSupportedSearchType.ALBUM -> viewModel.loadNextAlbums()
-                                    MetadataSupportedSearchType.ARTIST -> viewModel.loadNextArtists()
-                                    MetadataSupportedSearchType.PLAYLIST -> viewModel.loadNextPlaylists()
-                                    else -> {}
-                                }
-                            },
-                            bottomInset = PaddingValues(top = 4.dp, bottom = 16.dp + LocalAppShellBottomInset.current),
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
 
                 else -> searchTabStateHolder.SaveableStateProvider(selectedType) {
                     when (selectedType) {

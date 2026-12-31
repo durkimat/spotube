@@ -1036,6 +1036,7 @@ private fun Entries(
         onViewport(last, if (grid) gridState.layoutInfo.totalItemsCount else listState.layoutInfo.totalItemsCount)
     }
     val inset = LocalAppShellBottomInset.current + 16.dp
+    val searched by koinInject<LibraryState>().uiState.collectAsStateWithLifecycle()
     fun open(row: LibraryRow) {
         row.play?.let { return it() }
         val route = row.route
@@ -1063,6 +1064,8 @@ private fun Entries(
         else if (!loading && listed.isEmpty() && !asList) Words(
             stringResource(Res.string.spottyfly_nothing_here), 14, Modifier.padding(16.dp), color = MillenniumTheme.colors.muted,
         )
+        val term = if (searched.searchMode) searched.searchState.text.toString().trim() else ""
+        if (term.isNotEmpty()) SearchEverywhere(term)
     }
     if (!asList || listed.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
         SpottyFlySortChip(arrangement.sort, shelves::setSort)

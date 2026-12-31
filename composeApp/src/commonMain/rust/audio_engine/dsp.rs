@@ -9,8 +9,10 @@ pub const EQUALIZER_BAND_FREQUENCIES: [f64; 10] = [
 ];
 pub const EQUALIZER_BAND_COUNT: usize = 10;
 
-/// Level below which samples pass untouched.
-const LIMIT_KNEE: f64 = 0.9;
+/// The loudest a sample is let out at (same limiter as `EqualizerDsp.kt`).
+const CEILING: f64 = 0.98;
+const HOLD_SECONDS: f64 = 0.05;
+const RELEASE_SECONDS: f64 = 0.2;
 /// A band at or below this gain is skipped.
 const EQUALIZER_SILENT_DB: f64 = 0.05;
 
@@ -32,6 +34,9 @@ pub struct Equalizer {
     last_gains: [f32; EQUALIZER_BAND_COUNT],
     last_preamp: f32,
     last_enabled: bool,
+    limit_gain: f64,
+    /// Frames still to hold the lowered level for.
+    limit_hold: u32,
 }
 
 impl Equalizer {
@@ -67,6 +72,8 @@ impl Equalizer {
             last_gains: [0.0; EQUALIZER_BAND_COUNT],
             last_preamp: 0.0,
             last_enabled: false,
+            limit_gain: 1.0,
+            limit_hold: 0,
         }
     }
 
@@ -137,14 +144,34 @@ impl Equalizer {
         // Never let a corrupt/NaN decoder sample poison the IIR state and silence the track.
         let left = if left.is_finite() { left as f64 } else { 0.0 };
         let right = if right.is_finite() { right as f64 } else { 0.0 };
-        if self.bypassed {
-            // Even bypassed, sum of main + crossfade tail or a loudness boost can exceed full
-            // scale; bend those peaks instead of hard-clipping at the output device.
-            return (soft_limit(left) as f32, soft_limit(right) as f32);
+        // Even bypassed, sum of main + crossfade tail or a loudness boost can exceed full scale.
+        let (l, r) = if self.bypassed {
+            (left, right)
+        } else {
+            (self.process_channel(left, 0), self.process_channel(right, 1))
+        };
+        self.limit(l, r)
+    }
+
+    /// Turns the level down the moment a peak would pass full scale, holds it briefly and lets it
+    /// back up slowly. Both channels share the gain.
+    #[inline]
+    fn limit(&mut self, left: f64, right: f64) -> (f32, f32) {
+        let peak = left.abs().max(right.abs());
+        let most = if peak > CEILING { CEILING / peak } else { 1.0 };
+        if most < self.limit_gain {
+            self.limit_gain = most;
+            self.limit_hold = (self.sample_rate as f64 * HOLD_SECONDS) as u32;
+        } else if self.limit_hold > 0 {
+            self.limit_hold -= 1;
+        } else if self.limit_gain < 1.0 {
+            let release = 1.0 - (-1.0 / (self.sample_rate as f64 * RELEASE_SECONDS)).exp();
+            self.limit_gain = most.min(self.limit_gain + (1.0 - self.limit_gain) * release);
+            if self.limit_gain > 0.9999 {
+                self.limit_gain = 1.0;
+            }
         }
-        let l = soft_limit(self.process_channel(left, 0)) as f32;
-        let r = soft_limit(self.process_channel(right, 1)) as f32;
-        (l, r)
+        ((left * self.limit_gain) as f32, (right * self.limit_gain) as f32)
     }
 
     fn process_channel(&mut self, sample: f64, channel: usize) -> f64 {
@@ -175,6 +202,8 @@ impl Equalizer {
     pub fn reset(&mut self) {
         self.z1.fill(0.0);
         self.z2.fill(0.0);
+        self.limit_gain = 1.0;
+        self.limit_hold = 0;
     }
 
     fn set_peaking(&mut self, band: usize, frequency: f64, gain_db: f64, q: f64) {
@@ -189,25 +218,6 @@ impl Equalizer {
         self.a1[band] = (-2.0 * cos_w0) / a0;
         self.a2[band] = (1.0 - alpha / a) / a0;
     }
-}
-
-/// Peaks above `LIMIT_KNEE` are bent smoothly towards 1.0 instead of hard-clipping (same curve as
-/// `EqualizerDsp.kt`).
-#[inline]
-fn soft_limit(x: f64) -> f64 {
-    if x.is_nan() {
-        return 0.0;
-    }
-    if !x.is_finite() {
-        return if x > 0.0 { 1.0 } else { -1.0 };
-    }
-    let magnitude = x.abs();
-    if magnitude <= LIMIT_KNEE {
-        return x;
-    }
-    let headroom = 1.0 - LIMIT_KNEE;
-    let limited = LIMIT_KNEE + headroom * ((magnitude - LIMIT_KNEE) / headroom).tanh();
-    if x < 0.0 { -limited } else { limited }
 }
 
 #[inline]

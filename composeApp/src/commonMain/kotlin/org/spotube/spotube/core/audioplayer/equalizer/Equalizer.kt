@@ -50,8 +50,8 @@ const val EQUALIZER_CUSTOM_PRESET_ID = "custom"
 private val FLAT_GAINS = List(EQUALIZER_BAND_COUNT) { 0f }
 
 /**
- * Built-in band curves. They don't touch the preamp, so picking one never makes playback quieter
- * than with the equalizer off. [id] is what gets persisted: never rename one.
+ * Built-in band curves. They don't touch the preamp: with automatic headroom off, picking one never
+ * makes playback quieter than with the equalizer off. [id] is what gets persisted: never rename one.
  */
 enum class EqualizerPreset(val id: String, val bandGainsDb: List<Float>) {
     // Gains are per band, in EQUALIZER_BAND_FREQUENCIES order: 31, 62, 125, 250, 500 Hz, 1, 2, 4, 8, 16 kHz.
@@ -104,7 +104,9 @@ data class EqualizerSettings(
      * without one uses the fields above, which are also the curve while this is off.
      */
     val perOutput: Boolean = false,
-    val outputProfiles: Map<String, EqualizerOutputProfile> = emptyMap())
+    val outputProfiles: Map<String, EqualizerOutputProfile> = emptyMap(),
+    /** SpottyFly: the level is lowered by the curve's largest boost, so that nothing is pushed past full. */
+    val autoHeadroom: Boolean = true)
 
 /** One output's curve while [EqualizerSettings.perOutput] is on. Saved presets are shared by all outputs. */
 @Serializable
@@ -187,6 +189,8 @@ fun EqualizerSettings.forOutput(outputId: String?): EqualizerSettings {
  */
 fun EqualizerSettings.withOutputEdits(outputId: String?, outputName: String, edited: EqualizerSettings): EqualizerSettings {
     if (!perOutput || outputId == null) return edited.copy(perOutput = perOutput, outputProfiles = outputProfiles)
+    // Headroom is one choice for every output.
+    if (edited.autoHeadroom != autoHeadroom) return copy(autoHeadroom = edited.autoHeadroom)
     val view = forOutput(outputId)
     val curveChanged = view.enabled != edited.enabled || view.presetId != edited.presetId ||
         view.preampDb != edited.preampDb || view.bandGainsDb != edited.bandGainsDb
@@ -256,5 +260,7 @@ fun EqualizerSettings.activeCurve(): EqualizerCurve? {
     val settings = normalized()
     val flat = abs(settings.preampDb) < EQUALIZER_SILENT_DB &&
         settings.bandGainsDb.all { abs(it) < EQUALIZER_SILENT_DB }
-    return if (flat) null else EqualizerCurve(settings.preampDb, settings.bandGainsDb)
+    if (flat) return null
+    val room = if (settings.autoHeadroom) peakBoostDb(settings.bandGainsDb) else 0f
+    return EqualizerCurve(settings.preampDb - room, settings.bandGainsDb)
 }

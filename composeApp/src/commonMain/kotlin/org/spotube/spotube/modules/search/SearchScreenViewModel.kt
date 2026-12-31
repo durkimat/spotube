@@ -158,6 +158,11 @@ class SearchScreenViewModel(
         }
     }
 
+    /** SpottyFly: our search screen keeps the recent searches this one does. */
+    fun rememberSearch(query: String) {
+        viewModelScope.launch { saveRecentSearch(query) }
+    }
+
     fun clearQuery() {
         queryJob?.cancel()
         _state.value = _state.value.copy(

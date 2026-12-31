@@ -85,6 +85,9 @@ import spotube.composeapp.generated.resources.player_equalizer_frequency_hz
 import spotube.composeapp.generated.resources.player_equalizer_frequency_khz
 import spotube.composeapp.generated.resources.player_equalizer_gain_db
 import spotube.composeapp.generated.resources.player_equalizer_preamp
+import spotube.composeapp.generated.resources.spottyfly_equalizer_headroom
+import spotube.composeapp.generated.resources.spottyfly_equalizer_headroom_about
+import spotube.composeapp.generated.resources.spottyfly_equalizer_headroom_now
 import spotube.composeapp.generated.resources.player_equalizer_frequency_khz_short
 import spotube.composeapp.generated.resources.player_equalizer_preamp_short
 import spotube.composeapp.generated.resources.player_equalizer_preset_value
@@ -196,6 +199,18 @@ private fun EqualizerContent(state: EqualizerUiState, viewModel: EqualizerViewMo
                     style = AppTheme.typography.bodySmall,
                     color = AppTheme.colors.onSurfaceVariant)
             }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            MillenniumSwitch(
+                checked = state.autoHeadroom,
+                onCheckedChange = viewModel::setAutoHeadroom,
+                label = stringResource(Res.string.spottyfly_equalizer_headroom))
+            Text(
+                state.headroomLabel?.let { stringResource(Res.string.spottyfly_equalizer_headroom_now, it) }
+                    ?: stringResource(Res.string.spottyfly_equalizer_headroom_about),
+                style = AppTheme.typography.bodySmall,
+                color = AppTheme.colors.onSurfaceVariant)
         }
 
         GraphicEqualizer(state = state, viewModel = viewModel)

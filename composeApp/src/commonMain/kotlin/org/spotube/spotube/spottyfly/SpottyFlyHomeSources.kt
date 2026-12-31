@@ -145,6 +145,7 @@ internal class SpottyFlyHomeSources(
             .onEach { remember(service, it.items) }
 
     private fun remember(service: PluginService, items: List<MetadataBrowseItem>) {
+        foreign?.noteSongs(items.filterIsInstance<MetadataBrowseItem.Track>().map { it.data }, service.pluginId)
         foreign?.note(
             items.flatMap { item ->
                 when (item) {
@@ -207,12 +208,22 @@ internal class SpottyFlyHomeSources(
         }
     }
 
+    private val _namesAsked = MutableStateFlow(false)
+    val namesAsked: StateFlow<Boolean> = _namesAsked.asStateFlow()
+
+    /** Reads a category again, on the listener's pull. */
+    fun reloadCategory(name: String) {
+        _categories.update { it - name.lowercase() }
+        loadCategory(name)
+    }
+
     /** Every category any service has, for adding one. */
     fun loadNames() {
         scope.launch {
             val (answers, _) = each { service -> inside(service) { metadataBrowseAPI.genres() } }
             _names.value = inTurn(answers.map { it.second }).map { it.name }
                 .filter { spottyFlyPlayable(it) && !isVideoRow(it) }.distinctBy { it.lowercase() }
+            _namesAsked.value = true
         }
     }
 

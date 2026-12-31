@@ -861,4 +861,25 @@
     <string name="spottyfly_type_podcast">Podcast</string>
     <string name="spottyfly_type_book">Book</string>
     <string name="spottyfly_type_mix">Mix</string>
+    <string name="spottyfly_search_hint">Songs, artists, podcasts, stations…</string>
+    <string name="spottyfly_search_recent">Recent searches</string>
+    <string name="spottyfly_search_clear">Clear</string>
+    <string name="spottyfly_search_forget">Remove this search</string>
+    <string name="spottyfly_search_all">All</string>
+    <string name="spottyfly_search_tracks">Tracks</string>
+    <string name="spottyfly_search_artists">Artists</string>
+    <string name="spottyfly_search_albums">Albums</string>
+    <string name="spottyfly_search_playlists">Playlists</string>
+    <string name="spottyfly_search_radio">Radio</string>
+    <string name="spottyfly_search_best">Best match</string>
+    <string name="spottyfly_search_yours">Yours</string>
+    <string name="spottyfly_search_downloaded">%1$s • downloaded</string>
+    <string name="spottyfly_search_liked">%1$s • liked</string>
+    <string name="spottyfly_search_local">%1$s • Local</string>
+    <string name="spottyfly_search_everywhere">Search everywhere for “%1$s” ›</string>
+    <string name="spottyfly_search_offline">You're offline: this searches what is on your phone.</string>
+    <string name="spottyfly_search_missed">A service couldn't be searched. Pull down to try again.</string>
+    <string name="spottyfly_equalizer_headroom">Automatic headroom</string>
+    <string name="spottyfly_equalizer_headroom_about">Lowers the level to make room for boosts, so they don't distort.</string>
+    <string name="spottyfly_equalizer_headroom_now">Level lowered to make room for your boosts: %1$s dB</string>
 </resources>

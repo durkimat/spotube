@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -75,7 +76,7 @@ internal sealed interface Answer<out T> {
     data class Got<T>(val items: List<T>) : Answer<T>
 }
 
-private fun <T> answer(items: List<T>?): Answer<T> = if (items == null) Answer.Failed else Answer.Got(items)
+internal fun <T> answer(items: List<T>?): Answer<T> = if (items == null) Answer.Failed else Answer.Got(items)
 
 private val genres = listOf("pop", "rock", "dance", "classical", "jazz", "country", "70s", "80s", "90s", "chillout", "news", "talk", "sport")
 
@@ -83,10 +84,10 @@ private val genres = listOf("pop", "rock", "dance", "classical", "jazz", "countr
 @Composable
 internal fun SpottyFlyBroadcastScreen() {
     var tab by rememberSaveable { mutableStateOf(Tab.Radio) }
-    // Each of the three has its own search, opened from the top row as Library's is.
+    // One search for all three, opened from the top row as Library's is, so that moving between them keeps the words.
     // The text lasts only as long as the box is open: kept any longer, it would go on filtering unseen.
-    val field = key(tab) { remember { TextFieldState() } }
-    var searching by remember(tab) { mutableStateOf(false) }
+    val field = rememberTextFieldState()
+    var searching by rememberSaveable { mutableStateOf(false) }
     // With a podcast open, the same search looks through its episodes instead.
     var openShow by remember { mutableStateOf<OpenShow?>(null) }
     val within = key(openShow?.show?.feed) { remember { TextFieldState() } }
@@ -171,7 +172,7 @@ private fun sectionName(section: Section) = stringResource(
 
 /** Plays a podcast or book from [at], going back to where that one was left. */
 @Composable
-private fun rememberResume(broadcast: SpottyFlyBroadcast): (Origin, List<Episode>, Int) -> Unit {
+internal fun rememberResume(broadcast: SpottyFlyBroadcast): (Origin, List<Episode>, Int) -> Unit {
     val queue: AudioPlayerQueue = koinInject()
     val player: AudioPlayerInterface = koinInject()
     val saving: SpottyFlyEpisodes = koinInject()
@@ -223,8 +224,6 @@ private val podcastTopics = listOf(
 )
 
 private const val DISCOVER_PAGE = 100
-/** Podcasts found by name that are listed before asking to see the rest. */
-private const val PODCASTS_FIRST = 5
 
 private val bookCategories = listOf(
     "Popular" to null, "Mystery" to "mystery", "Science fiction" to "science fiction", "Adventure" to "adventure",
@@ -259,7 +258,7 @@ private fun RadioTab(
     val playing by queue.currentQueueEntryFlow.collectAsState()
     var country by remember { mutableStateOf("GB") }
     var genre by remember { mutableStateOf("") }
-    var term by remember(field) { mutableStateOf("") }
+    var term by remember(field) { mutableStateOf(field.text.toString().trim()) }
     LaunchedEffect(field) { snapshotFlow { field.text.toString().trim() }.debounce(600).collect { term = it } }
     var found by remember { mutableStateOf<Answer<Station>>(Answer.Asking) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -276,18 +275,7 @@ private fun RadioTab(
     // The dial holds your own stations, or the popular ones until you have some.
     val dial = saved.stations.ifEmpty { shown.take(20) }
 
-    val save = stringResource(Res.string.spottyfly_station_save)
-    val unsave = stringResource(Res.string.spottyfly_station_remove)
-    val stations = shown.map { station ->
-        val kept = saved.stations.any { it.url == station.url }
-        Tile(
-            station.name, station.about, station.art, current = playing?.url == station.url,
-            mark = RowMark(
-                if (kept) SpottyFlyIcons.Liked else SpottyFlyIcons.Like, description = if (kept) unsave else save, lit = kept,
-            ),
-            onMark = { broadcast.toggle(station) },
-        ) { tune(station) }
-    }
+    val stations = stationTiles(shown)
 
     WithViewButton(grid) { SpottyFlyFilters {
         items(listOf("GB", "IE", "US", "AU", "CA", "FR", "DE", "ES", "IT", "NL")) { code ->
@@ -307,7 +295,30 @@ private fun RadioTab(
         }
         status(found, stringNone = Res.string.spottyfly_broadcast_none) { attempt++ }
         covers(stations, grid)
+        if (term.isNotEmpty()) item { SearchEverywhere(term) }
     }
+    }
+}
+
+/** Stations as rows: tapped to tune in, with a heart to keep. */
+@Composable
+internal fun stationTiles(
+    stations: List<Station>, broadcast: SpottyFlyBroadcast = koinInject(), tuner: SpottyFlyTuner = koinInject(),
+): List<Tile> {
+    val saved by broadcast.saved.collectAsState()
+    val queue: AudioPlayerQueue = koinInject()
+    val playing by queue.currentQueueEntryFlow.collectAsState()
+    val save = stringResource(Res.string.spottyfly_station_save)
+    val unsave = stringResource(Res.string.spottyfly_station_remove)
+    return stations.map { station ->
+        val kept = saved.stations.any { it.url == station.url }
+        Tile(
+            station.name, station.about, station.art, current = playing?.url == station.url,
+            mark = RowMark(
+                if (kept) SpottyFlyIcons.Liked else SpottyFlyIcons.Like, description = if (kept) unsave else save, lit = kept,
+            ),
+            onMark = { broadcast.toggle(station) },
+        ) { tuner.tune(radioEntry(station)) }
     }
 }
 
@@ -426,87 +437,16 @@ private fun PodcastTab(
     // An episode picked from "Continue", to be played once its podcast's list has arrived.
     var wanted by remember { mutableStateOf<String?>(null) }
     fun originOf(show: Show) = Origin(false, show.feed, show.title, show.author, show.art)
-    var term by remember(field) { mutableStateOf("") }
+    var term by remember(field) { mutableStateOf(field.text.toString().trim()) }
     LaunchedEffect(field) { snapshotFlow { field.text.toString().trim() }.map { it }.distinctUntilChanged().collect { term = it } }
-    var found by remember { mutableStateOf<Answer<Show>>(Answer.Got(emptyList())) }
-    var foundAttempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(term, foundAttempt) {
-        if (term.length < 3) {
-            found = Answer.Got(emptyList())
-            return@LaunchedEffect
-        }
-        // Apple allows about twenty searches a minute, so wait for the typing to stop.
-        kotlinx.coroutines.delay(1200)
-        found = Answer.Asking
-        found = answer(broadcast.shows(term))
-    }
-    var mentioned by remember { mutableStateOf<Answer<List<EpisodeFind>>>(Answer.Got(emptyList())) }
-    var mentionedAttempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(term, mentionedAttempt) {
-        if (term.length < 3) {
-            mentioned = Answer.Got(emptyList())
-            return@LaunchedEffect
-        }
-        mentioned = Answer.Asking
-        kotlinx.coroutines.delay(1200)
-        mentioned = answer(broadcast.episodesAbout(term))
-    }
-    // What is on the phone is searched without asking anyone.
-    val episodesFound = remember(term, mentioned, kept) {
-        if (term.length < 3) emptyList() else rankFinds(
-            term,
-            kept.filter { !it.origin.book && matches(it.episode(), term) }
-                // Newest first, not in the order they happened to be downloaded.
-                .sortedByDescending { dateKey(it.date) }.map {
-                EpisodeFind(Show(it.origin.title, it.origin.by, it.origin.id, it.origin.art), it.episode())
-            },
-            (mentioned as? Answer.Got)?.items.orEmpty(),
-        )
-    }
-    var allPodcasts by rememberSaveable(term) { mutableStateOf(false) }
-    var episodesShown by rememberSaveable(term) { mutableIntStateOf(DISCOVER_PAGE) }
-    var about by remember { mutableStateOf<EpisodeFind?>(null) }
+    val results = rememberPodcastSearch(term, onOpen = { show -> onOpen(OpenShow(show, false)) })
     var aboutShow by remember { mutableStateOf<Show?>(null) }
-    val results = key(term) { rememberLazyListState() }
-    val queue: AudioPlayerQueue = koinInject()
-    val playing by queue.currentQueueEntryFlow.collectAsState()
-    val playingUrl = playing?.url?.let(saving::webAddress)
-    val fetching by saving.fetching.collectAsState()
-    fun playFound(find: EpisodeFind) {
-        // Going by the full list where it is known, so that what comes next isn't forgotten.
-        val urls = saved.origins.firstOrNull { it.id == find.show.feed }?.urls.orEmpty()
-        resume(originOf(find.show).copy(urls = urls), listOf(find.episode), 0)
-    }
     SpottyFlyBack(open != null) { onOpen(null) }
 
     if (open != null) {
-        val show = open.show
         var inShow by remember(within) { mutableStateOf("") }
         LaunchedEffect(within) { snapshotFlow { within.text.toString().trim() }.distinctUntilChanged().collect { inShow = it } }
-        var episodes by remember(show.feed) { mutableStateOf<Answer<Episode>>(Answer.Asking) }
-        var attempt by remember { mutableIntStateOf(0) }
-        LaunchedEffect(show.feed, open.downloaded, attempt) {
-            // What is on the phone is listed without asking anyone.
-            if (open.downloaded) return@LaunchedEffect
-            episodes = Answer.Asking
-            episodes = answer(broadcast.episodes(show))
-            val list = (episodes as? Answer.Got)?.items.orEmpty()
-            val index = list.indexOfFirst { it.url == wanted }
-            wanted = null
-            if (index >= 0) resume(originOf(show), list, index)
-        }
-        SpottyFlyEpisodesPage(
-            originOf(show), episodes, open.downloaded, inShow,
-            retry = { attempt++ },
-            onBack = { onOpen(null) },
-            play = { list, at ->
-                // Going by the full list where it is known, so that what comes next isn't forgotten.
-                val urls = saved.origins.firstOrNull { it.id == show.feed }?.urls.orEmpty()
-                resume(originOf(show).copy(urls = urls), list, at)
-            },
-            followed = saved.shows.any { it.feed == show.feed },
-            onFollow = { broadcast.toggle(show) },
-        )
+        SpottyFlyShowPage(open.show, open.downloaded, inShow, wanted, used = { wanted = null }, onBack = { onOpen(null) })
         return
     }
 
@@ -534,10 +474,7 @@ private fun PodcastTab(
     }
     SpottyFlyPagePull(
         {
-            if (searching) {
-                foundAttempt++
-                mentionedAttempt++
-            } else popularAttempt++
+            if (searching) results.retry() else popularAttempt++
         },
         Modifier.fillMaxSize(),
         // The other pages are what is on the phone.
@@ -546,74 +483,15 @@ private fun PodcastTab(
     LazyColumn(
         Modifier.fillMaxSize(),
         state = when {
-            searching -> results
+            searching -> results.list
             section == Section.Discover -> discovering
             else -> rememberLazyListState()
         },
         contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 24.dp),
     ) {
         if (searching) {
-            val shows = (found as? Answer.Got)?.items.orEmpty()
-            val nothing = shows.isEmpty() && episodesFound.isEmpty() && found is Answer.Got && mentioned is Answer.Got
-            // With nothing to list under either heading, one message says it for both.
-            val unreached = episodesFound.isEmpty() && found is Answer.Failed && mentioned is Answer.Failed
-            if (nothing || unreached) status(
-                found,
-                stringNone = if (charted) Res.string.spottyfly_broadcast_none
-                else Res.string.spottyfly_podcasts_none_on,
-            ) {
-                foundAttempt++
-                mentionedAttempt++
-            } else {
-                if (shows.isNotEmpty() || found !is Answer.Got) item {
-                    SpottyFlySectionTitle(stringResource(Res.string.spottyfly_broadcast_podcasts))
-                }
-                if (found !is Answer.Got) status(found, stringNone = Res.string.spottyfly_broadcast_none) { foundAttempt++ }
-                // A few at first, so that the episodes aren't a long way down.
-                covers(tiles(if (allPodcasts) shows else shows.take(PODCASTS_FIRST)), grid = false)
-                if (!allPodcasts && shows.size > PODCASTS_FIRST) item {
-                    Centred {
-                        SpottyFlyAction(stringResource(Res.string.spottyfly_pod_show_all, shows.size), SpottyFlyIcons.Add) {
-                            allPodcasts = true
-                        }
-                    }
-                }
-                if (episodesFound.isNotEmpty() || mentioned !is Answer.Got) item {
-                    SpottyFlySectionTitle(stringResource(Res.string.spottyfly_pod_found_episodes))
-                }
-                items(episodesFound.take(episodesShown)) { find ->
-                    val episode = find.episode
-                    val there = kept.any { it.url == episode.url }
-                    Line(
-                        episode.title,
-                        find.show.title,
-                        more = listOfNotNull(
-                            episode.date.ifEmpty { null },
-                            saved.places.firstOrNull { it.url == episode.url }?.let(::left)
-                                ?: episode.seconds.takeIf { it > 0 }?.let { "${it / 60} min" },
-                        ).joinToString("  •  "),
-                        current = playingUrl == episode.url,
-                        art = find.show.art,
-                        note = snippet(episode, term),
-                        onInfo = { about = find },
-                        mark = keepMark(there, fetching[episode.url]),
-                        onMark = {
-                            if (there) saving.remove(setOf(episode.url))
-                            else saving.keep(originOf(find.show), episode, 0)
-                        },
-                    ) { playFound(find) }
-                }
-                if (episodesFound.size > episodesShown) item {
-                    Centred {
-                        SpottyFlyAction(stringResource(Res.string.spottyfly_pod_load_more), SpottyFlyIcons.Add) {
-                            episodesShown += DISCOVER_PAGE
-                        }
-                    }
-                }
-                if (mentioned !is Answer.Got) status(mentioned, stringNone = Res.string.spottyfly_broadcast_none) {
-                    mentionedAttempt++
-                }
-            }
+            podcastResults(results)
+            item { SearchEverywhere(term) }
         } else when (section) {
             Section.Following -> {
                 if (saved.shows.isEmpty()) item { Note(stringResource(Res.string.spottyfly_broadcast_podcasts_about)) }
@@ -656,22 +534,12 @@ private fun PodcastTab(
         )
     }
 
-    about?.let { find ->
-        EpisodeSheet(
-            originOf(find.show), find.episode, 0, find.show.title, onDismiss = { about = null },
-            play = { playFound(find) },
-        ) {
-            SpottyFlyAction(stringResource(Res.string.spottyfly_pod_open), SpottyFlyIcons.Rows) {
-                about = null
-                onOpen(OpenShow(find.show, false))
-            }
-        }
-    }
+    PodcastSearchSheets(results)
 }
 
 /** A button on its own in the middle of a list. */
 @Composable
-private fun Centred(content: @Composable () -> Unit) =
+internal fun Centred(content: @Composable () -> Unit) =
     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { content() }
 
 /** One tile for each podcast or book with something saved, saying how much. */
@@ -724,7 +592,7 @@ private fun BookTab(
     val kept by saving.kept.collectAsState()
     var open by remember { mutableStateOf<Book?>(null) }
     var openDownloaded by remember { mutableStateOf(false) }
-    var term by remember(field) { mutableStateOf("") }
+    var term by remember(field) { mutableStateOf(field.text.toString().trim()) }
     LaunchedEffect(field) { snapshotFlow { field.text.toString().trim() }.distinctUntilChanged().collect { term = it } }
     var found by remember { mutableStateOf<Answer<Book>>(Answer.Got(emptyList())) }
     var foundAttempt by remember { mutableIntStateOf(0) }
@@ -741,31 +609,10 @@ private fun BookTab(
     var shown by rememberSaveable(own, category, term) { mutableIntStateOf(DISCOVER_PAGE) }
     val places = key(own, category, term, section) { rememberLazyListState() }
     val book = open
-    var chapters by remember { mutableStateOf<Answer<Episode>>(Answer.Asking) }
-    var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(book, openDownloaded, attempt) {
-        if (book == null || openDownloaded) return@LaunchedEffect
-        chapters = Answer.Asking
-        chapters = answer(if (shelf.owns(book.id)) shelf.chapters(book) else broadcast.chapters(book))
-        val list = (chapters as? Answer.Got)?.items.orEmpty()
-        var index = list.indexOfFirst { it.url == wanted }
-        // Carry on with the next chapter if that one was heard to the end.
-        if (index >= 0 && saved.places.firstOrNull { it.url == wanted }?.finished == true && index < list.lastIndex) index++
-        wanted = null
-        if (index >= 0) resume(originOf(book), list, index)
-    }
     SpottyFlyBack(book != null) { open = null }
 
     if (book != null) {
-        SpottyFlyEpisodesPage(
-            originOf(book), chapters, openDownloaded, term = "",
-            retry = { attempt++ },
-            onBack = { open = null },
-            play = { list, at ->
-                val urls = saved.origins.firstOrNull { it.id == book.id }?.urls.orEmpty()
-                resume(originOf(book).copy(urls = urls), list, at)
-            },
-        )
+        SpottyFlyBookPage(book, openDownloaded, wanted, used = { wanted = null }, onBack = { open = null })
         return
     }
 
@@ -852,6 +699,7 @@ private fun BookTab(
             val books = (library as? Answer.Got)?.items.orEmpty()
                 .filter { it.title.contains(term, ignoreCase = true) || it.author.contains(term, ignoreCase = true) }
             paged(books)
+            if (searching) item { SearchEverywhere(term) }
         } else {
             item {
                 Words(stringResource(Res.string.spottyfly_broadcast_books_about), 12, Modifier.padding(horizontal = 16.dp), color = MillenniumTheme.colors.muted, lines = 3)
@@ -859,6 +707,7 @@ private fun BookTab(
             if (searching) {
                 status(found, stringNone = Res.string.spottyfly_broadcast_none) { foundAttempt++ }
                 paged((found as? Answer.Got)?.items.orEmpty())
+                item { SearchEverywhere(term) }
             } else {
                 status(popular, stringNone = Res.string.spottyfly_broadcast_none) { popularAttempt++ }
                 paged((popular as? Answer.Got)?.items.orEmpty())
@@ -866,6 +715,105 @@ private fun BookTab(
         }
     }
     }
+}
+
+/** At the foot of a local search: the same words, asked of everything. */
+@Composable
+internal fun SearchEverywhere(term: String) {
+    val request: SpottyFlyHistoryRequest = koinInject()
+    val navigation: NavigationCommands = koinInject()
+    Centred {
+        SpottyFlyAction(stringResource(Res.string.spottyfly_search_everywhere, term), SpottyFlyIcons.Find) {
+            request.search.value = term
+            navigation.navigateTo(Routes.Search)
+        }
+    }
+}
+
+/** A podcast's episodes, playing on from where it was left. */
+@Composable
+internal fun SpottyFlyShowPage(
+    show: Show,
+    /** Only what of it is on the phone. */
+    downloaded: Boolean,
+    /** What its episodes are being searched for. */
+    term: String,
+    /** An episode to play once the list has arrived. */
+    wanted: String?,
+    used: () -> Unit,
+    onBack: () -> Unit,
+    broadcast: SpottyFlyBroadcast = koinInject(),
+) {
+    val saved by broadcast.saved.collectAsState()
+    val resume = rememberResume(broadcast)
+    val origin = Origin(false, show.feed, show.title, show.author, show.art)
+    var waiting by remember(show.feed) { mutableStateOf(wanted) }
+    var episodes by remember(show.feed) { mutableStateOf<Answer<Episode>>(Answer.Asking) }
+    var attempt by remember { mutableIntStateOf(0) }
+    // Going by the full list where it is known, so that what comes next isn't forgotten.
+    fun play(list: List<Episode>, at: Int) {
+        val urls = broadcast.saved.value.origins.firstOrNull { it.id == show.feed }?.urls.orEmpty()
+        resume(origin.copy(urls = urls), list, at)
+    }
+    LaunchedEffect(show.feed, downloaded, attempt) {
+        // What is on the phone is listed without asking anyone.
+        if (downloaded) return@LaunchedEffect
+        episodes = Answer.Asking
+        episodes = answer(broadcast.episodes(show))
+        val list = (episodes as? Answer.Got)?.items.orEmpty()
+        val index = list.indexOfFirst { it.url == waiting }
+        waiting = null
+        used()
+        if (index >= 0) resume(origin, list, index)
+    }
+    SpottyFlyEpisodesPage(
+        origin, episodes, downloaded, term,
+        retry = { attempt++ },
+        onBack = onBack,
+        play = ::play,
+        followed = saved.shows.any { it.feed == show.feed },
+        onFollow = { broadcast.toggle(show) },
+    )
+}
+
+/** A book's chapters. */
+@Composable
+internal fun SpottyFlyBookPage(
+    book: Book,
+    downloaded: Boolean,
+    wanted: String?,
+    used: () -> Unit,
+    onBack: () -> Unit,
+    broadcast: SpottyFlyBroadcast = koinInject(),
+    shelf: SpottyFlyAudiobookshelf = koinInject(),
+) {
+    val saved by broadcast.saved.collectAsState()
+    val resume = rememberResume(broadcast)
+    val origin = Origin(true, book.id, book.title, book.author, book.art)
+    var waiting by remember(book.id) { mutableStateOf(wanted) }
+    var chapters by remember(book.id) { mutableStateOf<Answer<Episode>>(Answer.Asking) }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(book, downloaded, attempt) {
+        if (downloaded) return@LaunchedEffect
+        chapters = Answer.Asking
+        chapters = answer(if (shelf.owns(book.id)) shelf.chapters(book) else broadcast.chapters(book))
+        val list = (chapters as? Answer.Got)?.items.orEmpty()
+        var index = list.indexOfFirst { it.url == waiting }
+        // Carry on with the next chapter if that one was heard to the end.
+        if (index >= 0 && saved.places.firstOrNull { it.url == waiting }?.finished == true && index < list.lastIndex) index++
+        waiting = null
+        used()
+        if (index >= 0) resume(origin, list, index)
+    }
+    SpottyFlyEpisodesPage(
+        origin, chapters, downloaded, term = "",
+        retry = { attempt++ },
+        onBack = onBack,
+        play = { list, at ->
+            val urls = broadcast.saved.value.origins.firstOrNull { it.id == book.id }?.urls.orEmpty()
+            resume(origin.copy(urls = urls), list, at)
+        },
+    )
 }
 
 internal fun <T> LazyListScope.status(

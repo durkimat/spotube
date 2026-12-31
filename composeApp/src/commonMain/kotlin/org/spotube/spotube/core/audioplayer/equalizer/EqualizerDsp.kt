@@ -24,7 +24,6 @@ import kotlin.math.log2
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
-import kotlin.math.tanh
 
 /**
  * Ten peaking biquads (RBJ cookbook) at [EQUALIZER_BAND_FREQUENCIES] plus a preamp, for players
@@ -44,6 +43,8 @@ class EqualizerDsp(val sampleRate: Int, val channelCount: Int) {
     private val z2 = DoubleArray(channelCount * EQUALIZER_BAND_COUNT)
 
     private var preamp = 1.0
+
+    private val limiter = PeakLimiter(sampleRate * channelCount)
 
     /** True when [process] returns its input unchanged. */
     var isBypassed: Boolean = true
@@ -80,7 +81,7 @@ class EqualizerDsp(val sampleRate: Int, val channelCount: Int) {
         isBypassed = !anyBand && abs(preamp - 1.0) < 1e-4
     }
 
-    /** Filters one sample of [channel]. The result stays within -1..1 (see [softLimit]). */
+    /** Filters one sample of [channel]. The result stays within -1..1 (see [PeakLimiter]). */
     fun process(sample: Float, channel: Int): Float {
         if (isBypassed) return sample
         var x = sample * preamp
@@ -93,13 +94,30 @@ class EqualizerDsp(val sampleRate: Int, val channelCount: Int) {
             z2[state] = b2[band] * x - a2[band] * y
             x = y
         }
-        return softLimit(x).toFloat()
+        return (x * limiter.gainFor(abs(x))).toFloat()
+    }
+
+    /** How much the bands raise or lower [frequency], in dB, leaving out the preamp. */
+    internal fun responseDb(frequency: Double): Double {
+        val w = 2.0 * PI * frequency / sampleRate
+        var power = 1.0
+        for (band in 0 until EQUALIZER_BAND_COUNT) {
+            if (!active[band]) continue
+            fun squared(c0: Double, c1: Double, c2: Double): Double {
+                val real = c0 + c1 * cos(w) + c2 * cos(2 * w)
+                val imaginary = c1 * sin(w) + c2 * sin(2 * w)
+                return real * real + imaginary * imaginary
+            }
+            power *= squared(b0[band], b1[band], b2[band]) / squared(1.0, a1[band], a2[band])
+        }
+        return 10.0 * kotlin.math.log10(power)
     }
 
     /** Forgets the filter history, e.g. after a seek. */
     fun reset() {
         z1.fill(0.0)
         z2.fill(0.0)
+        limiter.reset()
     }
 
     private fun clearBandState(band: Int) {
@@ -123,22 +141,6 @@ class EqualizerDsp(val sampleRate: Int, val channelCount: Int) {
     }
 
     private companion object {
-        /** Level below which samples pass untouched. */
-        const val LIMIT_KNEE = 0.9
-
-        /**
-         * Presets boost without lowering the preamp (so the equalizer is never quieter than off),
-         * which can push loud masters past full scale. Rather than hard-clipping, peaks above
-         * [LIMIT_KNEE] are bent smoothly towards 1.0.
-         */
-        fun softLimit(x: Double): Double {
-            val magnitude = abs(x)
-            if (magnitude <= LIMIT_KNEE) return x
-            val headroom = 1.0 - LIMIT_KNEE
-            val limited = LIMIT_KNEE + headroom * tanh((magnitude - LIMIT_KNEE) / headroom)
-            return if (x < 0) -limited else limited
-        }
-
         /**
          * Each band covers the span between the geometric midpoints to its neighbours (mirrored at
          * the ends): one octave for the ISO bands, Q ≈ 1.41, so neighbours neither gap nor pile up.
@@ -151,4 +153,56 @@ class EqualizerDsp(val sampleRate: Int, val channelCount: Int) {
             sqrt(ratio) / (ratio - 1.0)
         }
     }
+}
+
+/** The loudest a sample is let out at: just under full scale. */
+private const val CEILING = 0.98
+private const val HOLD_SECONDS = 0.05
+private const val RELEASE_SECONDS = 0.2
+
+/**
+ * Turns the level down the moment a peak would pass full scale, holds it there briefly and lets it
+ * back up slowly, so that the shape of the sound is kept rather than bent. [samplesPerSecond] counts
+ * every channel: they share the one gain, so the stereo picture doesn't move.
+ */
+internal class PeakLimiter(samplesPerSecond: Int) {
+    private val hold = (samplesPerSecond * HOLD_SECONDS).toInt()
+    private val release = 1.0 - kotlin.math.exp(-1.0 / (samplesPerSecond * RELEASE_SECONDS))
+    private var gain = 1.0
+    private var held = 0
+
+    /** The gain for the sample of this size, which it never lets past the ceiling. */
+    fun gainFor(magnitude: Double): Double {
+        val most = if (magnitude > CEILING) CEILING / magnitude else 1.0
+        if (most < gain) {
+            gain = most
+            held = hold
+        } else if (held > 0) {
+            held--
+        } else if (gain < 1.0) {
+            gain = minOf(most, gain + (1.0 - gain) * release)
+            if (gain > 0.9999) gain = 1.0
+        }
+        return gain
+    }
+
+    fun reset() {
+        gain = 1.0
+        held = 0
+    }
+}
+
+/** The curve's largest boost over what can be heard, in dB; bands next to each other add up. Never below 0. */
+internal fun peakBoostDb(bandGainsDb: List<Float>): Float {
+    if (bandGainsDb.none { it >= EQUALIZER_SILENT_DB }) return 0f
+    val dsp = EqualizerDsp(48_000, 1)
+    dsp.setCurve(EqualizerCurve(0f, bandGainsDb))
+    var most = 0.0
+    // A twelfth of an octave apart from 20 Hz to 20 kHz.
+    var frequency = 20.0
+    while (frequency <= 20_000.0) {
+        most = maxOf(most, dsp.responseDb(frequency))
+        frequency *= 1.0594630943592953
+    }
+    return most.toFloat()
 }

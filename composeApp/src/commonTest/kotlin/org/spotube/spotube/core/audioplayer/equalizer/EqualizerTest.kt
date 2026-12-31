@@ -181,9 +181,36 @@ class EqualizerTest {
     fun activeCurveIsNullWhenOffOrFlat() {
         assertNull(EqualizerSettings(enabled = false).withPreset(EqualizerPreset.Rock).activeCurve())
         assertNull(EqualizerSettings(enabled = true).activeCurve())
-        val curve = assertNotNull(EqualizerSettings(enabled = true).withPreset(EqualizerPreset.BassBoost).activeCurve())
+        val curve = assertNotNull(
+            EqualizerSettings(enabled = true, autoHeadroom = false).withPreset(EqualizerPreset.BassBoost).activeCurve())
         assertEquals(0f, curve.preampDb)
         assertEquals(EqualizerPreset.BassBoost.bandGainsDb, curve.bandGainsDb)
+    }
+
+    @Test
+    fun headroomLowersTheLevelByTheCurvesLargestBoost() {
+        val boosted = EqualizerSettings(enabled = true).withPreset(EqualizerPreset.BassBoost)
+        val curve = assertNotNull(boosted.activeCurve())
+        // Neighbouring bands add up, so more than the 6 dB of any one.
+        assertTrue(curve.preampDb < -6f && curve.preampDb > -14f, "preamp was ${curve.preampDb}")
+        listOf(31.25, 62.5, 90.0, 125.0, 1_000.0).forEach {
+            assertTrue(gainDbAt(it, curve) <= 0.2, "$it Hz is still boosted")
+        }
+        // Cuts alone need no room.
+        val cut = assertNotNull(EqualizerSettings(enabled = true).withPreset(EqualizerPreset.BassReducer).activeCurve())
+        assertEquals(0f, cut.preampDb)
+    }
+
+    @Test
+    fun peaksAreTurnedDownNotFlattened() {
+        val dsp = EqualizerDsp(sampleRate = 48_000, channelCount = 1)
+        dsp.setCurve(EqualizerCurve(preampDb = 8f, bandGainsDb = List(EQUALIZER_BAND_COUNT) { 0f }))
+        val out = FloatArray(48_000) { dsp.process((0.9 * sin(2 * PI * 440 * it / 48_000)).toFloat(), 0) }
+        val settled = out.copyOfRange(24_000, 48_000)
+        assertTrue(settled.all { abs(it) <= 0.981f })
+        // Still a sine: its mean size is that of its peak times 2/pi. A flattened one would be fuller.
+        val peak = settled.maxOf { abs(it) }
+        assertEquals(2 / PI, settled.map { abs(it).toDouble() }.average() / peak, 0.01)
     }
 
     @Test
@@ -227,8 +254,9 @@ class EqualizerTest {
 
     @Test
     fun presetsKeepUntouchedBandsAtTheLevelOfTheEqualizerOff() {
-        // Choosing a preset must not make the whole track quieter (it used to carry -5 dB).
-        val bassBoost = assertNotNull(EqualizerSettings(enabled = true).withPreset(EqualizerPreset.BassBoost).activeCurve())
+        // With headroom off, choosing a preset must not make the whole track quieter (it used to carry -5 dB).
+        val bassBoost = assertNotNull(
+            EqualizerSettings(enabled = true, autoHeadroom = false).withPreset(EqualizerPreset.BassBoost).activeCurve())
         assertEquals(0.0, gainDbAt(4_000.0, bassBoost), 0.5)
         assertTrue(gainDbAt(62.5, bassBoost) > 4.0)
     }

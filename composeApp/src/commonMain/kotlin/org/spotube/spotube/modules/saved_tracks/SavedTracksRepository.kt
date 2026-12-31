@@ -225,7 +225,15 @@ class SavedTracksRepository(
 
     private suspend fun lookUp(id: String): MetadataTrack? =
         collection?.holding(id)?.track(id) ?: queued(id) ?: plugin?.takeUnless { ofHolyArrs(id) }?.let { plugin ->
-            pluginManager.withScope { plugin.use { metadataTrackAPI.getTrack(id) } }
+            // SpottyFly: a service asked for a song it hasn't got throws, which mustn't end the app.
+            try {
+                pluginManager.withScope { plugin.use { metadataTrackAPI.getTrack(id) } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.withTag("SpottyFly").w(e) { "Couldn't look a song up" }
+                null
+            }
         }
 
     suspend fun removeSavedTracks(ids: List<String>) {

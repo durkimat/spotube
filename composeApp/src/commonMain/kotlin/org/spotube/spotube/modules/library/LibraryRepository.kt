@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.library
 
+import co.touchlab.kermit.Logger
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -61,6 +62,8 @@ class LibraryRepository(
     /** SpottyFly: when given, new playlists are the listener's own, kept on this phone. */
     private val own: SpottyFlyPlaylists? = null,
     private val queued: (String) -> MetadataTrack? = { null },
+    /** SpottyFly: the service that sent a song, where it isn't the one being browsed. */
+    private val sentBy: (String) -> String? = { null },
 ) {
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
@@ -492,9 +495,17 @@ class LibraryRepository(
     /** The songs behind [ids], as they are saved in one of the listener's playlists. */
     private suspend fun ownSongs(ids: List<String>): List<OwnSong> = ids.mapNotNull { id ->
         val track = collection?.holding(id)?.track(id) ?: queued(id) ?: plugin?.takeUnless { ofHolyArrs(id) }?.let { plugin ->
-            pluginManager.withScope { plugin.use { metadataTrackAPI.getTrack(id) } }
+            // SpottyFly: a service asked for a song it hasn't got throws, which mustn't end the app.
+            try {
+                pluginManager.withScope { plugin.use { metadataTrackAPI.getTrack(id) } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.withTag("SpottyFly").w(e) { "Couldn't look a song up" }
+                null
+            }
         }
-        track?.let { OwnSong(it, collection?.current().holderOf(it.id) ?: plugin?.pluginId.orEmpty()) }
+        track?.let { OwnSong(it, collection?.current().holderOf(it.id) ?: sentBy(it.id) ?: plugin?.pluginId.orEmpty()) }
     }
 
     suspend fun addTracksToPlaylist(playlistId: String, trackIds: List<String>) {

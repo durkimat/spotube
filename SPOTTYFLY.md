@@ -49,6 +49,15 @@ Never keep two of the same thing, unless each does something the other can't.
 - Offline library: download whole playlists and albums, offline mode, missing songs with retry limits.
 - One library across several sources, source badges, own playlists, liked songs and profile.
 - Home, Search categories, "For you" mixes from ListenBrainz and from what was heard here.
+- Universal search (`SpottyFlySearchScreen.kt`, `SpottyFlySearcher.kt`, `SpottyFlyPodcastResults.kt`), in place of
+  their Search screen's body. Hooks: `SearchScreen`, `SearchScreenViewModel.rememberSearch`, the "Search everywhere"
+  footer in `SpottyFlyLibrary.kt`; their Search route has no wrapper of ours in `SpottyFlyEntries.kt`. A search type
+  of theirs needs adding here.
+- Songs sent by another service are remembered (`SpottyFlyForeign.song`), so that liking or listing one never asks
+  the service being browsed, which would fail. Hooks: the `queued` lookups in `Modules.kt`, and `lookUp`/`ownSongs`
+  in `SavedTracksRepository` and `LibraryRepository`, which also catch a failed lookup.
+- Equaliser headroom and peak limiter: changes to their `Equalizer.kt`, `EqualizerDsp.kt`, `dsp.rs`,
+  `EqualizerViewModel` and `EqualizerSheet`.
 - Home arranged by the listener (`SpottyFlyHome*.kt`, `SpottyFlyPlayed.kt`, `SpottyFlyForeign.kt`). What was chosen is
   noted by `SpottyFlyOfflineQueue` (`chosen`): a queue loaded some other way needs `SpottyFlyChoices.skipNext` when it
   isn't a choice. Things from a service other than the one browsed are opened on that service: hooks in

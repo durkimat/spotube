@@ -7,12 +7,12 @@ package org.spotube.spotube.spottyfly
 import org.spotube.spotube.core.navigation.Routes
 
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -23,14 +23,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import co.touchlab.kermit.Logger
-import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.spotube.millennium.theme.MillenniumTheme
-import org.spotube.plugin_interfaces.plugin_apis.metadata.browse.MetadataBrowseGenre
-import org.spotube.plugin_interfaces.plugin_apis.metadata.browse.MetadataBrowseSection
-import org.spotube.spotube.modules.home.HomeScreenRepository
 import org.spotube.spotube.modules.shell.LocalAppShellBottomInset
 import org.spotube.spotube.resources.iconsax.Iconsax
 import org.spotube.spotube.resources.iconsax.ArrowLeft3
@@ -40,97 +35,84 @@ private val TileColours = listOf(
     0xFFDC148C, 0xFF006450, 0xFF8400E7, 0xFF1E3264, 0xFFE8115B, 0xFF148A08, 0xFFBC5900, 0xFF477D95,
 ).map { Color(it) }
 
-/** What Search shows before anything is typed: the plugin's categories as coloured tiles. */
+/** What Search shows before anything is typed: [above], then every service's categories as coloured tiles. */
 @Composable
-internal fun SpottyFlyBrowse(modifier: Modifier = Modifier) {
-    val repository: HomeScreenRepository = koinInject()
+internal fun SpottyFlyBrowse(modifier: Modifier = Modifier, above: LazyListScope.() -> Unit = {}) {
+    val sources: SpottyFlyHomeSources = koinInject()
     val service by koinInject<org.spotube.spotube.modules.plugin.PluginManager>().selectedMetadataPlugin.collectAsState()
     val navigation: org.spotube.spotube.core.navigation.NavigationCommands = koinInject()
-    var genres by remember { mutableStateOf<List<MetadataBrowseGenre>>(emptyList()) }
-    var asking by remember { mutableStateOf(true) }
-    var failed by remember { mutableStateOf(false) }
-    var attempts by remember { mutableIntStateOf(0) }
-    var openId by rememberSaveable { mutableStateOf<String?>(null) }
-    var sections by remember { mutableStateOf<List<MetadataBrowseSection>>(emptyList()) }
+    val genres by sources.names.collectAsState()
+    val asked by sources.namesAsked.collectAsState()
+    val categories by sources.categories.collectAsState()
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
+    val offline = spottyFlyOffline()
 
-    suspend fun <T> attempt(block: suspend () -> T): T? = try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        Logger.withTag("SpottyFly").d(e) { "Couldn't load categories" }
-        null
-    }
-    LaunchedEffect(attempts) {
-        val answer = attempt { repository.genres().orEmpty() }
-        failed = answer == null
-        genres = answer.orEmpty().filter { spottyFlyPlayable(it.name) }
-        asking = false
-    }
-    LaunchedEffect(openId, attempts) {
-        sections = emptyList()
-        val id = openId ?: return@LaunchedEffect
-        sections = attempt { repository.list(id)?.items }.orEmpty()
-            .filter { spottyFlyPlayable(it.title) && it.items.isNotEmpty() }
-    }
-    SpottyFlyBack(openId != null) { openId = null }
-    if (spottyFlyOffline()) {
-        Words(stringResource(Res.string.spottyfly_needs_connection), 16, modifier.padding(16.dp), lines = 4)
-        return
-    }
+    LaunchedEffect(service, offline) { if (!offline) sources.loadNames() }
+    LaunchedEffect(open, service) { open?.let(sources::loadCategory) }
+    SpottyFlyBack(open != null) { open = null }
 
-    SpottyFlyPagePull({ attempts++ }, modifier) {
+    SpottyFlyPagePull({ sources.loadNames(); open?.let(sources::reloadCategory) }, modifier) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 12.dp, bottom = LocalAppShellBottomInset.current + 16.dp),
+        contentPadding = PaddingValues(bottom = LocalAppShellBottomInset.current + 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val open = genres.firstOrNull { it.id == openId }
-        if (open != null) {
+        val name = open
+        if (name != null) {
             item {
                 Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RoundButton(Iconsax.ArrowLeft3, stringResource(Res.string.spottyfly_back)) { openId = null }
-                    Words(open.name, 22, Modifier.weight(1f), FontWeight.ExtraBold)
+                    RoundButton(Iconsax.ArrowLeft3, stringResource(Res.string.spottyfly_back)) { open = null }
+                    Words(name, 22, Modifier.weight(1f), FontWeight.ExtraBold)
                 }
             }
-            items(sections) { Shelf(it.title, it.items) }
-        } else if (genres.isNotEmpty()) {
-            item {
-                Words(stringResource(Res.string.spottyfly_browse_all), 18, Modifier.padding(horizontal = 16.dp), FontWeight.ExtraBold)
-            }
-            items(genres.withIndex().chunked(2)) { pair ->
-                Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    pair.forEach { (index, genre) ->
-                        Box(
-                            Modifier.weight(1f).height(96.dp).clip(RoundedCornerShape(6.dp))
-                                .background(TileColours[index % TileColours.size])
-                                .clickable { openId = genre.id }
-                                .padding(12.dp),
-                        ) {
-                            Words(
-                                genre.name,
-                                17, weight = FontWeight.Bold, color = Color.White, lines = 2,
-                            )
-                        }
-                    }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-        } else if (!asking) {
-            item {
+            val found = categories[name.lowercase()]
+            val rows = found?.rows.orEmpty()
+            items(rows) { Shelf(it.title, it.items, it.source) }
+            if (rows.isEmpty()) item {
                 Words(
                     stringResource(
-                        when {
-                            service == null -> Res.string.spottyfly_search_phone
-                            failed -> Res.string.spottyfly_browse_failed
-                            else -> Res.string.spottyfly_no_plugin
-                        }
+                        if (found == null || found.loading) Res.string.spottyfly_searching
+                        else Res.string.spottyfly_browse_failed
                     ),
                     14, Modifier.padding(16.dp), color = MillenniumTheme.colors.muted, lines = 3,
                 )
-                if (service == null) SpottyFlyAction(
-                    stringResource(Res.string.spottyfly_add_plugins), SpottyFlyIcons.Add, Modifier.padding(horizontal = 16.dp),
-                ) { navigation.navigateTo(Routes.Plugins) }
+            }
+        } else {
+            above()
+            if (offline) item {
+                Words(
+                    stringResource(Res.string.spottyfly_search_offline), 14, Modifier.padding(16.dp),
+                    color = MillenniumTheme.colors.muted, lines = 3,
+                )
+            } else if (genres.isNotEmpty()) {
+                item {
+                    Words(stringResource(Res.string.spottyfly_browse_all), 18, Modifier.padding(horizontal = 16.dp), FontWeight.ExtraBold)
+                }
+                items(genres.withIndex().chunked(2)) { pair ->
+                    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        pair.forEach { (index, genre) ->
+                            Box(
+                                Modifier.weight(1f).height(96.dp).clip(RoundedCornerShape(6.dp))
+                                    .background(TileColours[index % TileColours.size])
+                                    .clickable { open = genre }
+                                    .padding(12.dp),
+                            ) {
+                                Words(genre, 17, weight = FontWeight.Bold, color = Color.White, lines = 2)
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            } else if (service == null || asked) {
+                item {
+                    Words(
+                        stringResource(if (service == null) Res.string.spottyfly_search_phone else Res.string.spottyfly_no_plugin),
+                        14, Modifier.padding(16.dp), color = MillenniumTheme.colors.muted, lines = 3,
+                    )
+                    if (service == null) SpottyFlyAction(
+                        stringResource(Res.string.spottyfly_add_plugins), SpottyFlyIcons.Add, Modifier.padding(horizontal = 16.dp),
+                    ) { navigation.navigateTo(Routes.Plugins) }
+                }
             }
         }
     }

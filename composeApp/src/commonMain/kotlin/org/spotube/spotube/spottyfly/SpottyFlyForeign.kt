@@ -29,6 +29,21 @@ class SpottyFlyForeign(
         runCatching { putAll(Json.decodeFromString<Map<String, String>>(fileSystem.read(file) { readUtf8() })) }
     }
 
+    /** Songs seen from elsewhere, so that liking or listing one never asks a service that doesn't have it. */
+    private val songs = LinkedHashMap<String, Pair<MetadataTrack, String>>()
+
+    fun noteSongs(tracks: List<MetadataTrack>, pluginId: String) = kotlinx.atomicfu.locks.synchronized(lock) {
+        tracks.forEach {
+            songs.remove(it.id)
+            songs[it.id] = it to pluginId
+        }
+        while (songs.size > KEPT) songs.remove(songs.keys.first())
+    }
+
+    fun song(id: String): MetadataTrack? = kotlinx.atomicfu.locks.synchronized(lock) { songs[id]?.first }
+
+    fun senderOf(id: String): String? = kotlinx.atomicfu.locks.synchronized(lock) { songs[id]?.second }
+
     fun note(ids: List<String>, pluginId: String) = kotlinx.atomicfu.locks.synchronized(lock) {
         var changed = false
         ids.forEach {
@@ -51,8 +66,11 @@ class SpottyFlyForeign(
         sourceOf(of)?.let { note(ids, it) }
     }
 
-    fun noteTracks(of: String, tracks: List<MetadataTrack>) =
-        noteFrom(of, tracks.flatMap { track -> listOfNotNull(track.album?.id) + track.artists.map { it.id } })
+    fun noteTracks(of: String, tracks: List<MetadataTrack>) {
+        val source = sourceOf(of) ?: return
+        noteSongs(tracks, source)
+        note(tracks.flatMap { track -> listOfNotNull(track.album?.id) + track.artists.map { it.id } }, source)
+    }
 
     fun sourceOf(id: String): String? = kotlinx.atomicfu.locks.synchronized(lock) { from[id] }
 

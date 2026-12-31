@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
 import org.spotube.spotube.modules.settings.downloadFolderPath
 import org.spotube.spotube.modules.downloads.DownloadedTracks
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -479,29 +480,47 @@ val spottyFlyModule = module {
     }
     single {
         val plugins = get<PluginManager>()
-        val services = get<SpottyFlyBackupServices>()
-        val prefs = get<SpottyFlyPrefs>()
         SpottyFlyHomeSources(
-            sources = {
-                val state = plugins.state.value as? PluginManagerStates.Data
-                val selected = plugins.selectedMetadataPlugin.value
-                if (state == null) listOfNotNull(selected) else {
-                    val installed = state.on.filter { PluginAbility.METADATA in it.abilities }
-                    libraryOrder(selected?.pluginId, prefs.librarySources.value, installed.mapTo(HashSet()) { it.id })
-                        .mapNotNull { id ->
-                            // The one being browsed is already running.
-                            selected?.takeIf { it.pluginId == id }
-                                ?: installed.firstOrNull { it.id == id }?.let { services.one(it) }
-                        }
-                }
-            },
+            sources = spottyFlyServices(),
             call = { block -> plugins.withScope { block() } },
             foreign = get(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
         )
     }
+    single {
+        val plugins = get<PluginManager>()
+        val collection = get<SpottyFlyCollection>()
+        SpottyFlySearcher(
+            sources = spottyFlyServices(),
+            call = { block -> plugins.withScope { block() } },
+            library = { collection.current() },
+            foreign = get(),
+            // One thread of its own, as each service's answer is added to the same list.
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1)),
+        )
+    }
     single { SpottyFlyProfile("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
     single { SpottyFlySourcePictures("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
+}
+
+/** The music services that are switched on, best first, started. */
+private fun org.koin.core.scope.Scope.spottyFlyServices(): suspend () -> List<org.spotube.spotube.core.zipline.PluginService> {
+    val plugins = get<PluginManager>()
+    val services = get<SpottyFlyBackupServices>()
+    val prefs = get<SpottyFlyPrefs>()
+    return {
+        val state = plugins.state.value as? PluginManagerStates.Data
+        val selected = plugins.selectedMetadataPlugin.value
+        if (state == null) listOfNotNull(selected) else {
+            val installed = state.on.filter { PluginAbility.METADATA in it.abilities }
+            libraryOrder(selected?.pluginId, prefs.librarySources.value, installed.mapTo(HashSet()) { it.id })
+                .mapNotNull { id ->
+                    // The one being browsed is already running.
+                    selected?.takeIf { it.pluginId == id }
+                        ?: installed.firstOrNull { it.id == id }?.let { services.one(it) }
+                }
+        }
+    }
 }
 
 /** The upstream address of the queued song behind [source], in a format nearly every player takes. */
