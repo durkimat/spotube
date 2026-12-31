@@ -92,7 +92,8 @@ Never keep two of the same thing, unless each does something the other can't.
   needs placing in a tab.
 - Bundled plugins (`SpottyFlyBundled.kt`): a patched copy of the Spotify one, and our Jellyfin and Music Assistant
   ones, which take no job until set up (`takeVacantJobs` in `PluginManager`); theirs are installed by hand. Also
-  our copy of the MusicBrainz + ListenBrainz one (`listenbrainz.smplug`, `BRAINZ_ID`).
+  our copy of the MusicBrainz + ListenBrainz one (`listenbrainz.smplug`, `BRAINZ_ID`), and of the YouTube Music
+  one (`youtube_music.smplug`).
 - ListenBrainz signs in on our panel (`SpottyFlyBrainzSignIn.kt`). Hooks: `PluginViewModel.login` and
   `MetadataAuthViewModel.login`; a new way into a plugin's sign-in needs the same.
 - Song radio from the service, ListenBrainz or both (`SpottyFlySuggestions.kt`). Hooks: endless playback in

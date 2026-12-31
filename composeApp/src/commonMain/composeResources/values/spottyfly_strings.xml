@@ -326,6 +326,7 @@
     <string name="spottyfly_about_mbedtls">Encryption for AirPlay</string>
     <string name="spottyfly_about_castwire">Google Cast</string>
     <string name="spottyfly_about_spotify_plugin">The Spotify plugin that comes with the app, by Sonic Liberation, with our fixes</string>
+    <string name="spottyfly_about_youtube_plugin">The YouTube Music plugin that comes with the app, by Piper Plumber, with our fixes</string>
     <string name="spottyfly_about_haze">The glass effects, by Chris Banes</string>
     <string name="spottyfly_about_shelf">Your own audiobook server</string>
     <string name="spottyfly_about_mornye">A lovely music app whose design inspired the Calm Glass theme</string>
@@ -350,6 +351,7 @@
     <string name="spottyfly_recommended">Recommended</string>
     <string name="spottyfly_rec_spotify">Your playlists, liked songs and search. Unofficial.</string>
     <string name="spottyfly_rec_listenbrainz">Search with no account. Your listens, mixes and song radio once signed in.</string>
+    <string name="spottyfly_rec_youtube_music">Your YouTube Music library and search. Unofficial. Plays through NewPipe.</string>
     <string name="spottyfly_rec_jellyfin">Music from your own Jellyfin server</string>
     <string name="spottyfly_rec_assistant">Your Music Assistant library</string>
     <string name="spottyfly_rec_add">Add</string>

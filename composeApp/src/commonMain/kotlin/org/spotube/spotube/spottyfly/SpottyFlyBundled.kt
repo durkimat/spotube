@@ -45,6 +45,7 @@ internal val BUNDLED = listOf(
     BundledPlugin("Spotify", "Sonic Liberation", BUNDLED_SPOTIFY_VERSION, "spotify.smplug", "bundled_spotify", takesJobs = true),
     BundledPlugin("Jellyfin", "durkimat", "1.0.0", "jellyfin.smplug", "bundled_jellyfin"),
     BundledPlugin("Music Assistant", "durkimat", "1.0.0", "music_assistant.smplug", "bundled_music_assistant"),
+    BundledPlugin("YouTube Music", "Piper Plumber", "0.3.0", "youtube_music.smplug", "bundled_youtube_music"),
     BundledPlugin("MusicBrainz + ListenBrainz", "durkimat", "1.2.0", "listenbrainz.smplug", "bundled_listenbrainz"),
 )
 

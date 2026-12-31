@@ -153,7 +153,8 @@ in `SpottyFlyPage.kt`, not from new ones.
 - "Song radio" on the Order tab says who suggests songs for "Start a radio" and endless playback: the music service
   first, then ListenBrainz, to start with. The next is asked only when too few come back. It shows only with
   ListenBrainz signed in beside another music service.
-- NewPipe YouTube and a YouTube Music plugin stay separate entries, each saying plainly what it is for.
+- YouTube Music is included too, our cleaned copy (durkimat/spotube-plugin-youtube-music), switched off until set
+  up. NewPipe YouTube and it stay separate entries, each saying plainly what it is for.
 - With no music plugin, Liked Songs and Search still work, on what is on the phone, and say how to get more.
 
 ## The Spotify plugin
