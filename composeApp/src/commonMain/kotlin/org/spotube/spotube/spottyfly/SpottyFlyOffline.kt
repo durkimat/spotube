@@ -44,6 +44,8 @@ class SpottyFlyNetworkMonitor(
 class SpottyFlyOfflineQueue(
     private val queue: AudioPlayerQueue,
     private val online: () -> Boolean,
+    /** Told of each new queue, which is how Home knows what was chosen. */
+    private val chosen: (List<QueueEntry>, Int, QueueCollectionEntry?) -> Unit = { _, _, _ -> },
     private val onPhone: suspend (MetadataTrack) -> Boolean,
 ) : AudioPlayerQueue by queue {
 
@@ -72,11 +74,15 @@ class SpottyFlyOfflineQueue(
         startPosition: Int,
         collectionEntry: QueueCollectionEntry?,
     ) {
-        if (online()) return queue.load(entries, autoPlay, startPosition, collectionEntry)
+        if (online()) {
+            chosen(entries, startPosition, collectionEntry)
+            return queue.load(entries, autoPlay, startPosition, collectionEntry)
+        }
         val kept = entries.withIndex().filter { playable(it.value) }
         // Leave what is playing alone if nothing here can be.
         if (kept.isEmpty()) return
         val from = kept.indexOfFirst { it.index >= startPosition }.coerceAtLeast(0)
+        chosen(kept.map { it.value }, from, collectionEntry)
         queue.load(kept.map { it.value }, autoPlay, from, collectionEntry)
     }
 
@@ -87,7 +93,10 @@ class SpottyFlyOfflineQueue(
         collectionEntry: QueueCollectionEntry?,
         pager: LazyQueuePager?,
     ) {
-        if (online()) return queue.loadLazy(entries, autoPlay, startPosition, collectionEntry, pager)
+        if (online()) {
+            chosen(entries, startPosition, collectionEntry)
+            return queue.loadLazy(entries, autoPlay, startPosition, collectionEntry, pager)
+        }
         load(whole(entries, pager), autoPlay, startPosition, collectionEntry)
     }
 

@@ -324,7 +324,7 @@ val sharedModules = module {
     viewModelOf(::DownloadsViewModel)
 
     // Playlist
-    single { PlaylistRepository(get(), get(), get(), getOrNull(), getOrNull()) }
+    single { PlaylistRepository(get(), get(), get(), getOrNull(), getOrNull(), getOrNull()) }
     viewModel { (playlistId: String) ->
         PlaylistViewModel(
             playlistId = playlistId,
@@ -463,8 +463,12 @@ val sharedModules = module {
         // SpottyFly: with no connection only downloaded songs are queued.
         val network: NetworkMonitor = get()
         val files: DownloadedTracks = get()
+        val koin = this
         org.spotube.spotube.spottyfly.SpottyFlyOfflineQueue(
-            DeviceAudioPlayerQueue(get(), get(), get(), get(), get()),
+            chosen = { entries, start, collection ->
+                koin.getOrNull<org.spotube.spotube.spottyfly.SpottyFlyChoices>()?.queued(entries, start, collection)
+            },
+            queue = DeviceAudioPlayerQueue(get(), get(), get(), get(), get()),
             online = { network.isOnline },
             onPhone = { files.find(it.id, it) != null },
         )

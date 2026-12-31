@@ -48,6 +48,7 @@ class ArtistRepository(
     private val pluginManager: PluginManager,
     private val snapshots: OfflineSnapshots,
     private val collection: SpottyFlyCollection? = null,
+    private val foreign: org.spotube.spotube.spottyfly.SpottyFlyForeign? = null,
 ) {
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
@@ -89,7 +90,7 @@ class ArtistRepository(
     suspend fun artistOverview(artistId: String) = orLocal(
         local = collection?.holding(artistId)?.let { library -> library.artist(artistId)?.let { overviewOf(library, it) } },
     ) {
-        plugin?.takeUnless { ofHolyArrs(artistId) }?.let { plugin ->
+        (foreign?.service(artistId) ?: plugin)?.takeUnless { ofHolyArrs(artistId) }?.let { plugin ->
             snapshots.fetch(
                 plugin.pluginId, "artist/$artistId",
                 MetadataArtistOverview.serializer()
@@ -97,7 +98,10 @@ class ArtistRepository(
             overviewCache.get(artistId) {
                 pluginManager.withScope {
                     plugin.use {
-                        metadataArtistAPI.artistOverview(artistId)
+                        metadataArtistAPI.artistOverview(artistId).also { found ->
+                            foreign?.noteTracks(artistId, found.top10Tracks)
+                            foreign?.noteFrom(artistId, found.albums.items.map { it.id } + found.relatedArtists.items.map { it.id } + found.featuredPlaylists.items.map { it.id })
+                        }
                     }
                 }
             }
@@ -110,7 +114,7 @@ class ArtistRepository(
             library.artist(artistId)?.let { library.tracksByArtist(artistId).take(10) }
         },
     ) {
-        plugin?.takeUnless { ofHolyArrs(artistId) }?.let { plugin ->
+        (foreign?.service(artistId) ?: plugin)?.takeUnless { ofHolyArrs(artistId) }?.let { plugin ->
         snapshots.fetch(
                 plugin.pluginId, "artist-top/$artistId",
                 ListSerializer(MetadataTrack.serializer())
@@ -118,7 +122,7 @@ class ArtistRepository(
             topTracksCache.get(artistId) {
             pluginManager.withScope {
                 plugin.use {
-                    metadataArtistAPI.getArtistTop10Tracks(artistId)
+                    metadataArtistAPI.getArtistTop10Tracks(artistId).also { foreign?.noteTracks(artistId, it) }
                 }
             }
         }
@@ -134,7 +138,7 @@ class ArtistRepository(
             library.artist(artistId)?.let { pageOf(library.albumsByArtist(artistId), paginationStrategy, 20) }
         },
     ) {
-        plugin?.takeUnless { ofHolyArrs(artistId) }?.let { plugin ->
+        (foreign?.service(artistId) ?: plugin)?.takeUnless { ofHolyArrs(artistId) }?.let { plugin ->
         snapshots.fetch(
                 plugin.pluginId, "artist-albums/$artistId/$paginationStrategy",
                 PaginationResult.serializer(MetadataAlbum.Detailed.serializer())
@@ -145,6 +149,7 @@ class ArtistRepository(
             pluginManager.withScope {
                 plugin.use {
                     metadataArtistAPI.getArtistAlbums(artistId, paginationStrategy)
+                        .also { page -> foreign?.noteFrom(artistId, page.items.map { it.id }) }
                 }
             }
         }
@@ -155,7 +160,7 @@ class ArtistRepository(
     suspend fun relatedArtists(
         artistId: String,
         paginationStrategy: PaginationStrategy? = null
-    ) = plugin?.takeUnless { ofHolyArrs(artistId) }?.let { plugin ->
+    ) = (foreign?.service(artistId) ?: plugin)?.takeUnless { ofHolyArrs(artistId) }?.let { plugin ->
         snapshots.fetch(
                 plugin.pluginId, "artist-related/$artistId/$paginationStrategy",
                 PaginationResult.serializer(MetadataArtist.Basic.serializer())
@@ -166,6 +171,7 @@ class ArtistRepository(
             pluginManager.withScope {
                 plugin.use {
                     metadataArtistAPI.relatedArtists(artistId, paginationStrategy)
+                        .also { page -> foreign?.noteFrom(artistId, page.items.map { it.id }) }
                 }
             }
         }
@@ -175,7 +181,7 @@ class ArtistRepository(
     suspend fun featuredPlaylists(
         artistId: String,
         paginationStrategy: PaginationStrategy? = null
-    ) = plugin?.takeUnless { ofHolyArrs(artistId) }?.let { plugin ->
+    ) = (foreign?.service(artistId) ?: plugin)?.takeUnless { ofHolyArrs(artistId) }?.let { plugin ->
         snapshots.fetch(
                 plugin.pluginId, "artist-playlists/$artistId/$paginationStrategy",
                 PaginationResult.serializer(MetadataPlaylist.serializer())
@@ -186,6 +192,7 @@ class ArtistRepository(
             pluginManager.withScope {
                 plugin.use {
                     metadataArtistAPI.featuredPlaylists(artistId, paginationStrategy)
+                        .also { page -> foreign?.noteFrom(artistId, page.items.map { it.id }) }
                 }
             }
         }

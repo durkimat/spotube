@@ -18,7 +18,6 @@ class SpottyFlyDesignRulesTest {
         assertTrue(ours.isNotEmpty())
         // That row only shows a box once tapped, on a phone.
         val rows = ours.filter { "TextInputSettingCard(" in it.readText() }.map { it.name }
-        // This one is inside a pop-up of its own, opened to type the one thing.
-        assertEquals(listOf("SpottyFlyForYouShelf.kt"), rows, "Use SpottyFlyEntry: see DESIGN.md")
+        assertEquals(emptyList(), rows, "Use SpottyFlyEntry: see DESIGN.md")
     }
 }

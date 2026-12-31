@@ -41,6 +41,14 @@ import okio.Path.Companion.toPath
 import io.ktor.client.plugins.HttpTimeout
 import co.touchlab.kermit.Logger
 import org.koin.dsl.module
+import org.spotube.spotube.spottyfly.library.libraryOrder
+import okio.FileSystem
+import org.spotube.spotube.modules.plugin.PluginAbility
+import org.spotube.spotube.modules.plugin.PluginManager
+import org.spotube.spotube.modules.plugin.PluginManagerStates
+import org.spotube.spotube.modules.album.AlbumRepository
+import org.spotube.spotube.modules.playlist.PlaylistRepository
+import org.spotube.spotube.core.audioplayer.QueueCollectionEntry
 import org.spotube.spotube.spottyfly.cast.SpottyFlyCastPlatform
 import org.spotube.spotube.spottyfly.cast.SpottyFlyCastRelay
 import org.spotube.spotube.spottyfly.cast.SpottyFlyDirectSpeakers
@@ -286,12 +294,17 @@ val spottyFlyModule = module {
     }
     single {
         val database = get<Database>()
+        val koin = this
         SpottyFlyForYou(
             get<HttpClientFactory>().default,
             { database.pluginsDataStore.data.first() },
             get(), get(), get(),
             "${get<Paths>().getApplicationDataDirPath()}/spottyfly/foryou.json".toPath(),
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            noted = { id, title ->
+                koin.get<SpottyFlyChoices>().skipNext()
+                koin.get<SpottyFlyPlayed>().note(Played(PlayedKind.Mix, id, title))
+            },
         )
     }
     single(createdAtStart = true) {
@@ -421,6 +434,72 @@ val spottyFlyModule = module {
         val plugins = get<org.spotube.spotube.modules.plugin.PluginManager>()
         SpottyFlySourceOf({ collection.current() }, { plugins.selectedMetadataPlugin.value?.pluginId })
     }
+    single {
+        val prefs = get<SpottyFlyPrefs>()
+        val data = get<Paths>().getApplicationDataDirPath()
+        val forYouFile = "$data/spottyfly/foryou.json".toPath()
+        SpottyFlyHomeStore("$data/spottyfly".toPath(), FileSystem.SYSTEM) {
+            // What was on Home before it could be arranged is carried over, once.
+            val mine = runCatching { FileSystem.SYSTEM.read(forYouFile) { readUtf8() } }.getOrDefault("")
+            HomeLayout(
+                categories = prefs.homeCategories.value.map { it.second },
+                hidden = if (onlyMixes(mine)) setOf(HOME_SUGGESTIONS) else emptySet(),
+            )
+        }
+    }
+    single(createdAtStart = true) {
+        val shelves = get<SpottyFlyShelves>()
+        SpottyFlyPlayed("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) { shelves.state.value.recents }
+    }
+    single {
+        val played = get<SpottyFlyPlayed>()
+        val shelves = get<SpottyFlyShelves>()
+        val own = get<SpottyFlyPlaylists>()
+        val koin = this
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        SpottyFlyChoices(
+            played,
+            list = { entry -> listPlayed(entry, shelves, own, { koin.get() }, { koin.get() }) },
+            station = ::isLiveRadio,
+            origin = { url -> koin.get<SpottyFlyBroadcast>().originOf(url) },
+            launch = { block -> scope.launch { block() } },
+        )
+    }
+    single {
+        val plugins = get<PluginManager>()
+        val services = get<SpottyFlyBackupServices>()
+        SpottyFlyForeign(
+            "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath(),
+            selected = { plugins.selectedMetadataPlugin.value?.pluginId },
+            start = { id ->
+                (plugins.state.value as? PluginManagerStates.Data)?.plugins?.firstOrNull { it.id == id }
+                    ?.let { services.one(it) }
+            },
+        )
+    }
+    single {
+        val plugins = get<PluginManager>()
+        val services = get<SpottyFlyBackupServices>()
+        val prefs = get<SpottyFlyPrefs>()
+        SpottyFlyHomeSources(
+            sources = {
+                val state = plugins.state.value as? PluginManagerStates.Data
+                val selected = plugins.selectedMetadataPlugin.value
+                if (state == null) listOfNotNull(selected) else {
+                    val installed = state.on.filter { PluginAbility.METADATA in it.abilities }
+                    libraryOrder(selected?.pluginId, prefs.librarySources.value, installed.mapTo(HashSet()) { it.id })
+                        .mapNotNull { id ->
+                            // The one being browsed is already running.
+                            selected?.takeIf { it.pluginId == id }
+                                ?: installed.firstOrNull { it.id == id }?.let { services.one(it) }
+                        }
+                }
+            },
+            call = { block -> plugins.withScope { block() } },
+            foreign = get(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        )
+    }
     single { SpottyFlyProfile("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
     single { SpottyFlySourcePictures("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
 }
@@ -443,4 +522,37 @@ private suspend fun plainCopy(
     // A source now and then comes back empty once and answers the next time.
     return (streams.resolveStreamInfo(track, request = request)
         ?: streams.resolveStreamInfo(track, request = request))?.url
+}
+
+/** Whether "only my mixes" was chosen on the old Home. */
+internal fun onlyMixes(forYouSaved: String): Boolean =
+    Regex("\"hideShared\"\\s*:\\s*true").containsMatchIn(forYouSaved) && "\"listener\"" in forYouSaved
+
+/** The name and picture of a list that was just put in the queue. */
+private suspend fun listPlayed(
+    entry: QueueCollectionEntry,
+    shelves: SpottyFlyShelves,
+    own: SpottyFlyPlaylists,
+    playlists: () -> PlaylistRepository,
+    albums: () -> AlbumRepository,
+): SpottyFlyItem? {
+    val id = when (entry) {
+        QueueCollectionEntry.SavedTracks -> return SpottyFlyItem(SpottyFlyItemKind.Liked, "")
+        is QueueCollectionEntry.Playlist -> entry.id
+        is QueueCollectionEntry.Album -> entry.id
+    }
+    val album = entry is QueueCollectionEntry.Album
+    own.find(id)?.let {
+        val playlist = it.asPlaylist(own, null)
+        return SpottyFlyItem(SpottyFlyItemKind.Playlist, id, playlist.title, playlist.thumbnails.firstOrNull()?.url.orEmpty())
+    }
+    val state = shelves.state.value
+    (state.seen + state.recents).firstOrNull { it.id == id && it.title.isNotBlank() }?.let { return it }
+    return runCatchingNotCancelled {
+        if (album) albums().getAlbumInfo(id)?.first?.let {
+            SpottyFlyItem(SpottyFlyItemKind.Album, id, it.title, it.thumbnails.firstOrNull()?.url.orEmpty())
+        } else playlists().getPlaylistInfo(id)?.first?.let {
+            SpottyFlyItem(SpottyFlyItemKind.Playlist, id, it.title, it.thumbnails.firstOrNull()?.url.orEmpty())
+        }
+    }
 }

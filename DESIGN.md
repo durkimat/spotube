@@ -119,8 +119,40 @@ in `SpottyFlyPage.kt`, not from new ones.
 - Every source is shown the same way: logo, one place under Services, details page, badge, and rows in
   the source lists. That goes for HolyArrs too, though it is built in and not a plugin.
 - Setting up a source that needs a key comes with instructions for getting one.
-- Categories live on Search; the listener chooses which also show on Home.
+- Categories are browsed on Search, and added to Home in its Edit mode.
 - Radio, podcasts and audiobooks share one area, with a horizontal tuner-style selector.
+
+## Home
+
+Agreed section by section after build 97 and built in build 98. Home should depend on particular
+sources and plugins as little as possible, and look the same as they are switched on and off.
+
+- The tiles at the top stay, eight of them: the ones the listener pins, then free places filled with what they play
+  most often (recent ones until there is enough to count). One pin: what is pinned in Library shows here.
+- "Recently played" stays: everything the listener chose to play, in one row: playlists, albums, Liked Songs, single
+  songs, stations, podcasts and books. A list is one tile, not one per song. "See all" shows the same items further
+  back, not the song history (which stays in Library).
+- "For you" holds only what isn't elsewhere on Home: "Not heard lately" and "More like …" an artist played a lot, made
+  on the phone, plus ListenBrainz's weekly mixes when there are any. With nothing to offer, the section doesn't appear:
+  no sign-in note and no Options button (sign-in belongs on the Plugins page).
+- A category row on Home is remembered by its name, not as one service's. It combines what every source that is on
+  has under that name, without repeats, and is hidden while none has it.
+- Editing Home is where every section is switched on or off and put in order, and categories added. Holding a section's title offers Hide and Move. Categories are added to Home only there, no longer from Search.
+- Every row has "See all".
+- To look at after Home: Search, which leaves out playlists, audiobooks and radio.
+- "Featured" and the services' own rows are one block, "Suggestions from your services", at the foot: every source
+  that is on gives a row in turn, with its logo. One switch in Edit Home, on to start with; single rows can be hidden.
+  It replaces the "only my mixes" switch. Video rows are left out. More rows are fetched on reaching the foot only when
+  the block is the last thing shown, so that whatever is below it can be reached.
+- Editing happens on Home itself: "Edit" top right, opposite the picture, becomes "Done". Sections keep their real
+  content, so the listener can judge them, under a bar with a drag handle, a switch and "Shown" or "Hidden"; a hidden
+  one is greyed with a dashed border. The now playing bar is out of the way. Mock-up: home-edit.png, style 2a.
+- While editing, hidden sections show their real content too (fetched only then), and a section with nothing to show
+  still appears, with a line saying why.
+- Dragging towards the top or bottom scrolls the page: slowly at first, faster only nearer the edge, with a modest
+  top speed.
+- Offline the layout stays the same: tiles and Recently played grey out what isn't downloaded, "For you" offers only
+  what downloads can fill, and categories and Suggestions are hidden.
 
 ## Services, sign-ins and keys
 
@@ -300,7 +332,7 @@ Podcast Index takes the listener's own key: its terms forbid one built into open
   audiobooks are left out. Kept on the phone for a year, included in the backup, sent nowhere.
 - Filters: All, Music, Radio, Liked. A radio entry has a radio mark in the theme colour and the station's name.
 - Tapping a song plays that song through the sources in their usual order, not the station.
-- It is a button in Library, and "See all" beside Recently played on Home leads to it.
+- It is a button in Library.
 
 ## Sources and library
 
@@ -329,7 +361,8 @@ Podcast Index takes the listener's own key: its terms forbid one built into open
   album.
 - One profile per app. Until the listener chooses a picture, theirs is the SpottyFly note in soft tints of the chosen
   accent colour, the whole insect centred in the circle: it is where the app's identity shows inside the app.
-- Recommendations come from ListenBrainz ("For you"), so they reflect the listener, not a shared account.
+- "For you" comes from the listener's own listening (this phone and ListenBrainz), so it reflects them, not a shared
+  account.
 - Playlist, album, Liked Songs and own-playlist pages have one row of buttons under the name: saved tick
   (albums) or Add songs (own playlists), download, search, ··· on the left; shuffle and play on the right.
   It is `SpottyFlyListRow`. There is one ··· and everything else is in it (play next, add to queue, add to

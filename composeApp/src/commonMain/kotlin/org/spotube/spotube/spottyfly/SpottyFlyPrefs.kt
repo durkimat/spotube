@@ -50,18 +50,8 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
             .map { it.substringBefore('\t') to it.substringAfter('\t') }
     )
 
-    /** The categories the user has put on Home, as id and name, in the order they were added. */
+    /** The categories that were on the old Home, as id and name: carried over to the new one once. */
     val homeCategories: StateFlow<List<Pair<String, String>>> = _homeCategories.asStateFlow()
-
-    fun toggleHomeCategory(id: String, name: String) {
-        val now = _homeCategories.value
-        val next = if (now.any { it.first == id }) now.filterNot { it.first == id } else now + (id to name)
-        fileSystem.createDirectories(dir)
-        fileSystem.write(homeFile) {
-            writeUtf8(next.joinToString("\n") { (one, called) -> "$one\t${called.replace('\n', ' ')}" })
-        }
-        _homeCategories.value = next
-    }
 
     private val mobile = dir / "download_on_mobile_data"
     private val _mobileDownloads = MutableStateFlow(fileSystem.exists(mobile))

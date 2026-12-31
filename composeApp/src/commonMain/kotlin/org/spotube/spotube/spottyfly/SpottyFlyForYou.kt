@@ -4,6 +4,11 @@
 
 package org.spotube.spotube.spottyfly
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.takeWhile
 import androidx.datastore.preferences.core.Preferences
 import co.touchlab.kermit.Logger
 import io.ktor.client.HttpClient
@@ -52,10 +57,8 @@ internal data class Listener(val name: String, val server: String = OFFICIAL_SER
 
 @Serializable
 internal data class ForYouSaved(
-    /** Typed by the listener; blank means whoever the ListenBrainz plugin is signed in as. */
-    val typed: String = "",
+    /** Chosen before Home could be edited: it now starts the suggestions switched off. */
     val hideShared: Boolean = false,
-    val dismissed: Boolean = false,
     val listener: Listener? = null,
     val fetchedAt: Long = 0,
     val mixes: List<Mix> = emptyList(),
@@ -75,7 +78,6 @@ private const val STALE_MS = 6 * 60 * 60 * 1000L
 /** ListenBrainz asks for no more than one request a second. */
 private const val PAUSE_MS = 1_100L
 private const val MAX_MIXES = 4
-internal const val ON_REPEAT = "On repeat"
 private val json = Json { ignoreUnknownKeys = true }
 
 private fun JsonElement?.obj() = this as? JsonObject
@@ -99,12 +101,6 @@ internal fun parsePlaylist(body: String): List<Wanted> =
     json.parseToJsonElement(body).obj()?.get("playlist").obj()?.get("track").array()
         .mapNotNull { it.obj() }
         .map { Wanted(it["title"].text(), it["creator"].text()) }
-        .filter { it.title.isNotBlank() && it.artist.isNotBlank() }
-
-internal fun parseTopRecordings(body: String): List<Wanted> =
-    json.parseToJsonElement(body).obj()?.get("payload").obj()?.get("recordings").array()
-        .mapNotNull { it.obj() }
-        .map { Wanted(it["track_name"].text(), it["artist_name"].text()) }
         .filter { it.title.isNotBlank() && it.artist.isNotBlank() }
 
 private val extras = Regex("""\s*(\(.*?\)|\[.*?]| - .*$|\bfeat\..*$)""")
@@ -143,6 +139,8 @@ internal class SpottyFlyForYou(
     private val file: Path,
     private val scope: CoroutineScope,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    /** Notes that a mix was chosen, before its first song is queued. */
+    private val noted: (id: String, title: String) -> Unit = { _, _ -> },
 ) {
     private val _state = MutableStateFlow(
         ForYouState(runCatching { json.decodeFromString<ForYouSaved>(fileSystem.read(file) { readUtf8() }) }.getOrDefault(ForYouSaved()))
@@ -150,15 +148,6 @@ internal class SpottyFlyForYou(
     val state: StateFlow<ForYouState> = _state.asStateFlow()
     private val fetching = Mutex()
     private var playing: Job? = null
-
-    fun setName(name: String) {
-        keep { it.copy(typed = name.trim(), fetchedAt = 0, mixes = emptyList()) }
-        scope.launch { refresh() }
-    }
-
-    fun setHideShared(hide: Boolean) = keep { it.copy(hideShared = hide) }
-
-    fun dismiss() = keep { it.copy(dismissed = true) }
 
     /** Looks again if what is held is old, someone else's, or [force] is set. */
     suspend fun refresh(force: Boolean = false) = fetching.withLock {
@@ -183,8 +172,6 @@ internal class SpottyFlyForYou(
     }
 
     private suspend fun listener(): Listener? {
-        val typed = _state.value.saved.typed
-        if (typed.isNotBlank()) return Listener(typed)
         val stored = pluginData().asMap().entries.associate { it.key.name to it.value as? String }
         // The one that comes with the app keeps its sign-in as one entry. Only the name and server are read.
         stored["$BRAINZ_ID:lb_creds"]?.let(::parseListener)?.let { return it }
@@ -203,13 +190,6 @@ internal class SpottyFlyForYou(
             val songs = ask("$api/playlist/${id.encodeURLPathPart()}")?.let(::parsePlaylist).orEmpty()
             if (songs.isNotEmpty()) mixes += Mix(name, songs)
         }
-        for (range in listOf("month", "all_time")) {
-            val songs = ask("$api/stats/user/$user/recordings?count=50&range=$range")?.let(::parseTopRecordings).orEmpty()
-            if (songs.isNotEmpty()) {
-                mixes += Mix(ON_REPEAT, songs)
-                break
-            }
-        }
         return mixes
     }
 
@@ -225,32 +205,39 @@ internal class SpottyFlyForYou(
     }
 
     /** Plays a mix, finding its songs in the music service as it goes. */
-    fun play(mix: Mix) {
+    fun play(mix: Mix) = start(mix.name, mix.name) {
+        flow { mix.songs.forEach { wanted -> find(wanted)?.let { emit(it) } } }
+    }
+
+    /** Plays one made on the phone, known by [id] and shown as [title]. */
+    fun play(id: String, title: String, songs: suspend () -> List<MetadataTrack>) =
+        start(id, title) { flow { songs().shuffled().forEach { emit(it) } } }
+
+    private fun start(id: String, title: String, songs: () -> Flow<MetadataTrack>) {
         playing?.cancel()
         playing = scope.launch {
-            _state.value = _state.value.copy(starting = mix.name, empty = null)
+            _state.value = _state.value.copy(starting = id, empty = null)
             val blockedTracks = blacklist.blacklistedTracks.first().mapTo(HashSet()) { it.id }
             val blockedArtists = blacklist.blacklistedArtists.first().mapTo(HashSet()) { it.id }
             val added = HashSet<String>()
             var head: String? = null
-            for (wanted in mix.songs) {
-                val track = find(wanted)?.takeIf { found ->
-                    found.id !in blockedTracks && found.artists.none { it.id in blockedArtists }
-                } ?: continue
-                if (!added.add(track.id)) continue
+            songs().filter { found ->
+                found.id !in blockedTracks && found.artists.none { it.id in blockedArtists } && added.add(found.id)
+            }.takeWhile { track ->
                 val entry = QueueEntry.StreamingTrack(track = track, url = "")
                 if (head == null) {
+                    noted(id, title)
                     queue.load(listOf(entry), autoPlay = true)
                     head = track.id
                     _state.value = _state.value.copy(starting = null)
+                    true
                 } else {
                     // Something else has been put on since: leave it alone.
                     val first = queue.getQueue().firstOrNull() as? QueueEntry.StreamingTrack
-                    if (first?.track?.id != head) return@launch
-                    queue.addToQueue(entry)
+                    (first?.track?.id == head).also { if (it) queue.addToQueue(entry) }
                 }
-            }
-            if (head == null) _state.value = _state.value.copy(starting = null, empty = mix.name)
+            }.collect()
+            if (head == null) _state.value = _state.value.copy(starting = null, empty = id)
         }
     }
 

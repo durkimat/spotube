@@ -28,7 +28,7 @@ internal val SETTINGS_FILES = listOf(
     "spotube_blacklist.preferences_pb", "spotube_local_playlists.preferences_pb",
 ) + listOf(
     "backup_sources", "broadcast.json", "calm_theme_installed", "calm_theme_version", "cast_formats",
-    "download_on_mobile_data", "favourites.json", "folded_sections", "foryou.json", "library.json", "library_grid", "library_order",
+    "download_on_mobile_data", "favourites.json", "folded_sections", "foryou.json", "library.json", "home.json", "played.json", "foreign.json", "library_grid", "library_order",
     "library_sources", "lyrics_sources", "playlists.json", "profile.json", "music_assistant", "no_online_info", "quality", "sources",
     "theme_installed", "use_standard_interface", "download_lists.json", "download_failures.json",
     "home_categories", "audiobookshelf.json", "holyarrs.json", "holyarrs_wishes.json", "podcastindex.json", "source_choices", "download_copies", "history.json",

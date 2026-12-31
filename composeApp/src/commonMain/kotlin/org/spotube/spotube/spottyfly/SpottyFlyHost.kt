@@ -122,6 +122,8 @@ internal class SpottyFlyUi {
     var menuFolder by mutableStateOf<String?>(null)
     /** A playlist being renamed or deleted from its menu. */
     var editing by mutableStateOf<SpottyFlyItem?>(null)
+    /** Home has its sections out to be moved and switched. */
+    var editingHome by mutableStateOf(false)
 }
 
 internal val LocalSpottyFly = staticCompositionLocalOf<SpottyFlyUi?> { null }

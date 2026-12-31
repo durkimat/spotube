@@ -19,6 +19,9 @@
     <include domain="file" path="spottyfly/folded_sections" requireFlags="clientSideEncryption" />
     <include domain="file" path="spottyfly/foryou.json" requireFlags="clientSideEncryption" />
     <include domain="file" path="spottyfly/library.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/home.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/played.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/foreign.json" requireFlags="clientSideEncryption" />
     <include domain="file" path="spottyfly/library_grid" requireFlags="clientSideEncryption" />
     <include domain="file" path="spottyfly/library_order" requireFlags="clientSideEncryption" />
     <include domain="file" path="spottyfly/library_sources" requireFlags="clientSideEncryption" />

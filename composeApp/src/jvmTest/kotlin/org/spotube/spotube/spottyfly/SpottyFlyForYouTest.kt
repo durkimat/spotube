@@ -23,10 +23,6 @@ class SpottyFlyForYouTest {
             listOf(Wanted("Song", "Band")),
             parsePlaylist("""{"playlist":{"track":[{"title":"Song","creator":"Band"},{"title":"","creator":"x"}]}}"""),
         )
-        assertEquals(
-            listOf(Wanted("Song", "Band")),
-            parseTopRecordings("""{"payload":{"recordings":[{"track_name":"Song","artist_name":"Band","listen_count":3}]}}"""),
-        )
     }
 
     private fun song(title: String, vararg artists: String) = MetadataTrack(

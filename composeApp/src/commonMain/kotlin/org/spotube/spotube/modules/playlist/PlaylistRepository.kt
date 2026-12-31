@@ -47,7 +47,8 @@ class PlaylistRepository(
     private val libraryRepository: LibraryRepository,
     private val snapshots: OfflineSnapshots,
     private val collection: SpottyFlyCollection? = null,
-    private val own: org.spotube.spotube.spottyfly.SpottyFlyPlaylists? = null) {
+    private val own: org.spotube.spotube.spottyfly.SpottyFlyPlaylists? = null,
+    private val foreign: org.spotube.spotube.spottyfly.SpottyFlyForeign? = null) {
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     val plugin
@@ -79,7 +80,8 @@ class PlaylistRepository(
     }
 
     suspend fun getPlaylistInfo(playlistId: String) =
-        own?.find(playlistId)?.let { it.asPlaylist(own, null) to true } ?: collection?.current()?.playlist(playlistId)?.let { it.playlist to true } ?: plugin?.let { plugin ->
+        own?.find(playlistId)?.let { it.asPlaylist(own, null) to true } ?: collection?.current()?.playlist(playlistId)?.let { it.playlist to true } ?: (foreign?.service(playlistId) ?: plugin)?.let { plugin ->
+        val elsewhere = plugin !== this.plugin
         snapshots.fetch(
             plugin.pluginId, "playlist/$playlistId",
             PairSerializer(MetadataPlaylist.serializer(), Boolean.serializer())
@@ -88,7 +90,8 @@ class PlaylistRepository(
                 pluginManager.withScope {
                     plugin.use {
                         val playlist = metadataPlaylistAPI.getPlaylist(playlistId)
-                        val isSaved = libraryRepository.isSavedPlaylists(listOf(playlistId)).firstOrNull() ?: false
+                        // Only the selected service's account is asked: saving goes there.
+                        val isSaved = !elsewhere && (libraryRepository.isSavedPlaylists(listOf(playlistId)).firstOrNull() ?: false)
                         playlist to isSaved
                     }
                 }
@@ -98,7 +101,7 @@ class PlaylistRepository(
 
     suspend fun getPlaylistTracks(playlistId: String, paginationStrategy: PaginationStrategy? = null) =
         own?.find(playlistId)?.let { playlist -> pageOf(playlist.songs.map { it.track }, paginationStrategy, 20) }
-            ?: collection?.current()?.playlist(playlistId)?.let { pageOf(it.tracks, paginationStrategy, 20) } ?: plugin?.let { plugin ->
+            ?: collection?.current()?.playlist(playlistId)?.let { pageOf(it.tracks, paginationStrategy, 20) } ?: (foreign?.service(playlistId) ?: plugin)?.let { plugin ->
             snapshots.fetch(
                 plugin.pluginId, "playlist-tracks/$playlistId/$paginationStrategy",
                 PaginationResult.serializer(MetadataTrack.serializer())
@@ -109,7 +112,7 @@ class PlaylistRepository(
                             metadataPlaylistAPI.getPlaylistTracks(
                                 id = playlistId,
                                 pagination = paginationStrategy
-                            )
+                            ).also { foreign?.noteTracks(playlistId, it.items) }
                         }
                     }
                 }

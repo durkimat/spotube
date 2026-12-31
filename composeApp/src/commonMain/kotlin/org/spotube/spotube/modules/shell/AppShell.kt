@@ -328,7 +328,9 @@ fun AppShell(
                         route == Routes.Settings || route == Routes.ThemeSettings || route == Routes.JamSettings ||
                             route == Routes.Plugins || route == Routes.Blacklist
                         )
-                    LaunchedEffect(inSettings) { viewModel.setCompactPlayerHiddenForRoute(inSettings) }
+                    // Out of the way while Home is being arranged, too.
+                    val hidden = inSettings || LocalSpottyFly.current?.editingHome == true
+                    LaunchedEffect(hidden) { viewModel.setCompactPlayerHiddenForRoute(hidden) }
                     CompactPlayerOverlay(
                         navigator = navigator,
                         navigationState = navigationState,

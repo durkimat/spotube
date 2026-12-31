@@ -45,7 +45,8 @@ class AlbumRepository(
     val pluginManager: PluginManager,
     private val libraryRepository: LibraryRepository,
     private val snapshots: OfflineSnapshots,
-    private val collection: SpottyFlyCollection? = null) {
+    private val collection: SpottyFlyCollection? = null,
+    private val foreign: org.spotube.spotube.spottyfly.SpottyFlyForeign? = null) {
     val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     val plugin
@@ -79,7 +80,8 @@ class AlbumRepository(
     }
 
     suspend fun getAlbumInfo(albumId: String) =
-        collection?.holding(albumId)?.album(albumId)?.let { it.album to true } ?: plugin?.takeUnless { ofHolyArrs(albumId) }?.let { plugin ->
+        collection?.holding(albumId)?.album(albumId)?.let { it.album to true } ?: (foreign?.service(albumId) ?: plugin)?.takeUnless { ofHolyArrs(albumId) }?.let { plugin ->
+        val elsewhere = plugin !== this.plugin
         snapshots.fetch(
             plugin.pluginId, "album/$albumId",
             PairSerializer(MetadataAlbum.Detailed.serializer(), Boolean.serializer())
@@ -88,7 +90,7 @@ class AlbumRepository(
                 pluginManager.withScope {
                     plugin.use {
                         val album = metadataAlbumAPI.getAlbum(albumId)
-                        val isSaved = if (isLoggedIn) {
+                        val isSaved = if (isLoggedIn && !elsewhere) {
                             runCatching { libraryRepository.isSavedAlbums(listOf(albumId)).firstOrNull() ?: false }
                                 .getOrDefault(false)
                         } else {
@@ -103,7 +105,7 @@ class AlbumRepository(
 
     suspend fun getAlbumTracks(albumId: String, paginationStrategy: PaginationStrategy? = null) =
         collection?.holding(albumId)?.album(albumId)?.takeIf { it.tracks.isNotEmpty() }
-            ?.let { pageOf(it.tracks, paginationStrategy, 20) } ?: plugin?.takeUnless { ofHolyArrs(albumId) }?.let { plugin ->
+            ?.let { pageOf(it.tracks, paginationStrategy, 20) } ?: (foreign?.service(albumId) ?: plugin)?.takeUnless { ofHolyArrs(albumId) }?.let { plugin ->
             snapshots.fetch(
                 plugin.pluginId, "album-tracks/$albumId/$paginationStrategy",
                 PaginationResult.serializer(MetadataTrack.serializer())
@@ -114,7 +116,7 @@ class AlbumRepository(
                             metadataAlbumAPI.getAlbumTracks(
                                 id = albumId,
                                 pagination = paginationStrategy
-                            )
+                            ).also { foreign?.noteTracks(albumId, it.items) }
                         }
                     }
                 }

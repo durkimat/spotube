@@ -48,7 +48,12 @@ Never keep two of the same thing, unless each does something the other can't.
 
 - Offline library: download whole playlists and albums, offline mode, missing songs with retry limits.
 - One library across several sources, source badges, own playlists, liked songs and profile.
-- Home, Search categories, "For you" mixes from ListenBrainz.
+- Home, Search categories, "For you" mixes from ListenBrainz and from what was heard here.
+- Home arranged by the listener (`SpottyFlyHome*.kt`, `SpottyFlyPlayed.kt`, `SpottyFlyForeign.kt`). What was chosen is
+  noted by `SpottyFlyOfflineQueue` (`chosen`): a queue loaded some other way needs `SpottyFlyChoices.skipNext` when it
+  isn't a choice. Things from a service other than the one browsed are opened on that service: hooks in
+  `PlaylistRepository`, `AlbumRepository`, `ArtistRepository` and `spottyFlyListSource`. Their `HomeScreenViewModel` is no
+  longer what our Home shows. `AppShell` hides the now playing bar while Home is edited.
 - Radio, podcasts and audiobooks (Audiobookshelf). Audiobookshelf is set up on the Plugins page as
   `AUDIOBOOKSHELF_PLUGIN` (never in `BUILT_IN_PLUGINS`), listed under Audiobooks (`SpottyFlyShelfScreen.kt`).
 - Podcast directories and feeds added by address (`SpottyFlyPodcastSources.kt`, `SpottyFlyPodcastIndex.kt`). Hooks: `BuiltInPlugins`, `PluginCard`, `PluginScreen`. Hook: `DefaultAbilityPluginList`.
@@ -157,3 +162,6 @@ Never keep two of the same thing, unless each does something the other can't.
 - A release's page holds `spottyfly.apk` under that name: the updater looks for it there, without GitHub's API.
 - With Tailscale joined, HolyArrs is asked directly first, and over Tailscale only when that fails.
 - Plugins load: their definitions (`plugin_interfaces`) stay the same as Spotube's.
+- Home's sections, their order and what was played are kept over an update and a backup.
+- A plugin is only called inside `PluginService.use`, with no change of thread inside it (`withScope` goes outside).
+  The other way about is a native crash.

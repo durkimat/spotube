@@ -54,6 +54,7 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import org.koin.mp.KoinPlatformTools
 import org.spotube.millennium.theme.MillenniumTheme
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 import org.spotube.spotube.core.ui.theming.AppIcon
@@ -228,6 +229,8 @@ internal fun spottyFlyListSource(id: String, onPhone: Boolean = false): String {
     val catalogue by plugins.selectedMetadataPlugin.collectAsState()
     return library?.holderOfList(id)
         ?: library?.sources?.firstOrNull { held -> held.playlists.any { it.playlist.id == id } }?.sourceId
+        // Found on Home under another service than the one being browsed.
+        ?: KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<SpottyFlyForeign>()?.sourceOf(id)
         ?: catalogue?.pluginId.orEmpty()
 }
 

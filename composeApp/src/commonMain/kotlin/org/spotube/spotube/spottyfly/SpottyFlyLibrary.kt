@@ -784,6 +784,7 @@ private fun ColumnScope.Songs(
         scope.launch { queue.load(entries = entries, autoPlay = true, startPosition = from, collectionEntry = null) }
     }
     val sources: SpottyFlySources = koinInject()
+    val choices: SpottyFlyChoices = koinInject()
     val fetched by sources.kept.collectAsState()
     val played by sources.copies.collectAsState()
     val collection: SpottyFlyCollection = koinInject()
@@ -833,8 +834,10 @@ private fun ColumnScope.Songs(
     if (entries.isNotEmpty()) Row(
         Modifier.padding(start = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SpottyFlyAction(stringResource(Res.string.spottyfly_play_all), SpottyFlyIcons.Play) { play(0) }
+        // All of them isn't one of them: Home doesn't take the first song for a choice.
+        SpottyFlyAction(stringResource(Res.string.spottyfly_play_all), SpottyFlyIcons.Play) { choices.skipNext(); play(0) }
         SpottyFlyAction(stringResource(Res.string.spottyfly_shuffle), SpottyFlyIcons.Shuffle) {
+            choices.skipNext()
             scope.launch {
                 queue.load(entries = entries.shuffled(), autoPlay = true, startPosition = 0, collectionEntry = null)
             }
