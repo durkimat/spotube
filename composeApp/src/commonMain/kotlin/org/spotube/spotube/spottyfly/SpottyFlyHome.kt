@@ -68,8 +68,8 @@ import spotube.composeapp.generated.resources.*
 private const val CATEGORY_ROW = 20
 /** How much of "Recently played" the row holds; "See all" has the rest. */
 private const val RECENT_ROW = 16
-/** How many of the services' rows are shown while Home is being edited. */
-private const val EDITED_ROWS = 2
+/** How many of a section's things are shown small while Home is being edited. */
+private const val PREVIEW = 8
 
 /** One of the tiles at the top: a list, or something else that was played. */
 private data class HomeTile(
@@ -78,13 +78,20 @@ private data class HomeTile(
 
 private sealed interface SeeAll {
     data object Recents : SeeAll
-    data object Mixes : SeeAll
+    data class Group(val section: String) : SeeAll
     data class Category(val name: String) : SeeAll
-    data class Row(val row: HomeRow) : SeeAll
+    /** [back] is where it was opened from, when that was a section's own page. */
+    data class Row(val row: HomeRow, val back: SeeAll? = null) : SeeAll
+}
+
+/** What a section holds: a mix, or something from a service. */
+private sealed interface Entry {
+    data class Mix(val offer: Offer) : Entry
+    data class Thing(val thing: HomeItem) : Entry
 }
 
 /** A mix "For you" offers, from ListenBrainz or made on the phone. */
-private data class Offer(val id: String, val title: String, val line: String, val play: () -> Unit)
+private data class Offer(val id: String, val title: String, val line: String, val source: String, val play: () -> Unit)
 
 /** A row's or a section's name and what to do about it, from holding its title. */
 private data class HeldTitle(val title: String, val hide: () -> Unit)
@@ -107,11 +114,12 @@ internal fun SpottyFlyHome() {
     var seeAll by remember { mutableStateOf<SeeAll?>(null) }
     var held by remember { mutableStateOf<HeldTitle?>(null) }
     var adding by remember { mutableStateOf(false) }
+    var naming by remember { mutableStateOf(false) }
     val editing = ui.editingHome
     // Leaving Home ends the editing.
     DisposableEffect(Unit) { onDispose { ui.editingHome = false } }
     SpottyFlyBack(editing) { ui.editingHome = false }
-    SpottyFlyBack(seeAll != null) { seeAll = null }
+    SpottyFlyBack(seeAll != null) { seeAll = (seeAll as? SeeAll.Row)?.back }
 
     val tiles = homeTiles(pulls)
     val played by koinInject<SpottyFlyPlayed>().items.collectAsState()
@@ -125,7 +133,7 @@ internal fun SpottyFlyHome() {
     val service by plugins.selectedMetadataPlugin.collectAsState()
     val signedIn by remember(service) { service?.loggedInFlow ?: kotlinx.coroutines.flow.flowOf(false) }.collectAsState(false)
     val librarySources by prefs.librarySources.collectAsState()
-    val suggesting = HOME_SUGGESTIONS !in layout.hidden
+    val suggesting = homeSections(layout).any { takesRows(it) && shows(layout, it) }
     LaunchedEffect(online, pluginState, service, signedIn, librarySources, suggesting, editing, pulls) {
         if (online && (suggesting || editing)) sources.load()
     }
@@ -135,30 +143,39 @@ internal fun SpottyFlyHome() {
     }
 
     val listState = rememberLazyListState()
-    val lastVisible by remember {
-        derivedStateOf { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
-    }
-    LaunchedEffect(lastVisible, suggestions.rows?.size) {
-        // Only when they are at the foot: more rows would push whatever is below them out of reach.
-        val atFoot = homeSections(layout).lastOrNull { it !in layout.hidden } == HOME_SUGGESTIONS
-        if (online && atFoot && suggesting && lastVisible > 0 && lastVisible >= listState.layoutInfo.totalItemsCount - 2) sources.more()
-    }
-
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val rows = suggestions.rows.orEmpty().filter { it.rowKey !in layout.hiddenRows }
+    val rows = suggestions.rows.orEmpty()
+    val feeds = remember(rows, layout) { homeFeeds(rows, layout) }
 
-    fun categoryItems(name: String): List<MetadataBrowseItem> =
-        combined(categories[name.lowercase()]?.rows.orEmpty().groupBy { it.source }.values.map { found -> found.flatMap { it.items } })
+    fun feedsOf(section: String) = feeds.filter { it.section == section }
+
+    fun categoryItems(name: String): List<HomeItem> =
+        combined(categories[name.lowercase()]?.rows.orEmpty().groupBy { it.source }.values.toList())
+
+    fun entries(section: String): List<Entry> {
+        val things = if (online) combined(feedsOf(section).filter { it.on }.map { it.rows }).map { Entry.Thing(it) } else emptyList()
+        // "For you" takes a mix made here and a thing from a service in turn.
+        return if (section != HOME_FOR_YOU) things else inTurn(listOf(offers.map { Entry.Mix(it) }, things))
+    }
+
+    fun marks(section: String): List<String> = if (!takesRows(section)) emptyList() else
+        ((if (section == HOME_FOR_YOU) offers.map { it.source } else emptyList()) +
+            (if (online) feedsOf(section).filter { it.on }.map { it.source } else emptyList())).distinct()
 
     fun name(section: String): String = categoryOf(section) ?: ""
 
     /** A section as Home shows it; false from [has] when there is nothing to put in it. */
-    fun has(section: String): Boolean = when (section) {
-        HOME_TILES -> tiles.isNotEmpty()
-        HOME_RECENTS -> recents.isNotEmpty()
-        HOME_FOR_YOU -> offers.isNotEmpty()
-        HOME_SUGGESTIONS -> online
+    fun has(section: String): Boolean = when {
+        section == HOME_TILES -> tiles.isNotEmpty()
+        section == HOME_RECENTS -> recents.isNotEmpty()
+        takesRows(section) -> entries(section).isNotEmpty()
         else -> online && categoryItems(name(section)).isNotEmpty()
+    }
+
+    /** Where a section's "See all" leads: straight to the row, when there is only the one. */
+    fun all(section: String): SeeAll {
+        val only = feedsOf(section).filter { it.on }.singleOrNull()?.rows?.singleOrNull()
+        return if (only != null && section != HOME_FOR_YOU) SeeAll.Row(only) else SeeAll.Group(section)
     }
 
     fun hold(title: String, hide: () -> Unit) { held = HeldTitle(title, hide) }
@@ -178,46 +195,54 @@ internal fun SpottyFlyHome() {
                     }
                 }
             }
-            HOME_FOR_YOU -> {
-                val title = stringResource(Res.string.spottyfly_for_you)
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ShelfTitle(title, onHold = if (holdable) ({ hold(title, hide) }) else null, onSeeAll = { seeAll = SeeAll.Mixes })
+            else -> if (takesRows(section)) {
+                val title = sectionName(section)
+                val found = entries(section)
+                if (editing) Preview(found.take(PREVIEW))
+                else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ShelfTitle(
+                        title, marks = marks(section),
+                        onHold = if (holdable) ({ hold(title, hide) }) else null,
+                        onSeeAll = { seeAll = all(section) },
+                    )
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        items(offers, key = { it.id }) { MixTile(it) }
+                        items(found.take(CATEGORY_ROW)) { entry ->
+                            when (entry) {
+                                is Entry.Mix -> MixTile(entry.offer)
+                                is Entry.Thing -> BrowseTile(entry.thing.item, entry.thing.source)
+                            }
+                        }
                     }
                 }
-            }
-            HOME_SUGGESTIONS -> Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                // While editing, the bar above already says it.
-                if (!editing) Words(
-                    stringResource(Res.string.spottyfly_home_suggestions), 13, Modifier.padding(horizontal = 16.dp),
-                    FontWeight.Bold, color = MillenniumTheme.colors.muted,
-                )
-                val featured = stringResource(Res.string.spottyfly_featured)
-                (if (editing) rows.take(EDITED_ROWS) else rows).forEach { row ->
-                    val title = if (row.featured) featured else row.title
-                    Shelf(
-                        title, row.items, row.source,
-                        onHold = if (holdable) ({ hold(title) { store.showRow(row.rowKey, false) } }) else null,
-                        onSeeAll = { seeAll = SeeAll.Row(row) },
-                    )
-                }
-            }
-            else -> {
+            } else {
                 val category = name(section)
-                Shelf(
-                    category, categoryItems(category).take(CATEGORY_ROW),
-                    onHold = if (holdable) ({ hold(category, hide) }) else null,
-                    onSeeAll = { seeAll = SeeAll.Category(category) },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ShelfTitle(
+                        category, onHold = if (holdable) ({ hold(category, hide) }) else null,
+                        onSeeAll = { seeAll = SeeAll.Category(category) },
+                    )
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        items(categoryItems(category).take(CATEGORY_ROW)) { BrowseTile(it.item, it.source) }
+                    }
+                }
             }
         }
     }
 
     Box(Modifier.fillMaxSize().background(MillenniumTheme.colors.background)) {
-        val all = seeAll
+        val page = seeAll
+        val featured = stringResource(Res.string.spottyfly_featured)
         when {
-            all != null -> SeeAllPage(all, played, offers, ::categoryItems, top) { seeAll = null }
+            page != null -> SeeAllPage(
+                page, played, offers, ::categoryItems, { section -> feedsOf(section).filter { it.on } }, top,
+                onOpen = { seeAll = it },
+                onHide = { row ->
+                    val key = rowKey(row.source, row.title, row.featured)
+                    hold(if (row.featured) featured else row.title) {
+                        store.tickRow(key, listOf(if (row.featured) "featured" else row.title), false)
+                    }
+                },
+            ) { seeAll = (page as? SeeAll.Row)?.back }
             editing -> HomeEditor(
                 sections = homeSections(layout),
                 layout = layout,
@@ -225,9 +250,20 @@ internal fun SpottyFlyHome() {
                 has = ::has,
                 empty = { section -> emptyReason(section, online, categories[name(section).lowercase()], suggestions) },
                 content = { Section(it) },
-                below = { section ->
-                    if (section == HOME_SUGGESTIONS) HiddenRows(rows.size - EDITED_ROWS, layout.hiddenRows) { store.showRow(it, true) }
+                rows = { section ->
+                    if (takesRows(section)) feedsOf(section).map {
+                        EditedRow(it.key, it.source, feedName(it, featured), it.usual, it.on)
+                    } else null
                 },
+                marks = ::marks,
+                onTick = { row, on ->
+                    val titles = feeds.firstOrNull { it.key == row.key }?.rows.orEmpty()
+                        .map { if (it.featured) "featured" else it.title }
+                    store.tickRow(row.key, titles, on)
+                },
+                onMove = { row, to -> store.moveRow(row.key, to, row.usual) },
+                onRemove = store::removeSection,
+                onNewSection = { naming = true },
                 onShown = store::show,
                 onArranged = store::arrange,
                 onAdd = { adding = true },
@@ -267,19 +303,20 @@ internal fun SpottyFlyHome() {
                             navigation.navigateTo(Routes.Library)
                         }
                     }
-                    homeSections(layout).filter { it !in layout.hidden }.forEach { section ->
-                        if (section != HOME_SUGGESTIONS) {
-                            if (has(section)) item(key = section) { Section(section) }
-                        } else if (online) {
-                            if (rows.isNotEmpty()) item(key = section) { Section(section) }
-                            if (suggestions.loading) item(key = "loading") { PlaceholderRow() }
-                            // No service, signed out, or nothing to be had: said plainly, with what to do.
-                            else if (suggestions.rows?.isEmpty() == true && (service == null || suggestions.error != null)) {
-                                item(key = "error") {
-                                    SpottyFlyError(suggestions.error.orEmpty(), { sources.load(force = true) })
-                                }
-                            }
+                    var waiting = online && suggesting && suggestions.loading && rows.isEmpty()
+                    homeSections(layout).filter { shows(layout, it) }.forEach { section ->
+                        // Where the services' rows will appear.
+                        if (waiting && section in HOME_GROUPS) {
+                            item(key = "loading") { PlaceholderRow() }
+                            waiting = false
                         }
+                        if (has(section)) item(key = section) { Section(section) }
+                    }
+                    // No service, signed out, or nothing to be had: said plainly, with what to do.
+                    if (online && suggesting && !suggestions.loading && suggestions.rows?.isEmpty() == true &&
+                        (service == null || suggestions.error != null)
+                    ) item(key = "error") {
+                        SpottyFlyError(suggestions.error.orEmpty(), { sources.load(force = true) })
                     }
                 }
             }
@@ -301,22 +338,93 @@ internal fun SpottyFlyHome() {
         }
     }
     if (adding) AddCategory(layout.categories, sources, online, store::toggleCategory) { adding = false }
+    if (naming) NewSection(store::addSection) { naming = false }
 }
 
-private val HomeRow.rowKey: String get() = if (featured) "featured" else title
+/** A row's name in Edit Home; several that differ only in how they end go by their start. */
+private fun feedName(feed: HomeFeed, featured: String): String {
+    val row = feed.rows.first()
+    return when {
+        row.featured -> featured
+        feed.rows.distinctBy { it.title }.size == 1 -> row.title
+        else -> row.title.take(feed.key.substringAfter('|').removeSuffix(" *").length) + " …"
+    }
+}
+
+@Composable
+private fun NewSection(onAdd: (String) -> Boolean, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var taken by remember { mutableStateOf(false) }
+    SpottyFlySheet(stringResource(Res.string.spottyfly_home_new_section), onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SpottyFlyEntry(
+                stringResource(Res.string.spottyfly_home_section_name), name, { name = it; taken = false },
+                help = stringResource(if (taken) Res.string.spottyfly_home_section_taken else Res.string.spottyfly_home_section_help),
+            )
+            SpottyFlyAction(
+                stringResource(Res.string.spottyfly_home_add_section), SpottyFlyIcons.Add, Modifier.padding(horizontal = 16.dp),
+            ) {
+                if (name.isBlank()) return@SpottyFlyAction
+                if (onAdd(name)) onDismiss() else taken = true
+            }
+        }
+    }
+}
+
+/** A few of a section's things, small: enough to judge it by while editing. */
+@Composable
+private fun Preview(entries: List<Entry>) {
+    LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(entries) { entry ->
+            val colors = MillenniumTheme.colors
+            val (image, title) = when (entry) {
+                is Entry.Mix -> null to entry.offer.title
+                is Entry.Thing -> pictureAndName(entry.thing.item)
+            }
+            val source = when (entry) {
+                is Entry.Mix -> entry.offer.source
+                is Entry.Thing -> entry.thing.source
+            }
+            Column(Modifier.width(86.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (entry is Entry.Mix) Box(
+                    Modifier.size(86.dp).clip(RoundedCornerShape(4.dp))
+                        .background(Brush.linearGradient(listOf(colors.accent.copy(alpha = 0.75f), colors.raised))),
+                ) else Cover(image, Modifier.size(86.dp), RoundedCornerShape(4.dp))
+                Row {
+                    SpottyFlySourceBadge(source, Modifier.padding(top = 1.dp, end = 3.dp), 12.dp)
+                    Words(title, 11)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun pictureAndName(item: MetadataBrowseItem): Pair<String?, String> = when (item) {
+    is MetadataBrowseItem.Album -> item.data.thumbnails.firstOrNull()?.url to item.data.title
+    is MetadataBrowseItem.Playlist -> item.data.thumbnails.firstOrNull()?.url to item.data.title
+    is MetadataBrowseItem.Artist -> item.data.thumbnails.firstOrNull()?.url to item.data.name
+    is MetadataBrowseItem.Track -> item.data.art() to item.data.title
+    is MetadataBrowseItem.User -> item.data.thumbnails.firstOrNull()?.url to (item.data.displayName ?: item.data.username)
+}
 
 @Composable
 private fun sectionName(section: String): String = when (section) {
+    HOME_FEATURED -> stringResource(Res.string.spottyfly_featured)
+    HOME_NEW -> stringResource(Res.string.spottyfly_home_new)
+    HOME_CHARTS -> stringResource(Res.string.spottyfly_home_charts)
+    HOME_MOODS -> stringResource(Res.string.spottyfly_home_moods)
+    HOME_RADIO -> stringResource(Res.string.spottyfly_home_radio)
+    HOME_OTHER -> stringResource(Res.string.spottyfly_home_other)
     HOME_TILES -> stringResource(Res.string.spottyfly_home_tiles)
     HOME_RECENTS -> stringResource(Res.string.spottyfly_recently_played)
     HOME_FOR_YOU -> stringResource(Res.string.spottyfly_for_you)
-    HOME_SUGGESTIONS -> stringResource(Res.string.spottyfly_home_suggestions)
-    else -> categoryOf(section).orEmpty()
+    else -> ownName(section) ?: categoryOf(section).orEmpty()
 }
 
 @Composable
 private fun emptyReason(section: String, online: Boolean, category: HomeRows?, suggestions: HomeRows): String {
-    val loading = if (section == HOME_SUGGESTIONS) suggestions.loading else category?.loading == true
+    val loading = if (takesRows(section)) suggestions.loading else category?.loading == true
     return stringResource(
         when {
             section == HOME_TILES -> Res.string.spottyfly_home_empty_tiles
@@ -324,24 +432,10 @@ private fun emptyReason(section: String, online: Boolean, category: HomeRows?, s
             section == HOME_FOR_YOU -> Res.string.spottyfly_home_empty_for_you
             !online -> Res.string.spottyfly_needs_connection
             loading -> Res.string.spottyfly_home_looking
-            section == HOME_SUGGESTIONS -> Res.string.spottyfly_home_empty_suggestions
+            ownName(section) != null -> Res.string.spottyfly_home_empty_own
             else -> Res.string.spottyfly_home_empty_category
         }
     )
-}
-
-/** What Home hides of the services' rows, and how to get one back. */
-@Composable
-private fun HiddenRows(more: Int, hidden: Set<String>, onShow: (String) -> Unit) {
-    val featured = stringResource(Res.string.spottyfly_featured)
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (more > 0) Words(pluralStringResource(Res.plurals.spottyfly_home_more_rows, more, more), 12, color = MillenniumTheme.colors.muted)
-        hidden.forEach { row ->
-            SpottyFlyAction(
-                stringResource(Res.string.spottyfly_home_show_again, if (row == "featured") featured else row), SpottyFlyIcons.Add,
-            ) { onShow(row) }
-        }
-    }
 }
 
 @Composable
@@ -541,15 +635,15 @@ private fun offers(forYou: SpottyFlyForYou, online: Boolean, pulls: Int): List<O
     val offers = mutableListOf<Offer>()
     if (playable.isNotEmpty()) {
         val title = stringResource(Res.string.spottyfly_mix_not_heard)
-        offers += Offer(NOT_HEARD, title, line(NOT_HEARD, playable.size)) { forYou.play(NOT_HEARD, title) { playable } }
+        offers += Offer(NOT_HEARD, title, line(NOT_HEARD, playable.size), OWN_SOURCE_ID) { forYou.play(NOT_HEARD, title) { playable } }
     }
     if (online && service != null) artists.forEach { seed ->
         val id = "like:${seed.artist}"
         val title = stringResource(Res.string.spottyfly_mix_more_like, seed.artist)
-        offers += Offer(id, title, line(id, 0)) { forYou.play(id, title) { suggestions.like(seed.songs, 25) } }
+        offers += Offer(id, title, line(id, 0), OWN_SOURCE_ID) { forYou.play(id, title) { suggestions.like(seed.songs, 25) } }
     }
     if (online && state.saved.listener != null) state.saved.mixes.forEach { mix ->
-        offers += Offer(mix.name, mix.name, line(mix.name, mix.songs.size)) { forYou.play(mix) }
+        offers += Offer(mix.name, mix.name, line(mix.name, mix.songs.size), BRAINZ_ID) { forYou.play(mix) }
     }
     return offers
 }
@@ -566,7 +660,10 @@ private fun MixTile(offer: Offer) {
         ) {
             Words(offer.title, 20, weight = FontWeight.ExtraBold, lines = 3)
         }
-        Words(offer.line, 12, color = colors.muted, lines = 2)
+        Row {
+            SpottyFlySourceBadge(offer.source, Modifier.padding(top = 2.dp, end = 4.dp), 12.dp)
+            Words(offer.line, 12, color = colors.muted, lines = 2)
+        }
     }
 }
 
@@ -645,12 +742,16 @@ private fun SeeAllPage(
     what: SeeAll,
     played: List<Played>,
     offers: List<Offer>,
-    category: (String) -> List<MetadataBrowseItem>,
+    category: (String) -> List<HomeItem>,
+    feeds: (String) -> List<HomeFeed>,
     top: androidx.compose.ui.unit.Dp,
+    onOpen: (SeeAll) -> Unit,
+    onHide: (HomeRow) -> Unit,
     onBack: () -> Unit,
 ) {
     val sources: SpottyFlyHomeSources = koinInject()
     // A service's row can have more behind it, a page at a time.
+    val featured = stringResource(Res.string.spottyfly_featured)
     var more by remember(what) { mutableStateOf<List<MetadataBrowseItem>?>(null) }
     var next by remember(what) { mutableStateOf<PaginationStrategy?>(null) }
     var asked by remember(what) { mutableStateOf(0) }
@@ -665,18 +766,18 @@ private fun SeeAllPage(
     }
     val title = when (what) {
         SeeAll.Recents -> stringResource(Res.string.spottyfly_recently_played)
-        SeeAll.Mixes -> stringResource(Res.string.spottyfly_for_you)
+        is SeeAll.Group -> sectionName(what.section)
         is SeeAll.Category -> what.name
         is SeeAll.Row -> if (what.row.featured) stringResource(Res.string.spottyfly_featured) else what.row.title
     }
     val count = when (what) {
         SeeAll.Recents -> played.size
-        SeeAll.Mixes -> offers.size
+        is SeeAll.Group -> if (what.section == HOME_FOR_YOU) offers.size else 0
         else -> 0
     }
     val items = when (what) {
         is SeeAll.Category -> category(what.name)
-        is SeeAll.Row -> more ?: what.row.items
+        is SeeAll.Row -> (more ?: what.row.items).map { HomeItem(what.row.source, it) }
         else -> emptyList()
     }
     LazyColumn(
@@ -692,12 +793,19 @@ private fun SeeAllPage(
                     Box(Modifier.width(148.dp)) {
                         if (at < total) when (what) {
                             SeeAll.Recents -> PlayedTile(played[at], 148)
-                            SeeAll.Mixes -> MixTile(offers[at])
-                            else -> BrowseTile(items[at])
+                            is SeeAll.Group -> MixTile(offers[at])
+                            else -> BrowseTile(items[at].item, items[at].source)
                         }
                     }
                 }
             }
+        }
+        // Each of the section's rows under its own name, so that it is clear where things came from.
+        if (what is SeeAll.Group) items(feeds(what.section).flatMap { it.rows }) { row ->
+            Shelf(
+                if (row.featured) featured else row.title, row.items, row.source,
+                onHold = { onHide(row) }, onSeeAll = { onOpen(SeeAll.Row(row, what)) },
+            )
         }
         if (what is SeeAll.Row) {
             if (asking) item(key = "asking") { PlaceholderRow() }
@@ -738,7 +846,14 @@ internal fun LikedCover(modifier: Modifier = Modifier, corner: Int = 4) {
 /** A row's title: its source's mark where it has one, and "See all". Held, it offers to hide or move the row. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun ShelfTitle(title: String, source: String = "", onHold: (() -> Unit)? = null, onSeeAll: (() -> Unit)? = null) {
+internal fun ShelfTitle(
+    title: String,
+    source: String = "",
+    onHold: (() -> Unit)? = null,
+    onSeeAll: (() -> Unit)? = null,
+    /** The services feeding a combined section, shown after its name. */
+    marks: List<String> = emptyList(),
+) {
     Row(
         Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = onHold, indication = null, interactionSource = null)
             .padding(horizontal = 16.dp),
@@ -746,6 +861,7 @@ internal fun ShelfTitle(title: String, source: String = "", onHold: (() -> Unit)
     ) {
         if (source.isNotEmpty()) SpottyFlySourceBadge(source, Modifier.padding(end = 6.dp), 16.dp)
         Words(title, 18, Modifier.weight(1f), FontWeight.ExtraBold)
+        marks.forEach { SpottyFlySourceBadge(it, Modifier.padding(start = 3.dp), 16.dp) }
         if (onSeeAll != null) Words(
             stringResource(Res.string.spottyfly_see_all), 13,
             Modifier.clickable(onClick = onSeeAll).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
@@ -769,14 +885,14 @@ internal fun Shelf(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            items(items) { item -> BrowseTile(item) }
+            items(items) { item -> BrowseTile(item, source) }
         }
     }
 }
 
 /** One thing from a service: opened, or for a song, played. */
 @Composable
-internal fun BrowseTile(item: MetadataBrowseItem) {
+internal fun BrowseTile(item: MetadataBrowseItem, from: String = "") {
     val navigation: NavigationCommands = koinInject()
     val queue: AudioPlayerQueue = koinInject()
     val scope = rememberCoroutineScope()
@@ -799,7 +915,8 @@ internal fun BrowseTile(item: MetadataBrowseItem) {
                     is MetadataBrowseItem.Track -> Tile(
                         item.data.art(), item.data.title,
                         item.data.artists.joinToString { it.name },
-                        source = songSource(item.data),
+                        // The service that sent it, where known; a song in a list is otherwise taken as the one browsed's.
+                        source = from.ifEmpty { songSource(item.data) },
                     ) {
                         scope.launch {
                             queue.load(

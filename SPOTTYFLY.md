@@ -53,7 +53,8 @@ Never keep two of the same thing, unless each does something the other can't.
   noted by `SpottyFlyOfflineQueue` (`chosen`): a queue loaded some other way needs `SpottyFlyChoices.skipNext` when it
   isn't a choice. Things from a service other than the one browsed are opened on that service: hooks in
   `PlaylistRepository`, `AlbumRepository`, `ArtistRepository` and `spottyFlyListSource`. Their `HomeScreenViewModel` is no
-  longer what our Home shows. `AppShell` hides the now playing bar while Home is edited.
+  longer what our Home shows. `AppShell` hides the now playing bar while Home is edited. The services' rows are sorted
+  into sections by their English names (`usualSection` in `SpottyFlyHomeLayout.kt`); a new name goes to "Other".
 - Radio, podcasts and audiobooks (Audiobookshelf). Audiobookshelf is set up on the Plugins page as
   `AUDIOBOOKSHELF_PLUGIN` (never in `BUILT_IN_PLUGINS`), listed under Audiobooks (`SpottyFlyShelfScreen.kt`).
 - Podcast directories and feeds added by address (`SpottyFlyPodcastSources.kt`, `SpottyFlyPodcastIndex.kt`). Hooks: `BuiltInPlugins`, `PluginCard`, `PluginScreen`. Hook: `DefaultAbilityPluginList`.
@@ -162,6 +163,6 @@ Never keep two of the same thing, unless each does something the other can't.
 - A release's page holds `spottyfly.apk` under that name: the updater looks for it there, without GitHub's API.
 - With Tailscale joined, HolyArrs is asked directly first, and over Tailscale only when that fails.
 - Plugins load: their definitions (`plugin_interfaces`) stay the same as Spotube's.
-- Home's sections, their order and what was played are kept over an update and a backup.
+- Home's sections, their order, the rows moved or unticked and what was played are kept over an update and a backup.
 - A plugin is only called inside `PluginService.use`, with no change of thread inside it (`withScope` goes outside).
   The other way about is a native crash.

@@ -140,19 +140,27 @@ sources and plugins as little as possible, and look the same as they are switche
 - Editing Home is where every section is switched on or off and put in order, and categories added. Holding a section's title offers Hide and Move. Categories are added to Home only there, no longer from Search.
 - Every row has "See all".
 - To look at after Home: Search, which leaves out playlists, audiobooks and radio.
-- "Featured" and the services' own rows are one block, "Suggestions from your services", at the foot: every source
-  that is on gives a row in turn, with its logo. One switch in Edit Home, on to start with; single rows can be hidden.
-  It replaces the "only my mixes" switch. Video rows are left out. More rows are fetched on reaching the foot only when
-  the block is the last thing shown, so that whatever is below it can be reached.
+- The services' rows are combined into sections, agreed after build 98 showed about 36 of them: "For you" (their
+  mixes, with those above), "Featured", "New", "Charts and trending", "Moods and occasions", "Radio and similar" and
+  "Other" (off to start). Which section a row starts in goes by its name; rows Home has its own of (recently played,
+  jump back in, forgotten favourites) and video rows are left out. A section takes a thing from each of its rows in
+  turn, without repeats, shows the marks of the services feeding it, and "See all" lists each row under its own name.
+  It replaces the single "Suggestions from your services" block and the "only my mixes" switch.
+- In Edit Home a section shows a small preview and "N rows feed this / Change", which lists its rows to tick. A row is
+  dragged into any other such section, and the listener can add sections of their own ("New section"). A move or an
+  untick is remembered by service and name (by the unchanging start of names like "More like …"). Mock-up:
+  home-groups.png.
+- A song on Home carries the mark of the service that sent it.
 - Editing happens on Home itself: "Edit" top right, opposite the picture, becomes "Done". Sections keep their real
-  content, so the listener can judge them, under a bar with a drag handle, a switch and "Shown" or "Hidden"; a hidden
-  one is greyed with a dashed border. The now playing bar is out of the way. Mock-up: home-edit.png, style 2a.
+  content (the services' ones as a small preview), so the listener can judge them, under a bar with a drag handle, any
+  source marks and a switch; a hidden one says "Hidden" and is
+  greyed with a dashed border. The now playing bar is out of the way. Mock-up: home-edit.png, style 2a.
 - While editing, hidden sections show their real content too (fetched only then), and a section with nothing to show
   still appears, with a line saying why.
 - Dragging towards the top or bottom scrolls the page: slowly at first, faster only nearer the edge, with a modest
   top speed.
 - Offline the layout stays the same: tiles and Recently played grey out what isn't downloaded, "For you" offers only
-  what downloads can fill, and categories and Suggestions are hidden.
+  what downloads can fill, and categories and the services' sections are hidden.
 
 ## Services, sign-ins and keys
 

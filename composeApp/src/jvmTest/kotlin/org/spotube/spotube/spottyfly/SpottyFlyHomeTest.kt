@@ -16,29 +16,89 @@ class SpottyFlyHomeTest {
     private val dir = kotlin.io.path.createTempDirectory("home").toString().toPath()
     private val day = 1.days.inWholeMilliseconds
 
+    private val usual = listOf(HOME_TILES, HOME_RECENTS, HOME_FOR_YOU) + HOME_GROUPS
+
     @Test
     fun sectionsKeepTheListenersOrderAndNewOnesGoBesideTheirNeighbour() {
-        assertEquals(listOf(HOME_TILES, HOME_RECENTS, HOME_FOR_YOU, HOME_SUGGESTIONS), homeSections(HomeLayout()))
-        val arranged = HomeLayout(order = listOf(HOME_SUGGESTIONS, HOME_TILES, HOME_RECENTS, HOME_FOR_YOU), categories = listOf("Jazz"))
-        assertEquals(
-            listOf("cat:Jazz", HOME_SUGGESTIONS, HOME_TILES, HOME_RECENTS, HOME_FOR_YOU), homeSections(arranged),
-        )
+        assertEquals(usual, homeSections(HomeLayout()))
+        val arranged = HomeLayout(order = usual.reversed(), categories = listOf("Jazz"), own = listOf("Mine"))
+        val sections = homeSections(arranged)
+        assertEquals(usual.reversed(), sections.filter { it in usual })
+        assertTrue(sections.containsAll(listOf("cat:Jazz", "own:Mine")))
         // A category that was taken off leaves no trace.
-        assertEquals(4, homeSections(HomeLayout(order = listOf("cat:Gone", HOME_TILES))).size)
+        assertEquals(usual.size, homeSections(HomeLayout(order = listOf("cat:Gone", HOME_TILES))).size)
+    }
+
+    @Test
+    fun theOneBlockOfSuggestionsBecomesTheGroupsWhereItWas() {
+        val old = HomeLayout(
+            order = listOf(HOME_SUGGESTIONS, HOME_TILES, HOME_RECENTS, HOME_FOR_YOU), hidden = setOf(HOME_SUGGESTIONS),
+        )
+        val now = upgraded(old)
+        assertEquals(HOME_GROUPS + listOf(HOME_TILES, HOME_RECENTS, HOME_FOR_YOU), homeSections(now))
+        assertEquals(HOME_GROUPS.toSet(), now.hidden)
+    }
+
+    @Test
+    fun rowsAreSortedIntoSectionsByName() {
+        fun section(title: String) = usualSection(title)
+        listOf("Made For abc123", "Your top mixes", "Mixed for you", "Song mixes", "Your daily discover",
+            "Soundtrack your Thursday").forEach { assertEquals(HOME_FOR_YOU, section(it), it) }
+        listOf("Featured playlists for you", "Albums for you", "Curated by SoundCloud", "From the community")
+            .forEach { assertEquals(HOME_FEATURED, section(it), it) }
+        listOf("New releases", "New & Hot", "Artists to watch out for").forEach { assertEquals(HOME_NEW, section(it), it) }
+        listOf("Charts", "Top 50", "Trending by genre", "Trending songs for you", "Popular artists")
+            .forEach { assertEquals(HOME_CHARTS, section(it), it) }
+        listOf("Moods", "Music for any mood", "New Year's Eve", "NYE Party Essentials", "Pop")
+            .forEach { assertEquals(HOME_MOODS, section(it), it) }
+        listOf("Popular radio", "Recommended Stations", "More like Someone").forEach { assertEquals(HOME_RADIO, section(it), it) }
+        listOf("Long listens", "Live performances", "Covers and remixes", "Exclusive Voice Notes", "A Singer")
+            .forEach { assertEquals(HOME_OTHER, section(it), it) }
+        listOf("Recently played", "Jump back in", "Forgotten favorites").forEach { assertNull(section(it), it) }
+        assertEquals(HOME_FEATURED, usualSection("", featured = true))
+    }
+
+    @Test
+    fun aRowStaysWhereItWasPutThoughItsNameChanges() {
+        val store = SpottyFlyHomeStore(dir)
+        assertTrue(store.addSection("Mine"))
+        assertTrue(!store.addSection("mine "))
+        val key = rowKey("a", "More like One")
+        store.moveRow(key, ownSection("Mine"), HOME_RADIO)
+        store.tickRow(rowKey("a", "Charts"), listOf("Charts"), false)
+        val layout = SpottyFlyHomeStore(dir).layout.value
+        assertEquals("own:Mine", sectionOfRow(layout, "a", "More like Two"))
+        // Another service's row of the same name is its own.
+        assertEquals(HOME_RADIO, sectionOfRow(layout, "b", "More like Two"))
+        assertTrue(!rowOn(layout, "a", "Charts") && rowOn(layout, "b", "Charts"))
+        store.removeSection("Mine")
+        assertEquals(HOME_RADIO, sectionOfRow(store.layout.value, "a", "More like Two"))
+    }
+
+    @Test
+    fun otherIsOffUntilAskedFor() {
+        val store = SpottyFlyHomeStore(dir)
+        assertTrue(!shows(store.layout.value, HOME_OTHER))
+        store.show(HOME_OTHER, true)
+        assertTrue(shows(store.layout.value, HOME_OTHER))
+        store.show(HOME_OTHER, false)
+        assertTrue(!shows(store.layout.value, HOME_OTHER))
     }
 
     @Test
     fun theLayoutIsSavedAndReadBack() {
         val files = okio.FileSystem.SYSTEM
-        val store = SpottyFlyHomeStore(dir, files) { HomeLayout(categories = listOf("Pop")) }
+        val store = SpottyFlyHomeStore(dir, files) { HomeLayout(categories = listOf("Pop"), hiddenRows = setOf("Charts")) }
         store.show(HOME_FOR_YOU, false)
         store.toggleCategory("Rock")
         store.toggleCategory("pop")
-        store.showRow("Charts", false)
-        val again = SpottyFlyHomeStore(dir, files)
-        assertEquals(listOf("Rock"), again.layout.value.categories)
-        assertEquals(setOf(HOME_FOR_YOU), again.layout.value.hidden)
-        assertEquals(setOf("Charts"), again.layout.value.hiddenRows)
+        val again = SpottyFlyHomeStore(dir, files).layout.value
+        assertEquals(listOf("Rock"), again.categories)
+        assertEquals(setOf(HOME_FOR_YOU), again.hidden)
+        // One hidden in build 98 stays off, until ticked.
+        assertTrue(!rowOn(again, "a", "Charts"))
+        store.tickRow(rowKey("a", "Charts"), listOf("Charts"), true)
+        assertTrue(rowOn(store.layout.value, "a", "Charts"))
     }
 
     @Test

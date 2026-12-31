@@ -62,11 +62,31 @@ private val MetadataBrowseItem.called: String
         is MetadataBrowseItem.User -> "u ${data.username}"
     }.lowercase()
 
-/** The same thing from two services is listed once. */
-internal fun combined(lists: List<List<MetadataBrowseItem>>): List<MetadataBrowseItem> =
-    inTurn(lists).distinctBy { it.called }
+/** A thing in a section, and the service that sent it. */
+internal data class HomeItem(val source: String, val item: MetadataBrowseItem)
+
+/** A thing or a row from each in turn; the same thing from two services is listed once. */
+internal fun combined(rows: List<List<HomeRow>>): List<HomeItem> =
+    inTurn(rows.map { found -> found.flatMap { row -> row.items.map { HomeItem(row.source, it) } } })
+        .distinctBy { it.item.called }
+
+/** The rows of one name from one service: what is ticked, and moved between sections. */
+internal data class HomeFeed(
+    val key: String, val source: String, val rows: List<HomeRow>, val section: String, val usual: String, val on: Boolean,
+)
+
+/** The services' rows as the listener has arranged them; those Home has its own of are left out. */
+internal fun homeFeeds(rows: List<HomeRow>, layout: HomeLayout): List<HomeFeed> =
+    rows.groupBy { rowKey(it.source, it.title, it.featured) }.mapNotNull { (key, same) ->
+        val row = same.first()
+        val section = sectionOfRow(layout, row.source, row.title, row.featured) ?: return@mapNotNull null
+        val usual = usualSection(row.title, row.featured) ?: return@mapNotNull null
+        HomeFeed(key, row.source, same, section, usual, rowOn(layout, row.source, row.title, row.featured))
+    }
 
 private const val PATIENCE_MS = 20_000L
+/** How many pages of a service's Home are read: enough for every section to be filled. */
+private const val PAGES = 6
 
 /**
  * Categories and suggested rows from every service that is on, a row or a thing from each in turn. A service
@@ -90,7 +110,6 @@ internal class SpottyFlyHomeSources(
 
     private val lock = Mutex()
     private var signature = ""
-    private val next = HashMap<String, Pair<String, PaginationStrategy>>()
 
     /**
      * The only way a plugin is called from here. The order matters: [call] changes thread, and the plugin may only
@@ -127,7 +146,14 @@ internal class SpottyFlyHomeSources(
 
     private fun remember(service: PluginService, items: List<MetadataBrowseItem>) {
         foreign?.note(
-            items.filterNot { it is MetadataBrowseItem.Track || it is MetadataBrowseItem.User }.map { it.browseId },
+            items.flatMap { item ->
+                when (item) {
+                    // A song is played, not opened, but its album and artists can be.
+                    is MetadataBrowseItem.Track -> listOfNotNull(item.data.album?.id) + item.data.artists.map { it.id }
+                    is MetadataBrowseItem.User -> emptyList()
+                    else -> listOf(item.browseId)
+                }
+            },
             service.pluginId,
         )
     }
@@ -145,7 +171,7 @@ internal class SpottyFlyHomeSources(
                 signature = now
                 if (force) _categories.value = emptyMap()
                 _suggestions.update { it.copy(loading = true, error = null) }
-                next.clear()
+                val next = HashMap<String, Pair<String, PaginationStrategy>>()
                 val (answers, failed) = each { service ->
                     inside(service) {
                         val featured = runCatchingNotCancelled { metadataBrowseAPI.featured() }.orEmpty()
@@ -159,31 +185,24 @@ internal class SpottyFlyHomeSources(
                 }
                 // Noted here, one at a time: each service answers on a thread of its own.
                 answers.forEach { (service, answer) -> answer.second?.let { next[service.pluginId] = it } }
-                val found = inTurn(answers.map { it.second.first })
+                var found = inTurn(answers.map { it.second.first })
+                // The first time, what there is shows at once; after that Home changes only when all is in.
+                val growing = _suggestions.value.rows.isNullOrEmpty()
+                if (growing) _suggestions.value = HomeRows(found, error = failed.takeIf { found.isEmpty() })
+                var pages = 1
+                while (next.isNotEmpty() && pages++ < PAGES) {
+                    val wanted = next.toMap()
+                    next.clear()
+                    val (more, _) = each { service ->
+                        val (genre, page) = wanted[service.pluginId] ?: return@each null
+                        val result = inside(service) { metadataBrowseAPI.list(genre, page) }
+                        rows(service, genre, result.items) to result.nextPagination?.let { genre to it }
+                    }
+                    more.forEach { (service, answer) -> answer?.second?.let { next[service.pluginId] = it } }
+                    found = found + inTurn(more.mapNotNull { it.second?.first })
+                    if (growing && found.isNotEmpty()) _suggestions.value = HomeRows(found)
+                }
                 _suggestions.value = HomeRows(found, error = failed.takeIf { found.isEmpty() })
-            }
-        }
-    }
-
-    /** The next page of each service that has one, when the foot of Home is reached. */
-    fun more() {
-        scope.launch {
-            if (lock.isLocked) return@launch
-            lock.withLock {
-                val wanted = next.toMap()
-                if (wanted.isEmpty()) return@withLock
-                val (answers, _) = each { service ->
-                    val (genre, page) = wanted[service.pluginId] ?: return@each null
-                    val result = inside(service) { metadataBrowseAPI.list(genre, page) }
-                    rows(service, genre, result.items) to result.nextPagination?.let { genre to it }
-                }
-                answers.forEach { (service, answer) ->
-                    if (answer == null) return@forEach
-                    val after = answer.second
-                    if (after == null) next.remove(service.pluginId) else next[service.pluginId] = after
-                }
-                val found = inTurn(answers.mapNotNull { it.second?.first })
-                if (found.isNotEmpty()) _suggestions.update { it.copy(rows = it.rows.orEmpty() + found) }
             }
         }
     }
