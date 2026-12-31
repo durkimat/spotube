@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
 import org.spotube.spotube.core.audioplayer.AudioPlayerInterface
 import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
+import org.spotube.spotube.core.audioplayer.LoopState
 import org.spotube.spotube.core.audioplayer.PlayerState
 import org.spotube.spotube.core.audioplayer.QueueEntry
 import org.spotube.spotube.core.server.ActiveProxyPort
@@ -63,6 +64,13 @@ internal class AppPhonePlayer(
 
     override suspend fun skip(forward: Boolean) = withContext(Dispatchers.Main) {
         if (forward) player.skipToNext() else player.skipToPrevious()
+    }
+
+    override fun repeatsCurrent(): Boolean = when (player.loopStateFlow.value) {
+        LoopState.ONE -> true
+        // Round a queue of one is the same song again, which the player wouldn't call a new one.
+        LoopState.ALL -> queue.queueFlow.value.size == 1
+        else -> false
     }
 
     override suspend fun returnTo(key: Any): Boolean = withContext(Dispatchers.Main) {

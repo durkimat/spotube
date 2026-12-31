@@ -49,6 +49,10 @@ private class Service(
     val press: (() -> Unit)? = open,
     /** For one with no plugin yet. */
     val mark: DrawableResource? = null,
+    /** Whether it is set up, for the light beside it. */
+    val on: Boolean = false,
+    /** Kinds of source it is, shown before the light's words. */
+    val kind: String = "",
 )
 
 /**
@@ -87,8 +91,6 @@ internal fun SpottyFlyServices(
     val books = stringResource(Res.string.spottyfly_audiobooks_title)
     val podcasts = stringResource(Res.string.spottyfly_broadcast_podcasts)
     val away = stringResource(Res.string.spottyfly_away_title)
-    val signedIn = stringResource(Res.string.spottyfly_rec_ready)
-    val signedOut = stringResource(Res.string.spottyfly_service_signed_out)
     val setUp = stringResource(Res.string.spottyfly_rec_set_up)
 
     fun kinds(plugin: PluginEntry) = listOfNotNull(
@@ -97,17 +99,15 @@ internal fun SpottyFlyServices(
         scrobbling.takeIf { PluginAbility.SCROBBLE in plugin.abilities },
     ).joinToString(", ")
 
-    fun line(vararg parts: String?) = parts.filterNot { it.isNullOrEmpty() }.joinToString(" · ")
-
     val ready = mutableListOf<Service>()
     val more = mutableListOf<Service>()
 
-    fun builtIn(plugin: PluginEntry, kind: String, on: Boolean, state: String?, about: String, open: () -> Unit) {
-        if (on) ready += Service(plugin.name, line(kind, state), plugin, open = open)
+    fun builtIn(plugin: PluginEntry, kind: String, on: Boolean, about: String, open: () -> Unit) {
+        if (on) ready += Service(plugin.name, "", plugin, open = open, on = true, kind = kind)
         else more += Service(plugin.name, about, plugin, open = open, button = setUp)
     }
 
-    builtIn(HOLYARRS_PLUGIN, music, holyArrs.ready, signedIn, stringResource(Res.string.spottyfly_rec_holyarrs), onHolyArrs)
+    builtIn(HOLYARRS_PLUGIN, music, holyArrs.ready, stringResource(Res.string.spottyfly_rec_holyarrs), onHolyArrs)
 
     installed.forEach { item ->
         val recommended = RECOMMENDED.firstOrNull { it.isThis(item.plugin) }
@@ -115,7 +115,7 @@ internal fun SpottyFlyServices(
         if (item.authState.requiresAuth && !item.authState.isLoggedIn) {
             more += Service(
                 item.plugin.name,
-                recommended?.let { stringResource(it.about) } ?: line(kinds(item.plugin), signedOut),
+                recommended?.let { stringResource(it.about) } ?: kinds(item.plugin),
                 item.plugin, item.logoPath, open, button = setUp,
                 press = {
                     // Picking ListenBrainz means wanting plays recorded there, whatever had the job.
@@ -124,20 +124,32 @@ internal fun SpottyFlyServices(
                 },
             )
         } else {
-            val state = signedIn.takeIf { item.authState.isLoggedIn }
-            ready += Service(item.plugin.name, line(kinds(item.plugin), state), item.plugin, item.logoPath, open)
+            ready += Service(
+                item.plugin.name, "", item.plugin, item.logoPath, open, on = true, kind = kinds(item.plugin),
+            )
         }
     }
 
-    builtIn(AUDIOBOOKSHELF_PLUGIN, books, shelf.signedIn, signedIn, stringResource(Res.string.spottyfly_rec_shelf), onShelf)
-    ready += Service(APPLE_PODCASTS_PLUGIN.name, podcasts, APPLE_PODCASTS_PLUGIN, open = { onPodcasts(APPLE_PODCASTS_PLUGIN) })
-    builtIn(PODCAST_INDEX_PLUGIN, podcasts, index.ready, null, stringResource(Res.string.spottyfly_rec_podcast_index)) {
+    builtIn(AUDIOBOOKSHELF_PLUGIN, books, shelf.signedIn, stringResource(Res.string.spottyfly_rec_shelf), onShelf)
+    ready += Service(
+        APPLE_PODCASTS_PLUGIN.name, "", APPLE_PODCASTS_PLUGIN, open = { onPodcasts(APPLE_PODCASTS_PLUGIN) },
+        on = true, kind = podcasts,
+    )
+    builtIn(PODCAST_INDEX_PLUGIN, podcasts, index.ready, stringResource(Res.string.spottyfly_rec_podcast_index)) {
         onPodcasts(PODCAST_INDEX_PLUGIN)
     }
     if (tailnet.offered) {
-        builtIn(TAILSCALE_PLUGIN, away, joined, stringResource(Res.string.spottyfly_away_joined),
-            stringResource(Res.string.spottyfly_rec_tailscale), onTailscale)
+        builtIn(TAILSCALE_PLUGIN, away, joined, stringResource(Res.string.spottyfly_rec_tailscale), onTailscale)
     }
+
+    // A small test of whatever is set up and hasn't been heard from lately, so the lights are true.
+    val checks: SpottyFlyChecks = koinInject()
+    val health: SpottyFlyHealth = koinInject()
+    val tested = ready.mapNotNull { it.plugin?.id }
+    LaunchedEffect(tested) { checks.test(tested) }
+    // A sign-in that has gone takes what was seen with it, so a new one starts afresh.
+    val gone = more.mapNotNull { it.plugin?.id }
+    LaunchedEffect(gone) { gone.forEach(health::forget) }
 
     RECOMMENDED.filter { entry -> installed.none { entry.isThis(it.plugin) } }.forEach { entry ->
         val press = {
@@ -174,6 +186,7 @@ internal fun SpottyFlyServices(
             stringResource(Res.string.spottyfly_assistant_speakers),
             stringResource(Res.string.spottyfly_assistant_speakers_help),
             plugin = null, mark = Res.drawable.plugin_logo_music_assistant, open = onSpeakers,
+            on = speakers.first.isNotBlank(),
         )
         if (speakers.first.isNotBlank()) ready += row else more += row
     }
@@ -217,7 +230,12 @@ private fun Services(title: String, services: List<Service>) {
                 }
                 Column(Modifier.weight(1f)) {
                     Text(service.name, style = AppTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text(service.about, style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurfaceVariant)
+                    if (service.about.isNotEmpty()) Text(
+                        service.about, style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurfaceVariant,
+                    )
+                    SpottyFlyStatusLine(
+                        spottyFlySourceState(service.plugin?.id.orEmpty(), service.on), service.kind,
+                    )
                 }
                 if (service.button != null) MillenniumButton(
                     onClick = { service.press?.invoke() },

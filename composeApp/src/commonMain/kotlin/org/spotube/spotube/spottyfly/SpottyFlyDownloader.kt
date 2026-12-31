@@ -167,6 +167,8 @@ class SpottyFlyDownloader(
     private val checked = HashSet<String>()
     private val requested = HashMap<String, Long>()
     private var refreshedAt = 0L
+    /** Rounds of checking lists, one after another, in which one couldn't be read. */
+    private var failedRounds = 0
 
     /** Called before [start], once, when favourites first become the phone's own. */
     fun likedSongsBecomeAccountLikes() {
@@ -451,6 +453,7 @@ class SpottyFlyDownloader(
         if (!now && refreshedAt != 0L && now() - refreshedAt < REFRESH_MILLIS) return 0
         refreshedAt = now()
         var found = 0
+        var failed = false
         for (marked in _lists.value) {
             val tracks = try {
                 ports.fetch(marked.list)
@@ -458,11 +461,19 @@ class SpottyFlyDownloader(
                 throw e
             } catch (e: Exception) {
                 Logger.withTag("SpottyFly").d(e) { "Couldn't check a list for new songs" }
-                // Often just a plugin still starting, so try again soon.
-                refreshedAt = now() - REFRESH_MILLIS + FIRST_RETRY_MILLIS
+                failed = true
                 continue
             }
             found += lock.withLock { merge(marked.list, tracks) }
+        }
+        if (failed) {
+            // Often just a plugin still starting, so try again soon; but a list the service now in use
+            // can't read would otherwise be asked for over and over, so wait twice as long each time.
+            val wait = (FIRST_RETRY_MILLIS shl failedRounds.coerceAtMost(12)).coerceAtMost(REFRESH_MILLIS)
+            failedRounds++
+            refreshedAt = now() - REFRESH_MILLIS + wait
+        } else {
+            failedRounds = 0
         }
         found
     }

@@ -34,7 +34,10 @@ class SpottyFlyVolumeKeys(private val context: Context, private val speakers: Sp
     /** The newest level asked for; only that one is worth sending. */
     private val wanted = MutableStateFlow<Int?>(null)
 
+    private val notification = SpottyFlyCastNotification(context, speakers, ::newProvider)
+
     fun start() {
+        notification.start()
         scope.launch {
             speakers.state.collect { state ->
                 val speaker = state.activeSpeaker
@@ -60,20 +63,7 @@ class SpottyFlyVolumeKeys(private val context: Context, private val speakers: Sp
             it.currentVolume = nearest
             return
         }
-        val remote = object : VolumeProvider(VOLUME_CONTROL_ABSOLUTE, ladder.lastIndex, nearest) {
-            // A held button calls this over and over, so it climbs or falls rung by rung.
-            override fun onAdjustVolume(direction: Int) {
-                if (direction != 0) ask(currentVolume + direction.coerceIn(-1, 1))
-            }
-
-            override fun onSetVolumeTo(volume: Int) = ask(volume)
-
-            private fun ask(rung: Int) {
-                val to = rung.coerceIn(0, ladder.lastIndex)
-                currentVolume = to
-                wanted.value = ladder[to]
-            }
-        }
+        val remote = provider(nearest)
         provider = remote
         if (Build.VERSION.SDK_INT >= 30) route?.take()
         session = MediaSession(context, "SpottyFly speaker").apply {
@@ -95,6 +85,24 @@ class SpottyFlyVolumeKeys(private val context: Context, private val speakers: Sp
             )
             setPlaybackToRemote(remote)
             isActive = true
+        }
+    }
+
+    /** For the other session, which shows the song: the buttons may be sent to either. */
+    private fun newProvider(): VolumeProvider? = provider?.let { provider(it.currentVolume) }
+
+    private fun provider(rung: Int) = object : VolumeProvider(VOLUME_CONTROL_ABSOLUTE, ladder.lastIndex, rung) {
+        // A held button calls this over and over, so it climbs or falls rung by rung.
+        override fun onAdjustVolume(direction: Int) {
+            if (direction != 0) ask(currentVolume + direction.coerceIn(-1, 1))
+        }
+
+        override fun onSetVolumeTo(volume: Int) = ask(volume)
+
+        private fun ask(rung: Int) {
+            val to = rung.coerceIn(0, ladder.lastIndex)
+            currentVolume = to
+            wanted.value = ladder[to]
         }
     }
 

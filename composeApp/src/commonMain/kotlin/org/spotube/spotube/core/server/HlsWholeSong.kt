@@ -94,7 +94,10 @@ internal suspend fun fetchHlsSong(
         }.awaitAll()
     }
     val joined = Buffer().apply { parts.forEach { write(it) } }.readByteArray()
-    return HlsSong(joined, audioType(joined))
+    val type = audioType(joined)
+    // The header is the first piece's, and would give that piece's length for the whole song.
+    if (type == "audio/mp4") mendMp4Duration(joined)
+    return HlsSong(joined, type)
 }
 
 /** True for a playlist, which is never a song to be kept. */

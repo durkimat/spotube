@@ -264,6 +264,16 @@ val spottyFlyModule = module {
         )
     }
     single { SpottyFlyBackupServices(get()) }
+    single {
+        val network = get<NetworkMonitor>()
+        SpottyFlyHealth(online = { network.isOnline })
+    }
+    single {
+        SpottyFlyChecks(
+            get(), get(), get<HttpClientFactory>().default, CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            get(), get(), get(), get(), get(), get(),
+        )
+    }
     single(createdAtStart = true) {
         val network = get<NetworkMonitor>()
         SpottyFlyListens(
@@ -314,7 +324,12 @@ val spottyFlyModule = module {
         val network = get<NetworkMonitor>()
         val device = getOrNull<SpottyFlyDevice>()
         val holyArrs = get<SpottyFlyHolyArrs>()
+        val health = get<SpottyFlyHealth>()
         SpottyFlySources(
+            heard = { id, ok ->
+                if (ok) health.worked(id, HealthAspect.Playback)
+                else health.failed(id, HealthAspect.Playback, "A song couldn't be played")
+            },
             saved = { prefs.sources.value },
             backups = { prefs.backupSources.value },
             services = extras::get,

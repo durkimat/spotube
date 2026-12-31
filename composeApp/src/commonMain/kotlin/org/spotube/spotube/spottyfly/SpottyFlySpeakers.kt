@@ -66,6 +66,9 @@ interface SpottyFlyPhonePlayer {
     /** Moves the queue on, or back. */
     suspend fun skip(forward: Boolean) {}
 
+    /** True while the end of the current song should start the same one again. */
+    fun repeatsCurrent(): Boolean = false
+
     /** Makes the queued song known as [key] the current one again, without playing it here. */
     suspend fun returnTo(key: Any): Boolean = false
 }
@@ -88,6 +91,11 @@ class SpottyFlySpeakers(
 
     /** Set while casting to a DLNA or Google Cast player. Music Assistant speakers don't report it. */
     val remote: StateFlow<SpottyFlyRemotePlayback?> = direct?.playback ?: MutableStateFlow(null)
+
+    private val nowPlaying_ = MutableStateFlow<SpottyFlySong?>(null)
+
+    /** The song last sent to the speaker in use. */
+    val nowPlaying: StateFlow<SpottyFlySong?> = nowPlaying_.asStateFlow()
 
     fun launchPlayPause() { scope.launch { playPause() } }
     fun launchSeek(positionMs: Long) {
@@ -169,7 +177,7 @@ class SpottyFlySpeakers(
         state_.update {
             it.copy(active = speaker, problem = SpottyFlySpeakerProblem.None, missing = 0, castFailed = false)
         }
-        send(speaker, from)
+        send(speaker, from.takeIf { it > 0 })
         // Nothing got there, so don't keep taking the phone's songs away.
         if (state_.value.castFailed ||
             state_.value.problem !in listOf(SpottyFlySpeakerProblem.None, SpottyFlySpeakerProblem.NothingFound)
@@ -190,7 +198,8 @@ class SpottyFlySpeakers(
     private fun startFollowing(speaker: String) {
         follow = scope.launch {
             if (isDirect(speaker)) {
-                launch { direct!!.finished.collect { phone.skip(true) } }
+                // The phone's player doesn't see the song end, so repeating one is done here.
+                launch { direct!!.finished.collect { if (phone.repeatsCurrent()) send(speaker, from = 0) else phone.skip(true) } }
                 launch { direct!!.failed.collect { scope.launch { giveUp(speaker) } } }
             }
             followPhone(speaker)
@@ -321,16 +330,17 @@ class SpottyFlySpeakers(
     }
 
     /**
-     * Sends what is queued, the first song starting [from] milliseconds in. True if it couldn't be
+     * Sends what is queued, the first song starting [from] milliseconds in, or where it was left when
+     * [from] is null. True if it couldn't be
      * played and the queue has been put back to the song still playing.
      */
-    private suspend fun send(speaker: String, from: Long = 0): Boolean = sending.withLock {
+    private suspend fun send(speaker: String, from: Long? = null): Boolean = sending.withLock {
         var back = false
         rest?.cancel()
         var songs = phone.upcoming().take(MAX_SONGS)
         // A live station has no place to start from, and a song the phone hasn't loaded keeps its own.
         val first = songs.firstOrNull()
-        if (from > 0 && first != null && !first.live) songs = listOf(first.copy(startMs = from)) + songs.drop(1)
+        if (from != null && first != null && !first.live) songs = listOf(first.copy(startMs = from)) + songs.drop(1)
         if (songs.isEmpty()) return@withLock false
         val key = phone.current.first().first
         state_.update { it.copy(busy = true, missing = 0, castFailed = false) }
@@ -345,6 +355,7 @@ class SpottyFlySpeakers(
                 if (played) {
                     heard = key
                     returned = null
+                    nowPlaying_.value = songs.first()
                 } else if (direct!!.carriedOn) {
                     // The screen mustn't name a song while the one before it is what is heard.
                     val before = heard

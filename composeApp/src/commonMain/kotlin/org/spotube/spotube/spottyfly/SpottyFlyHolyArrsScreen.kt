@@ -42,6 +42,8 @@ internal fun SpottyFlyHolyArrsFields(holyArrs: SpottyFlyHolyArrs = koinInject())
     var testing by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<HolyCheck?>(null) }
     var help by remember { mutableStateOf(false) }
+    // Once set up, what is saved is shown; the boxes come back only to change it.
+    var editing by remember(account.ready) { mutableStateOf(!account.ready) }
     // Left empty, the key already saved is the one used.
     val usedKey = key.ifBlank { account.apiKey }
     val changed = key.isNotBlank() || server != account.server
@@ -53,7 +55,13 @@ internal fun SpottyFlyHolyArrsFields(holyArrs: SpottyFlyHolyArrs = koinInject())
     }
     if (said != null) PluginCallout(said, isWarning = result == HolyCheck.Refused || result == HolyCheck.CannotSave)
 
-    PluginPanel {
+    if (!editing) SpottyFlyConfigured(
+        listOf(
+            stringResource(Res.string.spottyfly_holyarrs_address) to account.server,
+            stringResource(Res.string.spottyfly_holyarrs_key) to stringResource(Res.string.spottyfly_status_saved),
+        ),
+    ) { editing = true }
+    if (editing) PluginPanel {
         SpottyFlyEntry(
             title = stringResource(Res.string.spottyfly_holyarrs_address),
             help = stringResource(Res.string.spottyfly_holyarrs_address_help),
@@ -88,6 +96,7 @@ internal fun SpottyFlyHolyArrsFields(holyArrs: SpottyFlyHolyArrs = koinInject())
                     try {
                         result = holyArrs.connect(server, usedKey)
                         if (result != HolyCheck.Refused) {
+                            if (result == HolyCheck.Ok) editing = false
                             key = ""
                             server = holyArrs.account.value.server
                         }

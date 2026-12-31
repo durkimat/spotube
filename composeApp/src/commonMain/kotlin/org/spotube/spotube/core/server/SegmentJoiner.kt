@@ -37,6 +37,7 @@ internal fun joinSegments(init: StoredPart?, segments: List<StoredPart>, output:
     return when {
         head.size == 8 && head.decodeToString(4, 8) == "ftyp" && init != null -> {
             joinMp4(init, segments, output)
+            mendMp4Duration(output)
             "audio/mp4"
         }
         head.size >= 4 && head.uint(0) == EBML && init != null -> {

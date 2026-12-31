@@ -25,6 +25,14 @@ Do this for every new or changed screen, menu, sheet or field, before saying it 
 3. Compare it with the nearest existing screen that does the same job.
 4. Say what was looked at and what wasn't.
 
+## Looking into a fault
+
+- **Run checks** (on the Logs screen) tries each music service, playback source and lyrics as they are set up, and
+  gives a text to share. It only reads. The owner chose real song and playlist names in it: counts alone say too
+  little. It is separate from the log, and leaves the phone only when shared. Errors in it are redacted like the log.
+- Playback sources the app doesn't know are named but not checked.
+- The log says when a library read starts and ends, with counts only. A playlist is read no further than 5,000 songs.
+
 ## Look and feel
 
 - **One visual language.** New UI follows what is already there: same menus, sheets, chips, bars and spacing. A
@@ -134,6 +142,25 @@ in `SpottyFlyPage.kt`, not from new ones.
   Tailscale rests while that works. The panel says which way it is.
 - One auth key can serve the family. It is used once and not kept, never built into the app, and an access token is
   refused. The phone's place on the network is not backed up, so a new phone types a key again.
+
+## Status lights
+
+- Every source on the Plugins page has a light and words for it, on its row under Services and at the top of its own
+  page. A new source isn't finished until it has both. Never the colour alone.
+- Green "Working": it has answered. Amber: partly working, or busy. Red: unusable (sign-in or key refused, or it
+  can't be reached). Grey "Not set up" or "Switched off". A hollow ring: set up and not heard from yet.
+- The words replace "Signed in": being signed in is not the same as working.
+- A source's page says what is wrong in plain words, what to do about it, when it was checked, and has "Test again".
+- It is judged from real use (library reads, songs played), Run checks, and a small read-only test of each set-up
+  source when the Plugins page is opened, at most once an hour. No polling in the background.
+- With no connection nothing is blamed: the last result stays.
+- The three colours are fixed. They don't follow the accent.
+
+## Setting-up pages
+
+- Once a source is set up, its page shows what is saved ("Saved" for a key or password, never the value), not the
+  boxes that took it. "Change" brings the boxes back; signing out or removing the key is also there.
+- Boxes are shown only when there is nothing saved, or after "Change".
 
 ## Plugins that come with the app
 
@@ -369,6 +396,11 @@ Podcast Index takes the listener's own key: its terms forbid one built into open
   needed, start at the best quality and step down quietly on errors.
 - Phone volume buttons control the speaker, with fine steps at low volume and a quiet start.
 - Lyrics work for every way of playing, including casting and local files.
+- Scrolled by hand, the lyrics go back to following three seconds after the finger is lifted and the list is still,
+  wherever it was left. A ticket advert that came with the words is taken out, and the foot of the lyrics names
+  where they came from.
+- While casting, the phone shows the song in a media notification with its picture and controls, so that the shade,
+  lock screen and a maker's dock have something to show.
 - Switching source while casting must not play on the phone in between.
 - Moving between the phone and a speaker, or from one speaker to another, carries on from the same place. Coming
   back to the phone, it goes on playing if the speaker was.

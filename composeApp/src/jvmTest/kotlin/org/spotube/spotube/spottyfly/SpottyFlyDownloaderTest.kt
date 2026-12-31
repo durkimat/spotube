@@ -50,7 +50,13 @@ class SpottyFlyDownloaderTest {
         override fun awaited() = coming
         var sources = "one"
         override fun sourcesSignature() = sources
-        override suspend fun fetch(list: SpottyFlyListId) = remote[list].orEmpty()
+        var unreadable = false
+        var fetches = 0
+        override suspend fun fetch(list: SpottyFlyListId): List<MetadataTrack> {
+            fetches++
+            if (unreadable) error("not this service's list")
+            return remote[list].orEmpty()
+        }
         var shown: Pair<Int, Int?>? = null
         override fun showWork(done: Int, total: Int?) { shown = done to total }
 
@@ -118,6 +124,16 @@ class SpottyFlyDownloaderTest {
         assertEquals(2, phone.asked.size)
         assertEquals(1, downloader.progress.value.getValue(first).done)
         assertEquals(emptySet(), downloader.awaited.value)
+    }
+
+    @Test
+    fun aListThatCantBeReadIsAskedForLessAndLessOften() = runBlocking {
+        val downloader = downloader()
+        phone.unreadable = true
+        downloader.turnOn(first, tracks.take(1))
+        // An hour, a second at a time.
+        repeat(3_600) { downloader.tick(); time += 1_000L }
+        assertEquals(8, phone.fetches)
     }
 
     /** Fails every round until the downloader stops asking. */

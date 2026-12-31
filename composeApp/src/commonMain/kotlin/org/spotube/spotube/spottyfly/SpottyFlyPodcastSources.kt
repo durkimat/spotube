@@ -193,6 +193,7 @@ internal fun SpottyFlyPodcastIndexFields(
     // Left empty, what is already saved is used.
     val usedKey = key.ifBlank { account.key }
     val usedSecret = secret.ifBlank { account.secret }
+    var editing by remember(account.ready) { mutableStateOf(!account.ready) }
     val changed = key.isNotBlank() || secret.isNotBlank()
 
     result?.let {
@@ -215,13 +216,19 @@ internal fun SpottyFlyPodcastIndexFields(
             color = AppTheme.colors.onSurfaceVariant,
         )
     }
-    MillenniumButton(
+    if (!editing) SpottyFlyConfigured(
+        listOf(
+            stringResource(Res.string.spottyfly_podcasts_key) to stringResource(Res.string.spottyfly_status_saved),
+            stringResource(Res.string.spottyfly_podcasts_secret) to stringResource(Res.string.spottyfly_status_saved),
+        ),
+    ) { editing = true }
+    if (editing) MillenniumButton(
         onClick = { openUrlInBrowser(PODCAST_INDEX_SIGN_UP) },
         style = MillenniumButtonStyle.Secondary,
         modifier = Modifier.fillMaxWidth(),
     ) { Text(stringResource(Res.string.spottyfly_podcasts_key_get)) }
 
-    PluginPanel {
+    if (editing) PluginPanel {
         SpottyFlyEntry(
             title = stringResource(Res.string.spottyfly_podcasts_key),
             help = stringResource(
@@ -263,6 +270,7 @@ internal fun SpottyFlyPodcastIndexFields(
                         val check = index.connect(usedKey, usedSecret)
                         result = check
                         if (check == IndexCheck.Ok) {
+                            editing = false
                             key = ""
                             secret = ""
                             broadcast.searchPodcastIndex(true)

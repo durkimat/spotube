@@ -626,6 +626,8 @@ class SpottyFlyCastTest {
         val at = MutableStateFlow(0)
         val phone = object : SpottyFlyPhonePlayer {
             var paused = 0
+            var repeats = false
+            override fun repeatsCurrent() = repeats
             override fun upcoming() = queue.drop(at.value)
             override val current = MutableStateFlow<Pair<Any?, Boolean>>("One" to false)
             override suspend fun pause() { paused++ }
@@ -663,6 +665,17 @@ class SpottyFlyCastTest {
         speakers.refresh()
         assertEquals("Two", speakers.state.value.activeSpeaker?.nowPlaying)
         assertFalse(speakers.state.value.castFailed)
+
+        // Repeating one: the same song is sent again, from its start, and the queue stays where it is.
+        phone.repeats = true
+        withTimeout(3_000) { while (speakers.remote.value?.playing != true) delay(10) }
+        renderer.now = SpottyFlyReceiverState.Finished
+        withTimeout(3_000) { while (renderer.loaded.size < 4) delay(10) }
+        speakers.refresh()
+        assertEquals("Two", speakers.state.value.activeSpeaker?.nowPlaying)
+        assertEquals("Two", phone.current.value.first)
+        assertEquals("Two", speakers.nowPlaying.value?.title)
+        phone.repeats = false
 
         // Stopped from the receiver's own remote: the phone's play button starts it again.
         withTimeout(3_000) { while (speakers.remote.value?.playing != true) delay(10) }

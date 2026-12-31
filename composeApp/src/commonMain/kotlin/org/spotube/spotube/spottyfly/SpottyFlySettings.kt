@@ -103,6 +103,16 @@ internal fun LazyListScope.spottyFlyPlaybackSection() {
 @Composable
 internal fun SpottyFlyAssistantFields(prefs: SpottyFlyPrefs = koinInject()) {
     val server by prefs.musicAssistant.collectAsState()
+    var editing by remember { mutableStateOf(server.first.isBlank() || server.second.isBlank()) }
+    if (!editing) {
+        SpottyFlyConfigured(
+            listOf(
+                stringResource(Res.string.spottyfly_assistant_address) to server.first,
+                stringResource(Res.string.spottyfly_assistant_token) to stringResource(Res.string.spottyfly_status_saved),
+            ),
+        ) { editing = true }
+        return
+    }
     Column {
         SpottyFlyEntry(
             title = stringResource(Res.string.spottyfly_assistant_address),
@@ -121,6 +131,11 @@ internal fun SpottyFlyAssistantFields(prefs: SpottyFlyPrefs = koinInject()) {
             onChange = { prefs.setMusicAssistant(prefs.musicAssistant.value.first, it) },
             secret = true,
         )
+        // Saved as it is typed, so this only puts the boxes away.
+        if (server.first.isNotBlank() && server.second.isNotBlank()) MillenniumButton(
+            onClick = { editing = false },
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+        ) { Text(stringResource(Res.string.spottyfly_status_done)) }
     }
 }
 

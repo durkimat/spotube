@@ -72,6 +72,8 @@ class SpottyFlySources(
     val offline: () -> Boolean = { false },
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    /** How a source did with a song, for its status light. */
+    private val heard: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     private val lock = kotlinx.atomicfu.locks.SynchronizedObject()
 
@@ -79,6 +81,8 @@ class SpottyFlySources(
     val tried = MutableStateFlow<Map<String, List<SpottyFlyTried>>>(emptyMap())
 
     fun note(trackId: String, pluginId: String, outcome: SpottyFlyOutcome) = tried.update { all ->
+        if (outcome == SpottyFlyOutcome.Failed) heard(pluginId, false)
+        if (outcome == SpottyFlyOutcome.Found || outcome == SpottyFlyOutcome.Nothing) heard(pluginId, true)
         val list = all[trackId].orEmpty()
         val now = if (list.any { it.pluginId == pluginId }) {
             list.map { if (it.pluginId == pluginId) SpottyFlyTried(pluginId, outcome) else it }

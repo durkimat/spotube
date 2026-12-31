@@ -326,7 +326,7 @@ internal class SpottyFlyBroadcast(
         return withContext(Dispatchers.Default) { parseAppleEpisodes(found) }
     }
 
-    private suspend fun appleShows(term: String): List<Show>? = ask("https://itunes.apple.com/search") {
+    suspend fun appleShows(term: String): List<Show>? = ask("https://itunes.apple.com/search") {
         parameter("media", "podcast")
         parameter("term", term)
         parameter("limit", "25")

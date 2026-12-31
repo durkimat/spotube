@@ -98,6 +98,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import org.jetbrains.compose.resources.stringResource
 import org.spotube.millennium.composables.MillenniumButton
 import org.spotube.millennium.theme.MillenniumTheme
@@ -128,7 +131,7 @@ private const val LIT_ALPHA = 0.85f
 private const val DIM_ALPHA = 0.5f
 private const val BG_LIT_ALPHA = 0.6f
 private const val BG_DIM_ALPHA = 0.3f
-private const val RESUME_AUTO_SCROLL_MS = 750L
+private const val RESUME_AUTO_SCROLL_MS = 3_000L
 /** A difference to the reported position beyond this is taken at once (seek, stall). */
 private const val CLOCK_SNAP_MS = 1_000.0
 /** Share of the remaining difference to the reported position made up each frame. */
@@ -198,12 +201,15 @@ fun LyricsView(
         derivedStateOf { listState.layoutInfo.visibleItemsInfo.any { it.index == currentFocus } }
     }
 
-    // Resume following once the user stopped scrolling and the current line is in view.
-    LaunchedEffect(lastUserScroll) {
-        if (lastUserScroll == 0L) return@LaunchedEffect
+    // Resume following a while after the user has let go and the list has come to rest, wherever it
+    // was left: a list that only resumed with the current line in view stopped following for good.
+    val dragged by listState.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(lastUserScroll, dragged) {
+        if (lastUserScroll == 0L || dragged || autoScroll) return@LaunchedEffect
+        snapshotFlow { listState.isScrollInProgress }.first { !it }
         delay(RESUME_AUTO_SCROLL_MS)
         userScrolling = false
-        if (focusVisible) autoScroll = true
+        autoScroll = true
     }
 
     BoxWithConstraints(modifier) {

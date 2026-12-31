@@ -57,6 +57,10 @@ internal class SpottyFlyTailnet(
 
     val offered get() = engine != null
 
+    /** Whether the last try at connecting came to nothing, for its status light. */
+    var failedLast = false
+        private set
+
     fun watch(then: () -> Unit) { engine?.watch(then) }
 
     private val _joined = MutableStateFlow(engine?.joined == true)
@@ -97,12 +101,13 @@ internal class SpottyFlyTailnet(
     suspend fun rest() = changing.withLock { close() }
 
     private suspend fun started(engine: SpottyFlyTailnetEngine, key: String) = try {
-        withContext(Dispatchers.IO) { engine.start(key) }
+        withContext(Dispatchers.IO) { engine.start(key) }.also { failedLast = false }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Throwable) {
         // Its words can name the key, so only the kind is noted. A missing native library is an Error.
         log.w { "Tailscale couldn't connect: ${e::class.simpleName}" }
+        failedLast = true
         null
     }
 

@@ -39,6 +39,8 @@ import org.spotube.spotube.spottyfly.SpottyFlyPrefs
 import org.spotube.spotube.spottyfly.keepHolyArrsShelf
 import org.spotube.spotube.spottyfly.placeHolyArrs
 import org.spotube.spotube.spottyfly.SpottyFlySource
+import org.spotube.spotube.spottyfly.SpottyFlyHealth
+import org.spotube.spotube.spottyfly.HealthAspect
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -97,6 +99,11 @@ internal fun Scope.spottyFlyCollection(): SpottyFlyCollection {
         scope = scope,
         keepIds = { index.tracks.value.mapTo(HashSet()) { it.id } },
         shelf = shelf,
+        heard = { id, failure ->
+            val health = get<SpottyFlyHealth>()
+            if (failure == null) health.worked(id, HealthAspect.Library)
+            else health.failed(id, HealthAspect.Library, failure.message.orEmpty())
+        },
     )
 
     suspend fun sync(force: Boolean = false) {

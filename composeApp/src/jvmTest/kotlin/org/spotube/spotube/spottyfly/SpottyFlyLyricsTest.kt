@@ -2,6 +2,8 @@ package org.spotube.spotube.spottyfly
 
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import org.spotube.plugin_interfaces.plugin_apis.lyrics.LyricsLine
+import org.spotube.plugin_interfaces.plugin_apis.lyrics.LyricsResponse
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -47,5 +49,25 @@ class SpottyFlyLyricsTest {
     fun failsOnlyWhenNobodyAnswered() = runTest {
         assertNull(best("1none", "2none"))
         assertFailsWith<IllegalStateException> { best("1broken", "2none") }
+    }
+
+    @Test
+    fun takesOutTicketAdverts() {
+        val words = LyricsResponse(
+            syncedLyrics = listOf(
+                LyricsLine(0, "First line"),
+                LyricsLine(1000, "See Some Band LiveGet tickets as low as $57You might also like"),
+                LyricsLine(2000, "Last lineGet tickets as low as $9"),
+            ),
+            plainLyrics = "First line\nSee Some Band LiveGet tickets as low as $57You might also like\nLast line12Embed",
+        ).withoutAdverts()
+        assertEquals(listOf("First line", "Last line"), words.syncedLyrics?.map { it.text })
+        assertEquals("First line\n\nLast line", words.plainLyrics)
+    }
+
+    @Test
+    fun leavesOrdinaryWordsAlone() {
+        val words = LyricsResponse(listOf(LyricsLine(0, "See how they live")), "You might also like\nthe way I see you live")
+        assertEquals(words, words.withoutAdverts())
     }
 }

@@ -24,19 +24,25 @@ interface LibrarySource {
 
 private const val MAX_PAGES = 1_000
 
+/** A playlist is read no further than this: a service's endless mix never runs out of pages. */
+internal const val MAX_PLAYLIST_TRACKS = 5_000
+
 /** Every item of a paged list. Some plugins report a total but no next page, so offsets fill in. */
-internal suspend fun <T> readAll(load: suspend (PaginationStrategy?) -> PaginationResult<T>): List<T> {
+internal suspend fun <T> readAll(
+    most: Int = Int.MAX_VALUE,
+    load: suspend (PaginationStrategy?) -> PaginationResult<T>,
+): List<T> {
     val items = mutableListOf<T>()
     val asked = HashSet<PaginationStrategy?>()
     var page: PaginationStrategy? = null
-    while (asked.size < MAX_PAGES && asked.add(page)) {
+    while (items.size < most && asked.size < MAX_PAGES && asked.add(page)) {
         val result = load(page)
         items += result.items
         if (result.items.isEmpty()) break
         page = result.nextPagination
             ?: if (items.size < result.totalCount) PaginationStrategy.Offset(items.size, result.items.size) else break
     }
-    return items
+    return if (items.size > most) items.subList(0, most).toList() else items
 }
 
 private suspend fun <T> attempt(read: suspend () -> T): Result<T> = try {
@@ -58,10 +64,10 @@ internal suspend fun readLibrary(
     previous: SourceLibrary?,
     now: Long,
 ): SourceLibrary {
-    val liked = attempt { readAll(source::savedTracks) }
-    val playlists = attempt { readAll(source::savedPlaylists) }
-    val albums = attempt { readAll(source::savedAlbums) }
-    val artists = attempt { readAll(source::savedArtists) }
+    val liked = attempt { readAll(load = source::savedTracks) }
+    val playlists = attempt { readAll(load = source::savedPlaylists) }
+    val albums = attempt { readAll(load = source::savedAlbums) }
+    val artists = attempt { readAll(load = source::savedArtists) }
     if (listOf(liked, playlists, albums, artists).all { it.isFailure }) throw liked.exceptionOrNull()!!
 
     val oldPlaylists = previous?.playlists.orEmpty().associateBy { it.playlist.id }
@@ -72,7 +78,7 @@ internal suspend fun readLibrary(
         liked = liked.getOrElse { previous?.liked.orEmpty() },
         playlists = playlists.map { list ->
             list.map { playlist ->
-                val tracks = attempt { readAll { source.playlistTracks(playlist.id, it) } }
+                val tracks = attempt { readAll(MAX_PLAYLIST_TRACKS) { source.playlistTracks(playlist.id, it) } }
                 SourcePlaylist(playlist, tracks.getOrElse { oldPlaylists[playlist.id]?.tracks.orEmpty() })
             }
         }.getOrElse { previous?.playlists.orEmpty() },

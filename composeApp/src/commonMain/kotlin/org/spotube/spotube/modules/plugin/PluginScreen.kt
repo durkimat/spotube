@@ -155,6 +155,7 @@ import androidx.compose.runtime.mutableStateOf
 import org.spotube.spotube.spottyfly.SpottyFlyHolyArrs
 import org.spotube.spotube.spottyfly.SpottyFlyHolyArrsFields
 import org.spotube.spotube.spottyfly.SpottyFlyShelfFields
+import org.spotube.spotube.spottyfly.SpottyFlyStatusCard
 import org.spotube.spotube.spottyfly.SpottyFlyAppleFields
 import org.spotube.spotube.spottyfly.SpottyFlyPodcastIndex
 import org.spotube.spotube.spottyfly.SpottyFlyPodcastIndexFields
@@ -1087,6 +1088,14 @@ private fun PluginInfoDialog(
                         style = AppTheme.typography.bodySmall,
                         color = AppTheme.colors.onSurfaceVariant)
                 }
+            }
+
+            // SpottyFly: how it is doing, first.
+            if (LocalSpottyFly.current != null) {
+                SpottyFlyStatusCard(
+                    plugin,
+                    signInNeeded = account?.requiresAuth == true && !account.isLoggedIn,
+                )
             }
 
             if (account?.requiresAuth == true) {

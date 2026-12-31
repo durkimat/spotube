@@ -9,6 +9,7 @@ import okio.Path
 import okio.FileSystem
 import okio.ByteString.Companion.encodeUtf8
 import kotlinx.serialization.json.Json
+import org.spotube.plugin_interfaces.plugin_apis.lyrics.LyricsAttribution
 import org.spotube.plugin_interfaces.plugin_apis.lyrics.LyricsResponse
 import kotlinx.coroutines.flow.first
 import co.touchlab.kermit.Logger
@@ -79,6 +80,24 @@ private fun QueueEntry.LocalTrack.songDetails(): MetadataTrack? {
     )
 }
 
+/** Ticket adverts that words copied from the Genius website carry, sometimes run into a line. */
+private val TICKETS = Regex("""(?:See [^\n]{1,60}? Live\s*)?Get tickets as low as \S*\d(?:\s*You might also like)?""")
+private val EMBED = Regex("""\d+Embed\s*$""")
+
+internal fun LyricsResponse.withoutAdverts(): LyricsResponse {
+    fun clean(text: String) = text.replace(TICKETS, "\n").trim()
+    return copy(
+        syncedLyrics = syncedLyrics?.mapNotNull { line ->
+            if (!TICKETS.containsMatchIn(line.text)) return@mapNotNull line
+            // Its timed pieces would bring the advert back, so only the line's own timing is kept.
+            clean(line.text).replace('\n', ' ').takeIf { it.isNotEmpty() }?.let { line.copy(text = it, syllables = null) }
+        },
+        plainLyrics = plainLyrics?.replace(EMBED, "")?.let { words ->
+            if (TICKETS.containsMatchIn(words)) clean(words).replace(Regex("\n{3,}"), "\n\n") else words
+        },
+    )
+}
+
 /** Lyrics from the sources the user switched on, in their order: synced words beat plain ones. */
 class SpottyFlyLyrics(
     private val prefs: SpottyFlyPrefs,
@@ -91,7 +110,9 @@ class SpottyFlyLyrics(
     val order: StateFlow<List<SpottyFlySource>?> get() = prefs.lyricsSources
 
     /** The words for [track]: the saved ones where nothing better can be had, or had quickly. */
-    suspend fun fetch(track: MetadataTrack): LyricsResponse? {
+    suspend fun fetch(track: MetadataTrack): LyricsResponse? = find(track)?.withoutAdverts()
+
+    private suspend fun find(track: MetadataTrack): LyricsResponse? {
         val key = key(track) ?: return null
         val kept = saved.read(key)
         // Timed words are as good as it gets, so they aren't asked for again.
@@ -143,7 +164,12 @@ class SpottyFlyLyrics(
             sources().orEmpty().mapNotNull { id -> state.plugins.firstOrNull { it.id == id && PluginAbility.LYRICS in it.abilities } },
             best = 2,
             rank = ::rank,
-        ) { plugin -> services.one(plugin)?.use { lyricsAPI.getLyrics(track) } }
+        ) { plugin ->
+            // A source that sends no credit is still named at the foot of its words.
+            services.one(plugin)?.use { lyricsAPI.getLyrics(track) }?.let {
+                if (it.attribution == null) it.copy(attribution = LyricsAttribution(plugin.name)) else it
+            }
+        }
     }
 }
 

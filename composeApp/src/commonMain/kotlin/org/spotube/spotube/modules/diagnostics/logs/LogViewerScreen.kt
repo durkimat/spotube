@@ -71,8 +71,12 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Severity
 import com.composeunstyled.Text
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.AlertCircle
+import compose.icons.feathericons.CheckCircle
+import org.spotube.spotube.spottyfly.SpottyFlyChecksSheet
 import compose.icons.feathericons.Copy
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
@@ -206,7 +210,9 @@ private val WIDE_LAYOUT = 840.dp
 /** In the title bar, where they cost no height. */
 @Composable
 internal fun LogBarActions(state: LogViewerUiState, viewModel: LogViewerViewModel, isWide: Boolean) {
-    val actions = logActions(state, viewModel)
+    var checking by remember { mutableStateOf(false) }
+    if (checking) SpottyFlyChecksSheet { checking = false }
+    val actions = logActions(state, viewModel) { checking = true }
     if (isWide) {
         actions.forEach { action ->
             ToolbarButton(
@@ -282,7 +288,12 @@ private class LogAction(
     val loading: Boolean = false,
 )
 
-private fun logActions(state: LogViewerUiState, viewModel: LogViewerViewModel): List<LogAction> = listOfNotNull(
+private fun logActions(
+    state: LogViewerUiState,
+    viewModel: LogViewerViewModel,
+    runChecks: () -> Unit,
+): List<LogAction> = listOfNotNull(
+    LogAction(FeatherIcons.CheckCircle, Res.string.spottyfly_checks_run, runChecks, enabled = true),
     LogAction(FeatherIcons.Copy, Res.string.logs_action_copy, viewModel::copyShown, enabled = state.rows.isNotEmpty()),
     LogAction(
         Iconsax.IconsaxDocumentDownload, Res.string.logs_action_save, viewModel::save,

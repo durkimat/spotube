@@ -142,6 +142,12 @@ internal class StreamProxy(
             if (cachedEntry != null) {
                 val (filePath, entry) = cachedEntry
                 logger.d { "Serving track $trackId from cache" }
+                // SpottyFly: joined songs cached by earlier builds can claim to be ten seconds long.
+                if (entry.contentType == "audio/mp4") {
+                    runCatching {
+                        fileSystem.openReadWrite(filePath, mustExist = true).use(::mendMp4Duration)
+                    }.onFailure { logger.d(it) { "Couldn't look at the length of $trackId" } }
+                }
                 when (requestMethod) {
                     HttpMethod.Head -> cacheManager.serveCacheHead(call, entry)
                     HttpMethod.Get -> cacheManager.serveCacheGet(call, filePath, entry)

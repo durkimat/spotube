@@ -48,6 +48,8 @@ class SpottyFlyCollection(
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val staleAfter: Duration = 6.hours,
+    /** How a read of a source went, for its status light. */
+    private val heard: (String, Exception?) -> Unit = { _, _ -> },
     /**
      * What the listener's own HolyArrs holds. Kept apart, as a whole household's music needn't be one
      * listener's library. Where they do want it in theirs, it is taken from here and not read twice.
@@ -131,16 +133,28 @@ class SpottyFlyCollection(
         try {
             val source = open(sourceId) ?: return
             val previous = lock.withLock { snapshots[sourceId] }
-            val fresh = readLibrary(sourceId, source, previous, now())
+            // Counts only: a saved log says nothing about what is in the library.
+            val log = Logger.withTag("SpottyFly")
+            log.i { "Reading the library of $sourceId" }
+            val started = now()
+            val fresh = readLibrary(sourceId, source, previous, started)
+            heard(sourceId, null)
+            log.i {
+                "Read the library of $sourceId in ${(now() - started) / 1000} s: ${fresh.liked.size} liked, " +
+                    "${fresh.playlists.size} playlists (${fresh.playlists.sumOf { it.tracks.size }} songs), " +
+                    "${fresh.albums.size} albums, ${fresh.artists.size} artists"
+            }
             lock.withLock {
                 snapshots[sourceId] = fresh
                 save(fresh)
                 publish()
             }
         } catch (e: CancellationException) {
+            Logger.withTag("SpottyFly").i { "Stopped reading the library of $sourceId before the end" }
             throw e
         } catch (e: Exception) {
             Logger.withTag("SpottyFly").w(e) { "Couldn't read the library of $sourceId" }
+            heard(sourceId, e)
             _status.update { status ->
                 val before = status.sources[sourceId] ?: SourceStatus()
                 status.copy(sources = status.sources + (sourceId to before.copy(failed = true)))

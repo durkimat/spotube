@@ -69,6 +69,29 @@ class SpottyFlyCollectionTest {
     private fun library(source: String, vararg liked: MetadataTrack) = SourceLibrary(source, 0, liked.toList())
 
     @Test
+    fun `checks name what is there and carry on past a failure`() = runBlocking {
+        val source = FakeSource(liked = listOf(song("1", "Harbour Lights")), playlists = listOf(playlist("p", song("2"))))
+        source.playlistsBroken = true
+        val report = CheckReport()
+        checkLibrary(source, report)
+        val text = report.text()
+        assertTrue("Harbour Lights - Band" in text, text)
+        assertTrue("Opening \"Mix\": FAILED" in text && "dropped" in text, text)
+        assertTrue("Artists: 0 in 1 page" in text, text)
+    }
+
+    @Test
+    fun `a list that never ends is read no further than the limit`() = runBlocking {
+        var asked = 0
+        val read = readAll(most = 7) { page ->
+            asked++
+            PaginationResult(listOf(1, 2, 3), -1, PaginationStrategy.Continuation("after $asked"))
+        }
+        assertEquals(listOf(1, 2, 3, 1, 2, 3, 1), read)
+        assertEquals(3, asked)
+    }
+
+    @Test
     fun `the same recording on two services appears once, as the first service's copy`() {
         val combined = CombinedLibrary(
             listOf(

@@ -109,8 +109,22 @@ Never keep two of the same thing, unless each does something the other can't.
   `tailnet/build.sh` must be run before the Android app can be built. `HttpClientFactory.createProxied` and packed
   native libraries (`useLegacyPackaging`) are for it.
 - Full backup and restore.
+- Plugin checks (`SpottyFlyChecks.kt`, `SpottyFlyChecksSheet.kt`). Hook: an action in `LogViewerScreen`'s
+  `logActions`. A change to their plugin interfaces needs the same change here.
+
+- Status lights (`SpottyFlyHealth.kt`, `SpottyFlyHealthUi.kt`; the small test is `SpottyFlyChecks.test`). Fed by
+  `SpottyFlySources.note`, `SpottyFlyCollection.read` and the checks. Hook: `SpottyFlyStatusCard` in
+  `PluginInfoDialog`.
+
+- Casting's own media notification (`SpottyFlyCastNotification.kt`), apart from the volume buttons' session.
+- A joined song's length is written into its header (`Mp4Duration.kt`). Hooks: `SegmentJoiner`, `HlsWholeSong` and the
+  cache hit in `StreamProxy`.
+- Lyrics resume following after a hand scroll (`LyricsView.kt`, theirs, changed).
 
 ## Must keep working
+
+- A song cast over AirPlay shows its full length, and its words follow past the first ten seconds.
+- Repeat one repeats while casting.
 
 - A song heard with no connection is scrobbled once back online, with the time it was heard
   (`SpottyFlyListens`, which `ScrobbleManager` hands each listen to).
