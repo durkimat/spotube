@@ -283,6 +283,21 @@ Agreed after build 99 and built in build 100.
   in a ring, on black).
 - The listener's own things carry the SpottyFly note; files on the phone carry a phone mark.
 
+## DJ (beta)
+
+Built in build 101 for the owner to try; the choices below the first two lines are ours until they say.
+
+- It must be funny, with plenty of variety in what is said and in the ideas for what to play, and it pokes fun at its
+  own robotic voice.
+- It runs on the phone and works with no connection. The beta calls no outside service to write or speak. Later, an
+  online source may refresh the lines and ideas while connected, as an addition to the built-in ones, never instead.
+- Lines are written, not generated: pieces combined at random, none repeated until many others have been said.
+- A button on Home. It plays runs of four songs around one idea, says a few words over the start of each (the music
+  drops while it talks), and goes on until stopped or something else is chosen.
+- Four characters, "Something else", "Say again", and "Talking: Every run / Less".
+- The voice is the phone's own text-to-speech, preferring one that works offline. It speaks only from the phone: with
+  sound on a speaker the words are shown, not spoken.
+
 ## Audiobooks and podcasts
 
 Agreed in three stages: listening controls and chapters; syncing progress and podcasts with the listener's

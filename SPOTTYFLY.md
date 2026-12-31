@@ -48,6 +48,10 @@ Never keep two of the same thing, unless each does something the other can't.
 
 - Offline library: download whole playlists and albums, offline mode, missing songs with retry limits.
 - One library across several sources, source badges, own playlists, liked songs and profile.
+- DJ (`SpottyFlyDj*.kt`, `AndroidSpottyFlyVoice.kt`): runs of songs from history, likes and downloads, with written
+  lines spoken by the phone. Lines are in `spottyfly_dj_strings.xml`; `DjLines` takes a plain map, so lines from
+  elsewhere can be added to it. Hooks: `SpottyFlyHome`, `Modules.android.kt`, the manifest's `queries` for
+  text-to-speech, `AudioPlayerInterface.setDuck`; endless playback is held off while it is on.
 - Home, Search categories, "For you" mixes from ListenBrainz and from what was heard here.
 - Universal search (`SpottyFlySearchScreen.kt`, `SpottyFlySearcher.kt`, `SpottyFlyPodcastResults.kt`), in place of
   their Search screen's body. Hooks: `SearchScreen`, `SearchScreenViewModel.rememberSearch`, the "Search everywhere"

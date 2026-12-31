@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.core.i18n.getStringArray
 import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
 import org.spotube.spotube.modules.settings.downloadFolderPath
 import org.spotube.spotube.modules.downloads.DownloadedTracks
@@ -228,6 +229,39 @@ val spottyFlyModule = module {
     }
     single { SpottyFlyHistory("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
     single { SpottyFlyHistoryRequest() }
+    single {
+        val scope = this
+        val plugins = get<PluginManager>()
+        val history = get<SpottyFlyHistory>()
+        val favourites = get<SpottyFlyFavourites>()
+        val downloads = get<SpottyFlyDownloadIndex>()
+        val collection = get<SpottyFlyCollection>()
+        val network = get<NetworkMonitor>()
+        val player = get<AudioPlayerInterface>()
+        val speakers = get<SpottyFlySpeakers>()
+        fun online() = network.status.value == NetworkStatus.Online
+        SpottyFlyDj(
+            dir = "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath(),
+            queue = get(),
+            pool = {
+                val library = collection.current()?.sources.orEmpty().flatMap { source ->
+                    source.liked + source.playlists.flatMap { it.tracks } + source.albums.flatMap { it.tracks }
+                }
+                val all = djPool(history.history.value, favourites.tracks.value, library + downloads.tracks.value)
+                // With no connection, only what is on the phone.
+                if (online()) all else downloads.tracks.value.mapTo(HashSet()) { it.id }.let { here ->
+                    all.filter { it.track.id in here }
+                }
+            },
+            fresh = { seeds -> if (online()) scope.get<SpottyFlySuggestions>().like(seeds, 20) else emptyList() },
+            pools = { DJ_POOLS.mapValues { getStringArray(it.value) } },
+            voice = getOrNull(),
+            duck = player::setDuck,
+            elsewhere = { speakers.state.value.activeSpeaker != null },
+            notChosen = { scope.get<SpottyFlyChoices>().skipNext() },
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+        )
+    }
     single(createdAtStart = true) {
         val http = get<HttpClientFactory>().default
         val search = get<SearchRepository>()

@@ -1,0 +1,322 @@
+/*
+ * SpottyFly, a fork of Spotube. Licensed under the GNU Affero General Public License v3 or later.
+ */
+
+package org.spotube.spotube.spottyfly
+
+import co.touchlab.kermit.Logger
+import kotlin.random.Random
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import okio.FileSystem
+import okio.Path
+import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
+import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
+import org.spotube.spotube.core.audioplayer.QueueEntry
+
+/** The phone reading the DJ's lines aloud. */
+interface SpottyFlyVoice {
+    /** Returns once it has been said; false when the phone couldn't. [drifts] moves it from ear to ear. */
+    suspend fun say(text: String, pitch: Float, speed: Float, variant: Int, drifts: Boolean): Boolean
+    fun stop()
+}
+
+/** How loud the music stays under the DJ. */
+private const val UNDER = 0.18f
+
+internal data class DjState(
+    val on: Boolean = false,
+    val busy: Boolean = false,
+    val character: DjCharacter = DjCharacter.Deadpan,
+    val brief: Boolean = false,
+    val theme: DjTheme? = null,
+    val line: String = "",
+    /** There is too little to make a run from. */
+    val tooFew: Boolean = false,
+    /** The line is shown but wasn't said: no voice, or the sound is on a speaker the voice can't reach. */
+    val silent: Boolean = false,
+)
+
+@Serializable
+private data class DjKept(val character: String = "", val brief: Boolean = false, val used: List<String> = emptyList())
+
+private class Planned(val run: DjRun, var announced: Boolean = false)
+
+/**
+ * A disc jockey made on the phone: it chooses runs of songs around an idea, puts them in the queue and says a few
+ * words as each run starts. Nothing is sent anywhere.
+ */
+internal class SpottyFlyDj(
+    dir: Path,
+    private val queue: AudioPlayerQueue,
+    private val pool: suspend () -> List<DjSong>,
+    /** Songs like these from a source, for something new; empty with no connection. */
+    private val fresh: suspend (List<MetadataTrack>) -> List<MetadataTrack>,
+    private val pools: suspend () -> Map<String, List<String>>,
+    private val voice: SpottyFlyVoice?,
+    private val duck: suspend (Float) -> Unit,
+    /** Whether the music is coming out of something other than this phone. */
+    private val elsewhere: () -> Boolean,
+    /** Said before the DJ loads the queue, so that it isn't taken for the listener's choice. */
+    private val notChosen: () -> Unit,
+    private val scope: CoroutineScope,
+    private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    private val random: Random = Random.Default,
+) {
+    private val file = dir / "dj.json"
+    private var kept = runCatching { Json.decodeFromString<DjKept>(fileSystem.read(file) { readUtf8() }) }
+        .getOrDefault(DjKept())
+
+    private val _state = MutableStateFlow(
+        DjState(
+            character = DjCharacter.entries.firstOrNull { it.key == kept.character } ?: DjCharacter.Deadpan,
+            brief = kept.brief,
+        )
+    )
+    val state: StateFlow<DjState> = _state.asStateFlow()
+
+    private var lines: DjLines? = null
+    private var songs: List<DjSong> = emptyList()
+    private val plan = mutableListOf<Planned>()
+    private val played = mutableSetOf<String>()
+    private val themes = ArrayDeque<DjTheme>()
+    private var runs = 0
+    /** Whether the player has reached one of the DJ's songs since it last filled the queue. */
+    private var reached = false
+    private var watching: Job? = null
+    private var talking: Job? = null
+    private val changing = Mutex()
+
+    private suspend fun lines(): DjLines = lines ?: DjLines(pools(), kept.used, random).also { lines = it }
+
+    private fun now() = Clock.System.now().toEpochMilliseconds()
+
+    fun start() = change {
+        _state.update { it.copy(busy = true, tooFew = false, line = "") }
+        lines()
+        songs = pool()
+        played.clear()
+        val run = next()
+        if (run == null) {
+            _state.update { it.copy(busy = false, tooFew = true) }
+            return@change
+        }
+        _state.update { it.copy(on = true, busy = false) }
+        queue.setEndlessPlaybackSuppressed(true)
+        begin(run, hello = true)
+        watch()
+    }
+
+    fun somethingElse() = change {
+        if (!_state.value.on) return@change
+        val answer = lines().pick("${_state.value.character.key}_else")
+        songs = pool()
+        val run = next() ?: return@change
+        watching?.cancel()
+        begin(run, preface = answer)
+        watch()
+    }
+
+    fun sayAgain() {
+        val line = _state.value.line
+        if (line.isNotEmpty()) speak(line)
+    }
+
+    fun stop() {
+        watching?.cancel()
+        talking?.cancel()
+        voice?.stop()
+        plan.clear()
+        queue.setEndlessPlaybackSuppressed(false)
+        _state.update { it.copy(on = false, busy = false, theme = null, line = "") }
+    }
+
+    fun choose(character: DjCharacter) = change {
+        _state.update { it.copy(character = character) }
+        val sample = lines().pick("${character.key}_sample") ?: return@change
+        if (_state.value.on) _state.update { it.copy(line = sample) }
+        speak(sample)
+        keep()
+    }
+
+    fun setBrief(brief: Boolean) = change {
+        if (brief == _state.value.brief) return@change
+        _state.update { it.copy(brief = brief) }
+        val answer = lines().pick(if (brief) "less_on" else "less_off")
+        if (_state.value.on && answer != null) {
+            _state.update { it.copy(line = answer) }
+            speak(answer)
+        }
+        keep()
+    }
+
+    private fun change(block: suspend () -> Unit) {
+        scope.launch {
+            changing.withLock {
+                try {
+                    block()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logger.withTag("SpottyFly").w(e) { "The DJ stumbled" }
+                    _state.update { it.copy(busy = false) }
+                }
+            }
+        }
+    }
+
+    private suspend fun next(): DjRun? {
+        val hour = Instant.fromEpochMilliseconds(now()).toLocalDateTime(TimeZone.currentSystemDefault()).hour
+        val run = newOnes() ?: djRun(songs, themes.toList(), played, now(), hour, random) ?: return null
+        themes.addLast(run.theme)
+        while (themes.size > 6) themes.removeFirst()
+        played += run.songs.map { it.track.id }
+        return run
+    }
+
+    /** Now and then, but never twice close together, songs the listener hasn't got. */
+    private suspend fun newOnes(): DjRun? {
+        if (DjTheme.Fresh in themes || plan.isEmpty() || random.nextInt(6) != 0) return null
+        val seed = songs.filter { it.plays > 0 || it.liked }.ifEmpty { songs }.randomOrNull(random) ?: return null
+        val artist = seed.track.artists.firstOrNull()?.name ?: return null
+        val have = songs.mapTo(HashSet()) { spokenTitle(it.track.title).lowercase() }
+        val found = fresh(listOf(seed.track)).filterNot { spokenTitle(it.title).lowercase() in have }
+            .shuffled(random).take(DJ_RUN)
+        if (found.size < 3) return null
+        return DjRun(DjTheme.Fresh, found.map { DjSong(it) }, mapOf("artist" to artist))
+    }
+
+    private fun entries(run: DjRun) = run.songs.map { QueueEntry.StreamingTrack(track = it.track, url = "") }
+
+    /** Replaces the queue with [run] and introduces it. */
+    private suspend fun begin(run: DjRun, hello: Boolean = false, preface: String? = null) {
+        plan.clear()
+        plan += Planned(run, announced = true)
+        runs = 0
+        reached = false
+        val line = link(run, hello, preface)
+        _state.update { it.copy(theme = run.theme, line = line) }
+        // Quietened before the first note.
+        if (speaks()) duck(UNDER)
+        notChosen()
+        queue.load(entries = entries(run), autoPlay = true, startPosition = 0, collectionEntry = null)
+        speak(line)
+        keep()
+    }
+
+    private suspend fun link(run: DjRun, hello: Boolean = false, preface: String? = null): String {
+        val first = run.songs.first()
+        val months = if (first.lastAt == 0L) 0 else ((now() - first.lastAt) / (30L * 86_400_000L)).toInt()
+        val facts = DjFacts(
+            song = spokenTitle(first.track.title),
+            artist = first.track.artists.firstOrNull()?.name.orEmpty(),
+            plays = first.plays, months = months, liked = first.liked,
+        )
+        return lines().link(run, _state.value.character, facts, hello, _state.value.brief, preface)
+    }
+
+    private fun watch() {
+        watching = scope.launch {
+            queue.currentQueueEntryFlow.collect { entry ->
+                val id = (entry as? QueueEntry.StreamingTrack)?.track?.id
+                val at = plan.indexOfFirst { planned -> planned.run.songs.any { it.track.id == id } }
+                // A song the listener slips in is fine; a queue that no longer holds the DJ's songs means
+                // something else was put on, and the DJ bows out.
+                val queued = queue.queueFlow.value.mapNotNullTo(HashSet()) { (it as? QueueEntry.StreamingTrack)?.track?.id }
+                if (reached && entry != null && plan.none { planned -> planned.run.songs.count { it.track.id in queued } >= planned.run.songs.size - 1 }) {
+                    stop()
+                    return@collect
+                }
+                if (at < 0) return@collect
+                reached = true
+                val planned = plan[at]
+                if (!planned.announced) {
+                    planned.announced = true
+                    runs++
+                    // Talking less means every other run.
+                    val speakUp = !_state.value.brief || runs % 2 == 0
+                    _state.update { it.copy(theme = planned.run.theme) }
+                    if (speakUp) {
+                        val line = link(planned.run)
+                        _state.update { it.copy(line = line) }
+                        speak(line)
+                        keep()
+                    }
+                }
+                val waiting = queue.queueFlow.value
+                val here = waiting.indexOfFirst { (it as? QueueEntry.StreamingTrack)?.track?.id == id }
+                if (at == plan.lastIndex && here >= 0 && waiting.size - here <= 2) {
+                    songs = pool()
+                    next()?.let { run ->
+                        plan += Planned(run)
+                        queue.addAllToQueue(entries(run))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun speaks() = voice != null && !elsewhere()
+
+    private fun speak(line: String) {
+        val before = talking
+        val character = _state.value.character
+        talking = scope.launch {
+            voice?.stop()
+            before?.cancelAndJoin()
+            if (!speaks()) {
+                _state.update { it.copy(silent = true) }
+                return@launch
+            }
+            try {
+                duck(UNDER)
+                val said = voice?.say(line, character.pitch, character.speed, character.ordinal, character.drifts) == true
+                _state.update { it.copy(silent = !said) }
+            } finally {
+                // Also when cut off, so the music is never left quiet.
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { duck(1f) }
+            }
+        }
+    }
+
+    private fun keep() {
+        kept = DjKept(_state.value.character.key, _state.value.brief, lines?.used ?: kept.used)
+        runCatching {
+            file.parent?.let(fileSystem::createDirectories)
+            fileSystem.write(file) { writeUtf8(Json.encodeToString(DjKept.serializer(), kept)) }
+        }.onFailure { Logger.withTag("SpottyFly").w(it) { "Couldn't save the DJ's memory" } }
+    }
+}
+
+/** What the DJ may play: everything heard, liked, downloaded or in a library, with what is known about each. */
+internal fun djPool(history: History, liked: List<MetadataTrack>, others: List<MetadataTrack>): List<DjSong> {
+    val zone = TimeZone.currentSystemDefault()
+    val plays = history.plays.groupBy { it.song }
+    val likedIds = liked.mapTo(HashSet()) { it.id }
+    val heard = history.songs.values.mapNotNull { it.track }
+    return (heard + liked + others).distinctBy { it.id }.map { track ->
+        val mine = plays[track.id].orEmpty()
+        DjSong(
+            track = track,
+            plays = mine.size,
+            lastAt = mine.maxOfOrNull { it.at } ?: 0,
+            liked = track.id in likedIds,
+            hours = mine.map { Instant.fromEpochMilliseconds(it.at).toLocalDateTime(zone).hour },
+        )
+    }.distinctBy { spokenTitle(it.track.title).lowercase() + "|" + it.track.artists.firstOrNull()?.name?.lowercase() }
+}

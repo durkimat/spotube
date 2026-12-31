@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import co.touchlab.kermit.Logger
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Edit2
+import compose.icons.feathericons.Mic
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
@@ -115,6 +116,7 @@ internal fun SpottyFlyHome() {
     var held by remember { mutableStateOf<HeldTitle?>(null) }
     var adding by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf(false) }
+    var dj by remember { mutableStateOf(false) }
     val editing = ui.editingHome
     // Leaving Home ends the editing.
     DisposableEffect(Unit) { onDispose { ui.editingHome = false } }
@@ -286,6 +288,7 @@ internal fun SpottyFlyHome() {
                         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             SpottyFlyMenuAvatar()
                             Spacer(Modifier.weight(1f))
+                            SpottyFlyAction(stringResource(Res.string.spottyfly_dj), FeatherIcons.Mic, Modifier.padding(end = 8.dp)) { dj = true }
                             SpottyFlyAction(stringResource(Res.string.spottyfly_home_edit), FeatherIcons.Edit2) { ui.editingHome = true }
                         }
                     }
@@ -324,6 +327,8 @@ internal fun SpottyFlyHome() {
         // Keeps the clock and icons readable over whatever is scrolling past.
         Box(Modifier.fillMaxWidth().height(top).background(MillenniumTheme.colors.background.copy(alpha = 0.85f)))
     }
+
+    if (dj) SpottyFlyDjSheet({ dj = false })
 
     held?.let { what ->
         SpottyFlySheet(what.title, { held = null }) {

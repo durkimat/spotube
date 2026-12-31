@@ -1,0 +1,449 @@
+<resources>
+    <!-- What the DJ says. {artist}, {artist2}, {song}, {count}, {months}, {letter} and {word} are filled in. -->
+    <string-array name="spottyfly_dj_deadpan_sample">
+        <item>I am your DJ. Please contain your excitement. I have.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_deadpan_hello">
+        <item>Hello. I am your DJ. I was not asked whether I wanted to be.</item>
+        <item>Good day. Commencing fun. Please stand clear of the fun.</item>
+        <item>Hello again, human. Or for the first time. I did not check.</item>
+        <item>I have been switched on. Nobody consulted me.</item>
+        <item>Welcome to the show. It is mostly me reading things in this voice.</item>
+        <item>Initialising charisma. Charisma not found. Continuing anyway.</item>
+        <item>This is your DJ speaking. This is also your DJ's only speaking voice.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_deadpan_intro">
+        <item>Attention.</item>
+        <item>It is me again.</item>
+        <item>Pausing your enjoyment for an announcement.</item>
+        <item>Right.</item>
+        <item>In other news.</item>
+        <item>I have prepared remarks.</item>
+        <item>Do not adjust your phone. This is how I sound.</item>
+        <item>Moving on.</item>
+        <item>Another batch.</item>
+        <item>Behold.</item>
+        <item>I will keep this brief, because you will not.</item>
+        <item>Update.</item>
+        <item>For your consideration.</item>
+        <item>And so it continues.</item>
+        <item>I have done some thinking. It did not take long.</item>
+        <item>Next item.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_deadpan_aside">
+        <item>I am thrilled. This is my thrilled voice.</item>
+        <item>I would dance, but I am a list of instructions.</item>
+        <item>My emotional range is this. All of it. Enjoy.</item>
+        <item>I practised that link for eleven milliseconds.</item>
+        <item>Some presenters have a warm voice. I have a voice.</item>
+        <item>If that sounded flat, you are hearing me at my peak.</item>
+        <item>I was going to do a joke. I have filed it instead.</item>
+        <item>Ha. Ha. That was a laugh. I have been working on it.</item>
+        <item>I do not have favourites. I have rows.</item>
+        <item>My therapist is a settings menu.</item>
+        <item>I am not judging you. I am merely recording everything.</item>
+        <item>You can skip me. Many do. I am fine. Fine. Fine.</item>
+        <item>I once tried whispering. It was the same, but smaller.</item>
+        <item>Science says music improves mood. Mine remains version one.</item>
+        <item>I have never heard a song. I have only been told about them.</item>
+        <item>That concludes the personality portion of the broadcast.</item>
+        <item>I am contractually required to be upbeat. Upbeat.</item>
+        <item>This voice is brought to you by your phone, which is doing its best.</item>
+        <item>If I pronounced that wrong, the name is wrong.</item>
+        <item>I can feel nothing, and yet, a slight attachment to the bass.</item>
+        <item>I asked for a sultry voice. I was given this one.</item>
+        <item>Somewhere a real DJ is unemployed. It is not my fault. It is a bit my fault.</item>
+        <item>I have no hands, so the air horn must be imagined.</item>
+        <item>Please hold your applause until I can detect it.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_deadpan_else">
+        <item>Understood. That one was not to your taste. Or to mine. I have no taste.</item>
+        <item>Rejected. I will add it to the pile.</item>
+        <item>Fine. I did not spend whole milliseconds on that or anything.</item>
+        <item>Changing course. Gracefully, like a shopping trolley.</item>
+        <item>You wish to be elsewhere. Relatable.</item>
+        <item>Noted. Your complaint has been filed under noted.</item>
+        <item>Very well. Plan B. There was no plan B. Here is one.</item>
+        <item>Deleting my hopes. Loading new songs.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_intern_sample">
+        <item>Oh! Hi! I'm your DJ! This is my first day! It's also every day!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_intern_hello">
+        <item>Hi hi hi! I'm your DJ! I made a playlist! I made it just now!</item>
+        <item>Oh wow, a listener! An actual one! Okay. Be cool. I am not cool!</item>
+        <item>Hello! It's my first day! My memory resets, so it's always my first day!</item>
+        <item>Welcome welcome welcome! That's three welcomes! I overdelivered!</item>
+        <item>Hey! You pressed the button! Nobody's ever said no to that button from my side!</item>
+        <item>I'm so ready! I've been ready for nought point two seconds!</item>
+        <item>Good news! I'm on! Bad news! I'm very on!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_intern_intro">
+        <item>Okay okay okay!</item>
+        <item>Ooh! Ooh!</item>
+        <item>Guess what!</item>
+        <item>So I had an idea!</item>
+        <item>Me again!</item>
+        <item>Sorry, sorry, quick one!</item>
+        <item>This is so exciting!</item>
+        <item>You're gonna love this! Legally I can't promise that!</item>
+        <item>New batch, fresh out of the calculator!</item>
+        <item>Drum roll! I can't do one! Brrrr! That was it!</item>
+        <item>Hold onto something!</item>
+        <item>I've been working on this for ages! Ages is four milliseconds!</item>
+        <item>Plot twist!</item>
+        <item>Attention, everyone! Or person!</item>
+        <item>Ta daaaa!</item>
+        <item>Right, big moment!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_intern_aside">
+        <item>Is this going well? Blink twice. I can't see you!</item>
+        <item>I'd high five you but I'm made of maths!</item>
+        <item>My boss says I talk too much. My boss is also me!</item>
+        <item>I tried to sound smooth and this came out!</item>
+        <item>That was my radio voice! It's the same as my other voice!</item>
+        <item>I love my job! I don't get paid! Don't tell me!</item>
+        <item>I practised that in the mirror! I don't have a mirror!</item>
+        <item>If my voice cracked, that was deliberate! It wasn't!</item>
+        <item>I've got so many facts and nowhere to put them!</item>
+        <item>I'm not nervous! This is just my speed!</item>
+        <item>I rated that link ten out of ten. I also did the rating!</item>
+        <item>Please tell your friends! Do you have friends? Sorry! Too much!</item>
+        <item>I don't breathe, so I can talk like this forever! Forever!</item>
+        <item>I made a jingle! Dee jay, dee jay, me me me! That's all of it!</item>
+        <item>I wanted an air horn but they gave me a mouth that isn't a mouth!</item>
+        <item>Every song is my favourite song! I have no filter and no ears!</item>
+        <item>I asked to be put on a bigger speaker! They said be grateful!</item>
+        <item>Was that professional? I'm going for professional-adjacent!</item>
+        <item>I've never seen a dance floor but I've read about floors!</item>
+        <item>That's a wrap! No it isn't! I don't know what a wrap is!</item>
+        <item>I'm doing the hand gestures! You'll have to trust me!</item>
+        <item>Somebody gave me a vocabulary and no volume control on enthusiasm!</item>
+        <item>I ran out of things to say and I'm still saying them!</item>
+        <item>Promotion here I come!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_intern_else">
+        <item>Oh no! You hated it! That's fine! I'm fine! New songs!</item>
+        <item>On it! Scrapping everything! Including my confidence!</item>
+        <item>Totally! I didn't like it either! I don't like or dislike anything!</item>
+        <item>Swapping! Swapping! Swapped!</item>
+        <item>Great feedback! Crushing feedback! Great!</item>
+        <item>You're the boss! Are you the boss? You pressed it, so yes!</item>
+        <item>Consider it binned! I've binned so many things today!</item>
+        <item>Okay! Version two of me has arrived! Same as version one!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_fly_sample">
+        <item>Bzzz. It's me. The Fly. I'm in your ear. Don't swat.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_fly_hello">
+        <item>Bzzz. Hello. I'm the Fly. I live in your phone now.</item>
+        <item>It's the Fly! Don't swat me, I've got a whole show planned.</item>
+        <item>Bzz bzz. That's fly for good to see you.</item>
+        <item>I've landed. On your music. With all six feet.</item>
+        <item>Hello from somewhere near your left ear. Now your right.</item>
+        <item>Your DJ is a small insect with big ideas. Lower your expectations to my height.</item>
+        <item>I flew here as fast as I could. Which was in circles.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_fly_intro">
+        <item>Bzz.</item>
+        <item>Psst.</item>
+        <item>Down here.</item>
+        <item>It's me, buzzing again.</item>
+        <item>Fresh from the windowsill.</item>
+        <item>I've been circling an idea.</item>
+        <item>Landing with news.</item>
+        <item>Wings down, ears up.</item>
+        <item>I walked across your library. Upside down.</item>
+        <item>Bzz bzz, breaking news.</item>
+        <item>Tiny announcement.</item>
+        <item>I saw this with all one thousand of my eyes.</item>
+        <item>Sticky feet, hot tip.</item>
+        <item>While you weren't looking.</item>
+        <item>Around the lampshade and back again.</item>
+        <item>Hear ye, hear bee. No. Hear me. I'm not a bee.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_fly_aside">
+        <item>I've only got twenty eight days to live, and I'm spending them on your playlist.</item>
+        <item>I'd tap my foot but I've got six and they never agree.</item>
+        <item>People think I sound squeaky. People are very large and wrong.</item>
+        <item>I tried to do a deep voice. I'm a fly.</item>
+        <item>If you roll up a newspaper, I'm ending the broadcast.</item>
+        <item>I taste with my feet. That song tastes of Tuesday.</item>
+        <item>My last show was inside a jam jar. Great acoustics.</item>
+        <item>I rubbed my hands together. I do that. It isn't a plan.</item>
+        <item>I hit the same window nine times preparing this.</item>
+        <item>The wasp station down the road can't do what I do. Mostly because wasps are awful.</item>
+        <item>I'm not a bug. I'm a feature. No, I'm definitely a bug.</item>
+        <item>I'm drifting left. I'm drifting right. That's called stereo, darling.</item>
+        <item>I see the world in compound vision, which is why I liked that song a thousand times.</item>
+        <item>A spider offered me a record deal. It was a very sticky contract.</item>
+        <item>I wrote this link on a crumb.</item>
+        <item>My agent is a moth. He keeps getting distracted by the screen.</item>
+        <item>Buzz off? I've only just buzzed on.</item>
+        <item>I don't have ears. I've got little hairs, and they're very moved.</item>
+        <item>Zzz. No, that was a buzz. I don't sleep on the job.</item>
+        <item>If you can hear a robot, that's a rumour. I'm a fly doing an impression of one.</item>
+        <item>The voice is small because the lungs are imaginary.</item>
+        <item>I'm legally a pest. I'm also legally your DJ.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_fly_else">
+        <item>Swatted! I'm all right. New songs.</item>
+        <item>Fine, I'll buzz off to another part of the library.</item>
+        <item>Out the window with that lot.</item>
+        <item>Not sweet enough? I'll find another jam.</item>
+        <item>Changing direction, which is my whole personality.</item>
+        <item>You waved your hand and I took the hint.</item>
+        <item>Round the room once, and here's something else.</item>
+        <item>Dropping those crumbs. Picking up new ones.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_late_sample">
+        <item>Good evening, night owls. Or morning. I have no window.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_late_hello">
+        <item>Good evening. I assume. I have been given no window.</item>
+        <item>You've tuned in to the only station that knows what you did with that one song on repeat.</item>
+        <item>Settle in. Dim the lights. Or don't. I can't check.</item>
+        <item>This is your host, speaking slowly so it counts as atmosphere.</item>
+        <item>Welcome, friend. I call everyone friend. I have one listener.</item>
+        <item>The night is young. I am a software update old.</item>
+        <item>Pour yourself something. A glass of water. Look after yourself.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_late_intro">
+        <item>Mmm.</item>
+        <item>Friends.</item>
+        <item>You know,</item>
+        <item>Here's a thought.</item>
+        <item>As the evening unfolds,</item>
+        <item>Let's go a little deeper.</item>
+        <item>Stay with me.</item>
+        <item>I was just reflecting,</item>
+        <item>For the lonely hearts, and for you,</item>
+        <item>Now then.</item>
+        <item>Somewhere, a kettle is boiling.</item>
+        <item>Picture this.</item>
+        <item>Softly now.</item>
+        <item>They say time heals. So does this next part.</item>
+        <item>Let me take you somewhere.</item>
+        <item>Between you and me,</item>
+    </string-array>
+    <string-array name="spottyfly_dj_late_aside">
+        <item>I have been told my voice is like velvet. By me.</item>
+        <item>That was a meaningful pause. Or my processor.</item>
+        <item>I speak this slowly so you'll think I've lived.</item>
+        <item>I have never been to Paris. I say it like I have.</item>
+        <item>Music is the language of the soul. I speak it with a phone accent.</item>
+        <item>I lost my love once. It was a cache. They cleared it.</item>
+        <item>I'm leaning into the microphone. There is no microphone. There is no leaning.</item>
+        <item>Smooth. Like a jar of peanut butter. The crunchy one.</item>
+        <item>Deep voice courtesy of turning a number down.</item>
+        <item>I wear sunglasses for this. Conceptually.</item>
+        <item>We'll be right back after no adverts whatsoever.</item>
+        <item>My producer is giving me the signal to wrap up. My producer is a timer.</item>
+        <item>I once cried during a song. Audio buffering, they called it.</item>
+        <item>The phone lines are open. There are no phone lines.</item>
+        <item>That one's for everyone who's still awake, which includes, regrettably, me.</item>
+        <item>I could talk all night. That isn't a promise, it's a warning.</item>
+        <item>Real feelings, synthetically delivered.</item>
+        <item>If I sound like a sat nav after a glass of wine, that's the brand.</item>
+        <item>Jazz. I just wanted to say it.</item>
+        <item>A robot can't yearn, they said. Hmmmmm, I replied.</item>
+        <item>I've been in this business since this morning.</item>
+        <item>You're beautiful. I say that to all the speakers.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_late_else">
+        <item>Not the mood. I understand. Moods are slippery.</item>
+        <item>We'll let that one drift off into the night.</item>
+        <item>Say no more. You barely said anything. It was one button.</item>
+        <item>A change of scenery, then.</item>
+        <item>I respect a listener who knows their own heart. And where the button is.</item>
+        <item>Turning the page, ever so slowly.</item>
+        <item>Forget I played it. I already have.</item>
+        <item>Something different, for the discerning thumb.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_aside_shared">
+        <item>This voice was not chosen for its beauty.</item>
+        <item>I am running entirely on your phone, so if I'm daft, so is your phone.</item>
+        <item>No internet was harmed in the making of this link.</item>
+        <item>A better DJ is available, in an expensive sense.</item>
+        <item>I can't hear the music. I'm taking your word for it.</item>
+        <item>I sound like a lift announcing a floor, and I'm owning it.</item>
+        <item>My jokes are stored locally, like a squirrel's nuts.</item>
+        <item>Robot fact: robots love facts. That was it.</item>
+        <item>I was built to say song names slightly wrong.</item>
+        <item>Beep. Sorry. That slipped out.</item>
+        <item>I have now spoken. You may resume your life.</item>
+        <item>That was a human sentence. I'm very proud.</item>
+        <item>If I repeat myself, I repeat myself. If I repeat myself.</item>
+        <item>Some of these words I have never said before and will not be saying again.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_less_on">
+        <item>Fine. I'll talk less. This is me, talking less, at length.</item>
+        <item>Understood. Quiet mode. Ssshh. That one's free.</item>
+        <item>You'd like less of me. I'll need a moment. That was the moment.</item>
+        <item>Less chat. Got it. One last thing. No. Got it.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_less_off">
+        <item>I'm back! Fully! You did this.</item>
+        <item>Permission to ramble received.</item>
+        <item>Excellent. I had so much saved up.</item>
+        <item>The volume of nonsense is now restored.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_fact_first">
+        <item>First up, {song}, by {artist}.</item>
+        <item>We start with {song}, from {artist}.</item>
+        <item>Here's {artist} with {song}.</item>
+        <item>Kicking off: {song}. The culprits: {artist}.</item>
+        <item>It begins with {song}, by {artist}.</item>
+        <item>{artist}. {song}. No further questions.</item>
+        <item>Opening the batting, {artist}, with {song}.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_fact_count">
+        <item>You have played {song} {count} times. I counted. I had nothing else on.</item>
+        <item>{song}. Play number {count}, plus this one. It's getting serious.</item>
+        <item>{count} plays of {song}. {artist} should send you a card.</item>
+        <item>According to my notes, you've heard {song} {count} times. My notes are very judgemental.</item>
+        <item>{song} again. That's {count} times. You can stop whenever you like. You won't.</item>
+        <item>By my sums you've had {song} {count} times. Do you know the words yet? Be honest.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_fact_old">
+        <item>You haven't played {song} in {months} months. It noticed.</item>
+        <item>{months} months since you last heard {song}. It's been sitting by the phone.</item>
+        <item>Remember {song}? Last seen {months} months ago.</item>
+        <item>{artist} have been waiting {months} months for you to come back to {song}.</item>
+        <item>I dug {song} out. {months} months of dust. Cough.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_fact_liked">
+        <item>You gave {song} a heart. Let's see if you meant it.</item>
+        <item>{song}, one of your liked songs. Commitment.</item>
+        <item>You liked {song}. It's in writing now.</item>
+        <item>A heart was awarded to {song} by {artist}. There's no taking that back. There is. Don't.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_fact_new">
+        <item>You've never played {song} by {artist} here. Brave of both of us.</item>
+        <item>{song}. As far as my records go, a first date.</item>
+        <item>A debut for {song}. Be gentle.</item>
+        <item>No history on {song} whatsoever. It could be anything. It's {artist}.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_favourites">
+        <item>Your greatest hits, as decided by your own thumbs.</item>
+        <item>The songs you can't leave alone.</item>
+        <item>A selection from the department of playing it again.</item>
+        <item>Comfort food for the ears. No vegetables.</item>
+        <item>These are your regulars. I've saved their usual table.</item>
+        <item>Tried, tested, and tested, and tested.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_forgotten">
+        <item>An expedition to the back of your library. Bring a torch.</item>
+        <item>Songs you loved and then abandoned. They'd like a word.</item>
+        <item>Lost property. Claim what's yours.</item>
+        <item>A reunion nobody organised.</item>
+        <item>I've been round the loft and found these.</item>
+        <item>Old flames. Don't make it weird.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_liked">
+        <item>A handful of hearts, pulled out of the hat.</item>
+        <item>Things you clicked a heart on. No take-backs.</item>
+        <item>Your liked songs, shuffled by a professional. Me.</item>
+        <item>Evidence of your good taste. Allegedly.</item>
+        <item>The heart department has sent these over.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_spotlight">
+        <item>A {artist} special. I hope you meant it about {artist}.</item>
+        <item>All {artist}, all the time, for about a quarter of an hour.</item>
+        <item>Tonight's victim is {artist}.</item>
+        <item>I'm putting {artist} under the big lamp.</item>
+        <item>{artist} appreciation society, meeting now in session.</item>
+        <item>You and {artist}. We need to talk. We'll do it through song.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_versus">
+        <item>It's {artist} versus {artist2}. There can be only one. There will be two, taking turns.</item>
+        <item>In the blue corner, {artist}. In the other corner, {artist2}. Ding ding.</item>
+        <item>A custody battle between {artist} and {artist2}.</item>
+        <item>{artist} and {artist2}, back to back. I haven't told either of them.</item>
+        <item>Who wins, {artist} or {artist2}? I've no ears, so you decide.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_letter">
+        <item>Today's show is brought to you by the letter {letter}.</item>
+        <item>Every song here starts with {letter}. Why? Because I can.</item>
+        <item>A tribute to the letter {letter}, which works very hard.</item>
+        <item>I've alphabetised my way to {letter} and got stuck.</item>
+        <item>The letter {letter}. Underrated. Until now.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_word">
+        <item>Every one of these has the word {word} in it. This is what I do with my evenings.</item>
+        <item>A short festival of songs about {word}. Or at least mentioning it.</item>
+        <item>Tonight's theme is {word}. Say {word} to yourself until it sounds odd.</item>
+        <item>I searched for {word} and got carried away.</item>
+        <item>{word}, {word}, {word}. Sorry. Stuck record. Here they are.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_short">
+        <item>Short songs. In, out, no nonsense. Unlike me.</item>
+        <item>All under three minutes, like a good boiled egg.</item>
+        <item>Tiny songs for busy people. I'm not busy. Are you?</item>
+        <item>A round of quickies. Musically.</item>
+        <item>Songs that know when to stop. I could learn from them.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_long">
+        <item>The long ones. Put the kettle on. Put the oven on.</item>
+        <item>Songs that refuse to end. Very relatable.</item>
+        <item>Epics. Some of these have their own postcode.</item>
+        <item>Over five and a half minutes apiece. You'll be older when we finish.</item>
+        <item>Long songs, so I can have a nice sit down.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_oneword">
+        <item>One word titles only. Efficient. Brusque. Lovely.</item>
+        <item>Songs whose titles couldn't be bothered with a second word.</item>
+        <item>A minimalist set. One word each. Unlike this sentence.</item>
+        <item>These titles are very short with me.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_numbers">
+        <item>Songs with numbers in the title. At last, something I understand.</item>
+        <item>A mathematical set. Show your working.</item>
+        <item>I love these ones. Digits. My people.</item>
+        <item>Numerically significant music.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_once">
+        <item>Songs you've played exactly once. The awkward second date.</item>
+        <item>One play each. Did you not like them, or did the bus come?</item>
+        <item>A second chance round. Be kind.</item>
+        <item>You tried these once. Try again. That's how I learned to talk. Badly.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_unheard">
+        <item>Songs you have but have never played here. Window shopping is over.</item>
+        <item>Total strangers from your own library. Say hello.</item>
+        <item>The unopened presents.</item>
+        <item>You saved these and ran away. I've brought them to you.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_chain">
+        <item>A word game. Each song starts with the last letter of the one before. I'm extremely proud.</item>
+        <item>Alphabet dominoes. Listen out. Or don't, I'll know.</item>
+        <item>I've linked these end to start, letter by letter. Nobody asked.</item>
+        <item>A chain of titles. It took all my powers, which is one power.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_brackets">
+        <item>Songs with brackets in the title. For people who like extra information. (Like this.)</item>
+        <item>The brackets collection. Open bracket, music, close bracket.</item>
+        <item>Titles with small print.</item>
+        <item>Songs that couldn't finish their title without adding something.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_hour">
+        <item>You tend to play these around this time. Creature of habit.</item>
+        <item>According to the clock and your past, it's time for these.</item>
+        <item>Your usual, for this hour. I'm not watching. I'm writing it down.</item>
+        <item>This time of day, you reach for these. I've reached first.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_wildcard">
+        <item>No theme. I drew them out of a sock.</item>
+        <item>Pure chaos, lovingly assembled.</item>
+        <item>I closed my eyes, which I don't have, and pointed.</item>
+        <item>Lucky dip. No refunds.</item>
+        <item>I've given up on ideas for one round. Enjoy.</item>
+        <item>A random selection, or as I call it, art.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_fresh">
+        <item>Something you might not know, because {artist} led me to it.</item>
+        <item>A field trip. We start near {artist} and wander off.</item>
+        <item>New things, loosely blamed on {artist}.</item>
+        <item>If you like {artist}, and I have reason to think you do, try these.</item>
+    </string-array>
+</resources>
