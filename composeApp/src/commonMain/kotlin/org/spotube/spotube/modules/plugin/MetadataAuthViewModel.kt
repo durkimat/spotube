@@ -80,6 +80,11 @@ class MetadataAuthViewModel(
     fun login() {
         if (isLoggingIn.value) return
         val service = pluginManager.selectedMetadataPlugin.value ?: return
+        // SpottyFly: ListenBrainz signs in on our own panel.
+        if (service.pluginId == org.spotube.spotube.spottyfly.BRAINZ_ID) {
+            org.koin.mp.KoinPlatform.getKoin().get<org.spotube.spotube.spottyfly.SpottyFlyBrainzSignIn>().open()
+            return
+        }
         // The login runs in the plugin manager's scope so it survives this screen; we only wait on it.
         val task = pluginManager.launchTask {
             runCatching { service.use { coreAPI.login() } }

@@ -25,6 +25,7 @@ import org.spotube.spotube.modules.plugin.PluginManager
 import spotube.composeapp.generated.resources.*
 
 private const val RADIO_LENGTH = 30
+private const val VARIED_ENOUGH = 15
 
 /** The songs a radio from [seed] is made of: no repeats, nothing blocked, nothing already queued. */
 internal fun spottyFlyRadioPick(
@@ -89,7 +90,10 @@ internal class SpottyFlyRadio(
         val entries = picked.map { QueueEntry.StreamingTrack(track = it, url = "") }
         if (playing) {
             queue.addAllAfterCurrent(entries)
-            say(getString(Res.string.spottyfly_radio_next, picked.size))
+            say(
+                if (picked.size == 1) getString(Res.string.spottyfly_radio_next_one)
+                else getString(Res.string.spottyfly_radio_next, picked.size),
+            )
         } else {
             queue.load(listOf(QueueEntry.StreamingTrack(track = seed, url = "")) + entries, autoPlay = true)
             say(getString(Res.string.spottyfly_radio_started, seed.title))
@@ -98,13 +102,15 @@ internal class SpottyFlyRadio(
 
     /** What the song radio's sources suggest, or songs by the artist and those like them. */
     private suspend fun similar(seed: MetadataTrack): List<MetadataTrack> {
-        val suggested = suggestions.like(listOf(seed), RADIO_LENGTH)
-        if (suggested.size >= 5) return suggested
-        val artist = seed.artists.firstOrNull()?.id?.takeIf { it.isNotBlank() } ?: return suggested
+        // Another source is asked while there is too little once the artist's own are limited.
+        val enough = { found: List<MetadataTrack> -> variedRadio(found, seed).size >= VARIED_ENOUGH }
+        val suggested = suggestions.like(listOf(seed), RADIO_LENGTH, enough)
+        if (enough(suggested)) return variedRadio(suggested, seed)
+        val artist = seed.artists.firstOrNull()?.id?.takeIf { it.isNotBlank() } ?: return variedRadio(suggested, seed)
         val own = attempt { artists.topTracks(artist) }.orEmpty()
         val others = attempt { artists.relatedArtists(artist)?.items }.orEmpty().take(5)
             .flatMap { other -> attempt { artists.topTracks(other.id) }.orEmpty().take(5) }
-        return suggested + (own.take(8) + others).shuffled()
+        return variedRadio(suggested + (own.take(8) + others).shuffled(), seed)
     }
 
     private suspend fun <T> attempt(block: suspend () -> T): T? = try {

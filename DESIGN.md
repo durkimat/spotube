@@ -144,9 +144,16 @@ in `SpottyFlyPage.kt`, not from new ones.
   way. Searching MusicBrainz needs no account; listens, mixes and song radio need the ListenBrainz token. Its search
   asks for every typed word, so that the recording itself comes before covers. An older ListenBrainz plugin is left
   as it is: it isn't removed by itself.
+- Signing in to ListenBrainz is our own panel, like HolyArrs', not the plugin's web page: the owner found the page
+  badly out of theme.
+- A song radio is mostly other artists: no more than 5 of its songs are by the one it started from, and the next
+  source is asked when that leaves too few. Endless playback isn't limited.
+- Screens taken from Spotube wear our line icons at our sizes: the owner noticed the queue's two small filled ones.
+- Our short messages near the foot of the screen ("Finding similar songs…") wear the theme's colours and font.
 - "Song radio" on the Order tab says who suggests songs for "Start a radio" and endless playback: the music service
   first, then ListenBrainz, to start with. The next is asked only when too few come back. It shows only with
   ListenBrainz signed in beside another music service.
+- NewPipe YouTube and a YouTube Music plugin stay separate entries, each saying plainly what it is for.
 - With no music plugin, Liked Songs and Search still work, on what is on the phone, and say how to get more.
 
 ## The Spotify plugin
@@ -386,4 +393,6 @@ Podcast Index takes the listener's own key: its terms forbid one built into open
 - Removed: the spectrum analyser.
 - Parked until the owner raises them: a richer visual effects engine, a fuller comparison with mornye, audio
   through Music Assistant.
+- On the backlog: the Spotify Web API, to have Spotify Connect speakers (the owner's Amazon ones among them) play.
+  Not looked into yet.
 - Nothing is submitted to the Spotube project without the owner reading it first and saying so.

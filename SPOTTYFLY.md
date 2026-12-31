@@ -93,6 +93,8 @@ Never keep two of the same thing, unless each does something the other can't.
 - Bundled plugins (`SpottyFlyBundled.kt`): a patched copy of the Spotify one, and our Jellyfin and Music Assistant
   ones, which take no job until set up (`takeVacantJobs` in `PluginManager`); theirs are installed by hand. Also
   our copy of the MusicBrainz + ListenBrainz one (`listenbrainz.smplug`, `BRAINZ_ID`).
+- ListenBrainz signs in on our panel (`SpottyFlyBrainzSignIn.kt`). Hooks: `PluginViewModel.login` and
+  `MetadataAuthViewModel.login`; a new way into a plugin's sign-in needs the same.
 - Song radio from the service, ListenBrainz or both (`SpottyFlySuggestions.kt`). Hooks: endless playback in
   `DeviceAudioPlayerQueue`, and the list in `DefaultAbilityPluginList`.
 - A signed-in plugin still says so after being switched away from (`SpottyFlyBackupServices`; hook in

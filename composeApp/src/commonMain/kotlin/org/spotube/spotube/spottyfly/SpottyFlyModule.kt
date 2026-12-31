@@ -62,6 +62,7 @@ val spottyFlyModule = module {
     single {
         SpottyFlyRadio(get(), get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default), get())
     }
+    single { SpottyFlyBrainzSignIn(get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     single {
         val database = get<Database>()
         SpottyFlySuggestions(get(), get(), get(), get()) {

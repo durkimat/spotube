@@ -18,6 +18,9 @@
 package org.spotube.spotube.modules.shell.player_queue
 
 
+import compose.icons.feathericons.Trash2
+import compose.icons.feathericons.PlusSquare
+import compose.icons.FeatherIcons
 import org.spotube.spotube.spottyfly.SpottyFlySongBadge
 import org.spotube.spotube.spottyfly.ClearableFieldPadding
 import org.spotube.spotube.spottyfly.ClearableField
@@ -208,15 +211,18 @@ fun PlayerQueueContent(
                         contentPadding = ClearableFieldPadding,
                     )
                 }
+                val ours = org.spotube.spotube.spottyfly.LocalSpottyFly.current != null
                 if (state.canSaveAsPlaylist) {
                     MillenniumTooltip(stringResource(Res.string.queue_save_as_playlist)) {
                         MillenniumIconButton(
                             onClick = viewModel::openSaveQueueDialog,
                             style = MillenniumIconButtonStyle.Quiet
                         ) {
+                            // SpottyFly: our line icons, at the size of the rows' own.
                             AppIcon(
-                                Iconsax.IconsaxMusicPlaylist,
-                                contentDescription = stringResource(Res.string.queue_save_as_playlist)
+                                if (ours) FeatherIcons.PlusSquare else Iconsax.IconsaxMusicPlaylist,
+                                contentDescription = stringResource(Res.string.queue_save_as_playlist),
+                                modifier = if (ours) Modifier.size(24.dp) else Modifier,
                             )
                         }
                     }
@@ -227,9 +233,11 @@ fun PlayerQueueContent(
                             onClick = viewModel::clearQueue,
                             style = MillenniumIconButtonStyle.Quiet
                         ) {
+                            // SpottyFly: our line icons, at the size of the rows' own.
                             AppIcon(
-                                Iconsax.IconsaxTrash,
-                                contentDescription = stringResource(Res.string.queue_clear_queue)
+                                if (ours) FeatherIcons.Trash2 else Iconsax.IconsaxTrash,
+                                contentDescription = stringResource(Res.string.queue_clear_queue),
+                                modifier = if (ours) Modifier.size(24.dp) else Modifier,
                             )
                         }
                     }

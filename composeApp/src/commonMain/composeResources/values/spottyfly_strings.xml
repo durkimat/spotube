@@ -76,6 +76,16 @@
     <string name="spottyfly_retry">Try again</string>
     <string name="spottyfly_no_plugin">Add your music plugins and sign in to fill this page.</string>
     <string name="spottyfly_add_plugins">Add plugins</string>
+    <string name="spottyfly_brainz_title">Sign in to ListenBrainz</string>
+    <string name="spottyfly_brainz_token">User token</string>
+    <string name="spottyfly_brainz_refused">ListenBrainz didn’t accept that token. Copy it again and check nothing is missing.</string>
+    <string name="spottyfly_brainz_unreachable">Couldn’t reach ListenBrainz. Check the connection and try again.</string>
+    <string name="spottyfly_brainz_help">Where to find your token</string>
+    <string name="spottyfly_brainz_help_1">Open ListenBrainz with the button below and sign in.</string>
+    <string name="spottyfly_brainz_help_2">On its Settings page, copy the User token.</string>
+    <string name="spottyfly_brainz_help_3">Come back here, paste it and tap Connect.</string>
+    <string name="spottyfly_brainz_help_note">The token stays on this phone and is only sent to ListenBrainz.</string>
+    <string name="spottyfly_brainz_open">Open ListenBrainz</string>
     <string name="spottyfly_song_radio_title">Song radio</string>
     <string name="spottyfly_song_radio_help">Asked in order for songs like the one you start a radio from, and for endless playback. If the first finds too few, the next is asked too.</string>
     <string name="spottyfly_search_phone">Search finds the songs on your phone. Add a music plugin to search for more.</string>
@@ -251,6 +261,7 @@
     <string name="spottyfly_radio_finding">Finding similar songs…</string>
     <string name="spottyfly_radio_started">Playing %1$s radio</string>
     <string name="spottyfly_radio_next">%1$d similar songs will play next</string>
+    <string name="spottyfly_radio_next_one">1 similar song will play next</string>
     <string name="spottyfly_radio_failed">Couldn't find similar songs right now</string>
     <string name="spottyfly_searching">Searching…</string>
     <string name="spottyfly_kind_song">Song</string>

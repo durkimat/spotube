@@ -582,6 +582,11 @@ class PluginViewModel(
 
     fun login(plugin: PluginEntry) {
         if (plugin.id in _screenState.value.authInProgressIds) return
+        // SpottyFly: ListenBrainz signs in on our own panel.
+        if (plugin.id == org.spotube.spotube.spottyfly.BRAINZ_ID) {
+            org.koin.mp.KoinPlatform.getKoin().get<org.spotube.spotube.spottyfly.SpottyFlyBrainzSignIn>().open()
+            return
+        }
         val active = findServiceForPlugin(plugin.id)
         trackAuthTask(plugin.id, pluginManager.launchTask {
             (active ?: accounts.one(plugin))?.use { coreAPI.login() }

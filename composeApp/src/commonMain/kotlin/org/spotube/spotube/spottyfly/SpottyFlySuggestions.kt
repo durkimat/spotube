@@ -28,12 +28,28 @@ internal fun radioOrder(saved: List<SpottyFlySource>?): List<SpottyFlySource> {
     return kept + all.filter { id -> kept.none { it.id == id } }.map { SpottyFlySource(it, true) }
 }
 
-/** What the sources asked so far have between them, asking no more once there are [enough]. */
-internal suspend fun <T> untilEnough(asks: List<suspend () -> List<T>>, enough: Int = ENOUGH): List<T> {
+/** The most songs by the artist a radio started from that it may have. */
+private const val OWN_MOST = 5
+
+/** [found] without the song itself, and with no more than a few by its artists: a radio is for others too. */
+internal fun variedRadio(found: List<MetadataTrack>, seed: MetadataTrack, most: Int = OWN_MOST): List<MetadataTrack> {
+    // By name: the sources don't share their numbers for artists.
+    val own = seed.artists.mapTo(HashSet()) { it.name.trim().lowercase() }
+    var kept = 0
+    return found.filter { it.id != seed.id }.distinctBy { it.id }.filter { song ->
+        song.artists.none { it.name.trim().lowercase() in own } || kept++ < most
+    }
+}
+
+/** What the sources asked so far have between them, asking no more once that is [enough]. */
+internal suspend fun <T> untilEnough(
+    asks: List<suspend () -> List<T>>,
+    enough: (List<T>) -> Boolean = { it.size >= ENOUGH },
+): List<T> {
     val found = mutableListOf<T>()
     for (ask in asks) {
         found += ask()
-        if (found.size >= enough) break
+        if (enough(found)) break
     }
     return found
 }
@@ -49,7 +65,11 @@ internal class SpottyFlySuggestions(
     private val prefs: SpottyFlyPrefs,
     private val brainzSignedIn: suspend () -> Boolean,
 ) {
-    suspend fun like(seeds: List<MetadataTrack>, limit: Int): List<MetadataTrack> {
+    suspend fun like(
+        seeds: List<MetadataTrack>,
+        limit: Int,
+        enough: (List<MetadataTrack>) -> Boolean = { it.size >= ENOUGH },
+    ): List<MetadataTrack> {
         // The list is only offered with ListenBrainz signed in beside another service; without that,
         // what was chosen there must not leave the radio with nobody to ask.
         val choosing = plugins.selectedMetadataPlugin.value?.pluginId != BRAINZ_ID && attempt { brainzSignedIn() } == true
@@ -60,7 +80,8 @@ internal class SpottyFlySuggestions(
                 suspend {
                     attempt { if (id == RADIO_SERVICE) fromService(seeds, limit) else fromBrainz(seeds, limit) }.orEmpty()
                 }
-            }
+            },
+            enough,
         ).distinctBy { it.id }
     }
 

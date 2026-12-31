@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.foundation.border
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.spotube.spotube.modules.library.PlaylistNote
@@ -175,6 +176,7 @@ fun SpottyFlyHost(
             SpottyFlyNotice()
             PlaylistNotes()
             SpottyFlyUpdatePrompt()
+            SpottyFlyBrainzSignInSheet()
         }
     }
 }
@@ -432,10 +434,14 @@ private fun Toast(text: String) {
         Modifier.fillMaxSize().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 148.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
+        // Solid, in the theme's colours: the panel fill alone can be see-through.
         BasicText(
             text,
-            Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White).padding(horizontal = 16.dp, vertical = 10.dp),
-            style = TextStyle(color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+            Modifier.clip(RoundedCornerShape(14.dp)).background(MillenniumTheme.colors.background)
+                .background(MillenniumTheme.colors.raised)
+                .border(1.dp, AppTheme.colors.outlineVariant, RoundedCornerShape(14.dp))
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            style = AppTheme.typography.bodyMedium.copy(color = MillenniumTheme.colors.text),
         )
     }
 }
