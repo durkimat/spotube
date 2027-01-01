@@ -14,9 +14,9 @@ internal enum class DjCharacter(
     val key: String, val pitch: Float, val speed: Float, val country: String,
     val swing: List<Float> = listOf(1f), val drifts: Boolean = false,
 ) {
+    Fly("fly", 2f, 1.15f, "GB", listOf(1f, 1.12f, 0.9f), drifts = true),
     Deadpan("deadpan", 0.65f, 0.82f, "GB"),
     Intern("intern", 1.5f, 1.3f, "AU", listOf(1f, 1.15f, 1.3f, 0.9f)),
-    Fly("fly", 2f, 1.15f, "GB", listOf(1f, 1.12f, 0.9f), drifts = true),
     Host("host", 1.05f, 1.05f, "US", listOf(1.3f, 0.75f, 1.45f, 1f)),
 }
 

@@ -52,6 +52,10 @@ Never keep two of the same thing, unless each does something the other can't.
   lines spoken by the phone. Lines are in `spottyfly_dj_strings.xml`; `DjLines` takes a plain map, so lines from
   elsewhere can be added to it. Hooks: `SpottyFlyHome`, `Modules.android.kt`, the manifest's `queries` for
   text-to-speech, `AudioPlayerInterface.setDuck`; endless playback is held off while it is on.
+  Its studio is drawn over the shell (hook in `App.kt`; the status bar is handled in `SpottyFlyHost`), and it asks
+  their `CrossfadeService` for a blend through `atLeast` (`SpottyFlyBlend`).
+- Tempo and beat detection (`rust/beats.rs`), added to their track analysis (`audio_analysis.rs`, `AudioAnalysis`,
+  `TRACK_ANALYSIS_VERSION` 3: keep it above theirs after a merge).
 - Home, Search categories, "For you" mixes from ListenBrainz and from what was heard here.
 - Universal search (`SpottyFlySearchScreen.kt`, `SpottyFlySearcher.kt`, `SpottyFlyPodcastResults.kt`), in place of
   their Search screen's body. Hooks: `SearchScreen`, `SearchScreenViewModel.rememberSearch`, the "Search everywhere"

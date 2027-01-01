@@ -285,22 +285,26 @@ Agreed after build 99 and built in build 100.
 
 ## DJ (beta)
 
-Built in build 101; changed after the owner tried it.
+Built in build 101; changed after each try. The owner wants it to feel like a DJ in a special place, not a playlist,
+and to have fun with it; in time to mix like one (beats, intros, blends).
 
 - It must be funny, with plenty of variety in what is said and in the ideas for what to play, and it pokes fun at its
-  own robotic voice. The owner finds the voice clear and good, and wants it more over the top.
+  own robotic voice. It should stay creative: don't narrow it to what has been played before.
 - It runs on the phone and works with no connection. It calls no outside service to write or speak. Later, an online
   source may refresh the lines and ideas while connected, as an addition to the built-in ones, never instead.
 - Lines are written, not generated: pieces combined at random, none repeated until many others have been said.
-- **In use it is only controls.** "DJ" on Home starts it in one tap; once on, it shows the set's name, which song of
-  it is playing, "Something else", "Say again" and "Stop". What the DJ says is never printed.
-- **Its choices are in Settings, Playback**, not on the DJ: who is on, and talking "Every song" (to start with) or
-  "Every four songs".
+- **The studio** (chosen from three mock-ups): a full screen with The Fly, the resident DJ, on the decks. Records
+  turn and lights move with the music, wings with the talk. It is dark whatever the theme; only the accent follows.
+  "DJ" on Home starts it and goes there; leaving it keeps the DJ playing.
+- **Setting the mood:** Older, Newer, Livelier, Chilled and More like this hold until tapped again; "Not this one"
+  skips and never plays it again; "Surprise me" starts a fresh set. The DJ answers each aloud, and says so when it
+  can't tell (no release dates, or songs not yet timed).
+- What the DJ says is never printed.
+- Its other choices are in Settings, Playback: who is on (the others are guests, drawn as a figure), and talking
+  "Every song" or "Every four songs".
+- Songs blend into each other while it is on (the app's crossfade, 6 s at the least). Beat matching is not built:
+  tempo and beats are measured for it (`beats.rs`), and the two-player crossfade is not exact enough to mix to.
 - It never queues or announces a song that no source can play: each set is checked first.
-- Sets of four around one idea. It says what the idea is as a set starts, and says a short word over the start of
-  every other song (the music drops while it talks).
-- Four characters who must sound plainly unlike each other: deadpan, overexcited intern, the Fly and a game show
-  host. (A late-night host sounded too like the deadpan one.)
 - The voice is the phone's own text-to-speech, preferring one that works offline. It speaks only from the phone.
 
 ## Audiobooks and podcasts

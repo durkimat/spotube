@@ -1,6 +1,7 @@
 mod metadata;
 mod discord_rpc;
 mod audio_analysis;
+mod beats;
 mod audio_engine;
 mod dash_manifest;
 mod mpeg_ts;

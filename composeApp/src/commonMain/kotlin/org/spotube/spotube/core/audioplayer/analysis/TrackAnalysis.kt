@@ -41,7 +41,11 @@ data class AudioAnalysis(
     val samplePeakDb: Double?,
     val musicStartMs: Long,
     val musicEndMs: Long,
-    val fadeOutStartMs: Long?) {
+    val fadeOutStartMs: Long?,
+    /** SpottyFly: beats a minute, where the first falls, and how sure (0 to 1); null with no steady beat. */
+    val tempoBpm: Double? = null,
+    val beatOffsetMs: Long? = null,
+    val tempoStrength: Double? = null) {
     val musicStart: Duration get() = musicStartMs.milliseconds
     val musicEnd: Duration get() = musicEndMs.milliseconds
     val fadeOutStart: Duration? get() = fadeOutStartMs?.milliseconds
@@ -51,7 +55,7 @@ data class AudioAnalysis(
  * Bump when the analyser's results change meaning, so stored ones are measured again. Results
  * from another version are ignored.
  */
-const val TRACK_ANALYSIS_VERSION = 2
+const val TRACK_ANALYSIS_VERSION = 3
 
 /**
  * The key an entry's analysis is stored under: the streamed track's id (its audio can change when

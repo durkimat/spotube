@@ -50,6 +50,12 @@ pub struct TrackAnalysis {
     pub music_end_ms: u64,
     /// Where the track's own fade-out starts, if it has one (it then ends at [music_end_ms]).
     pub fade_out_start_ms: Option<u64>,
+    /// SpottyFly: beats a minute, when the track has a steady enough beat to tell.
+    pub tempo_bpm: Option<f64>,
+    /// SpottyFly: where the first beat of that tempo's grid falls, from the start of the file.
+    pub beat_offset_ms: Option<u64>,
+    /// SpottyFly: how sure that tempo is, 0 to 1; [crate::beats::SURE] and up is safe to mix to.
+    pub tempo_strength: Option<f64>,
 }
 
 #[derive(Debug, uniffi::Error)]
@@ -191,6 +197,7 @@ struct Meter {
     block_filled: u64,
     /// Mean power of each finished block, in dBFS.
     blocks_db: Vec<f32>,
+    beats: crate::beats::Onsets,
 }
 
 impl Meter {
@@ -210,6 +217,7 @@ impl Meter {
             block_power: 0.0,
             block_filled: 0,
             blocks_db: Vec::new(),
+            beats: crate::beats::Onsets::new(rate),
         })
     }
 
@@ -218,13 +226,16 @@ impl Meter {
             .map_err(|e| AudioAnalysisError::DecodeError { reason: e.to_string() })?;
         for frame in interleaved.chunks_exact(self.channels) {
             let mut power = 0.0f64;
+            let mut mono = 0.0f32;
             for &sample in frame {
+                mono += sample;
                 let magnitude = sample.abs();
                 if magnitude > self.peak && magnitude.is_finite() {
                     self.peak = magnitude;
                 }
                 power += (sample as f64) * (sample as f64);
             }
+            self.beats.add(mono / self.channels as f32);
             self.block_power += power / self.channels as f64;
             self.block_filled += 1;
             if self.block_filled == self.block_frames {
@@ -253,7 +264,11 @@ impl Meter {
         let music_end_ms = (end_block as u64 * BLOCK_MS).min(duration_ms).max(music_start_ms);
         let fade_out_start_ms = fade_out_start(&self.blocks_db[start_block..end_block])
             .map(|block| music_start_ms + block as u64 * BLOCK_MS);
+        let beat = self.beats.finish();
         TrackAnalysis {
+            tempo_bpm: beat.map(|b| b.bpm),
+            beat_offset_ms: beat.map(|b| b.offset_ms),
+            tempo_strength: beat.map(|b| b.strength),
             duration_ms,
             integrated_lufs: integrated,
             sample_peak_db: peak,

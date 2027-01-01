@@ -116,7 +116,6 @@ internal fun SpottyFlyHome() {
     var held by remember { mutableStateOf<HeldTitle?>(null) }
     var adding by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf(false) }
-    var dj by remember { mutableStateOf(false) }
     val djay: SpottyFlyDj = koinInject()
     val editing = ui.editingHome
     // Leaving Home ends the editing.
@@ -290,9 +289,9 @@ internal fun SpottyFlyHome() {
                             SpottyFlyMenuAvatar()
                             Spacer(Modifier.weight(1f))
                             SpottyFlyAction(stringResource(Res.string.spottyfly_dj), FeatherIcons.Mic, Modifier.padding(end = 8.dp)) {
-                                // One tap to get going; once on, the same button shows the DJ.
+                                // One tap to get going and into the studio.
                                 if (!djay.state.value.on) djay.start()
-                                dj = true
+                                djay.open()
                             }
                             SpottyFlyAction(stringResource(Res.string.spottyfly_home_edit), FeatherIcons.Edit2) { ui.editingHome = true }
                         }
@@ -333,7 +332,6 @@ internal fun SpottyFlyHome() {
         Box(Modifier.fillMaxWidth().height(top).background(MillenniumTheme.colors.background.copy(alpha = 0.85f)))
     }
 
-    if (dj) SpottyFlyDjSheet({ dj = false })
 
     held?.let { what ->
         SpottyFlySheet(what.title, { held = null }) {

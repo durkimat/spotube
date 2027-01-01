@@ -8,6 +8,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
+import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbum
+import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbumType
 import org.spotube.plugin_interfaces.plugin_apis.metadata.artist.MetadataArtist
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 
@@ -78,6 +80,26 @@ class SpottyFlyDjTest {
             }
         }
         assertEquals(listOf("1"), good.map { it.track.id })
+    }
+
+    @Test
+    fun olderAndLivelierGoByTheSongPlaying() {
+        fun dated(id: String, year: Int) = song(id, "Song $id", "Band $id").let {
+            it.copy(track = it.track.copy(album = MetadataAlbum.Detailed(
+                "$year-01-01", emptyList(), 1, "a$id", "A", null, emptyList(), MetadataAlbumType.Album, emptyList(), null,
+            )))
+        }
+        val pool = listOf(dated("1", 1970), dated("2", 1980), dated("3", 2000), dated("4", 2010), dated("5", 2020))
+        val playing = pool[2].track
+        val older = moodRun(DjMood.Older, pool, playing, emptySet(), emptyMap(), Random(1))!!
+        assertEquals(setOf("1", "2"), older.songs.map { it.track.id }.toSet())
+        val newer = moodRun(DjMood.Newer, pool, playing, emptySet(), emptyMap(), Random(1))!!
+        assertEquals(setOf("4", "5"), newer.songs.map { it.track.id }.toSet())
+        // Half time counts as the same pace: 60 is felt as 120.
+        val tempos = mapOf("1" to 60.0, "2" to 150.0, "3" to 100.0, "4" to 90.0, "5" to 80.0)
+        val livelier = moodRun(DjMood.Livelier, pool, playing, emptySet(), tempos, Random(1))!!
+        assertEquals(setOf("1", "2"), livelier.songs.map { it.track.id }.toSet())
+        assertNull(moodRun(DjMood.Chilled, pool, playing, emptySet(), emptyMap(), Random(1)))
     }
 
     @Test

@@ -238,6 +238,8 @@ fun App(
                                     }
                                 }
                             }
+                            // Over everything: the DJ's own place.
+                            org.spotube.spotube.spottyfly.SpottyFlyDjStudio()
                         }
                         when (currentRoute) {
                             Routes.WebView -> WebViewScreen(koinInject())

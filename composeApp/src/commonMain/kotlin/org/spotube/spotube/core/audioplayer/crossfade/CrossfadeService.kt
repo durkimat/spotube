@@ -72,7 +72,9 @@ class CrossfadeService(
     /** True while in a Jam room: guests follow the host's clock, so neither side crossfades. */
     jamActive: Flow<Boolean>?,
     private val hints: TransitionHints? = null,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)) {
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    /** SpottyFly: seconds to blend for at the least, whatever the setting says; its DJ asks for some. */
+    private val atLeast: Flow<Int> = flowOf(0)) {
     private val log = Logger.withTag("CrossfadeService")
     private val support: CrossfadeSupport? = audioPlayer.crossfadeSupport
 
@@ -94,12 +96,15 @@ class CrossfadeService(
                 combine(
                     settings.userSettings,
                     jamActive ?: flowOf(false),
-                    audioPlayer.playerStateFlow) { s, jam, state ->
+                    audioPlayer.playerStateFlow,
+                    atLeast) { s, jam, state, least ->
                     // Buffering/ready blips (libVLC reports them all the time while playing) must not
                     // restart the watch: that would drop a prepared tail. Only a real stop does.
                     when {
                         jam || state !in RUNNING_STATES -> Mode.OFF
-                        else -> Mode(crossfadeDuration(s.crossfadeSeconds), s.smartTransitions && hints != null)
+                        else -> Mode(
+                            crossfadeDuration(maxOf(s.crossfadeSeconds, least)), s.smartTransitions && hints != null,
+                        )
                     }
                 }.distinctUntilChanged().collectLatest { mode ->
                     when {

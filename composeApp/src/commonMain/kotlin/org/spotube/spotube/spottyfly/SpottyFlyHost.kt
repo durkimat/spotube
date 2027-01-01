@@ -162,7 +162,9 @@ fun SpottyFlyHost(
     InstallTheme(prefs, enabled)
     InstallBundledPlugins(prefs, enabled)
     val calm = rememberCalmStyle(active)
-    SystemBarIcons(MillenniumTheme.colors.background.luminance() > 0.5f)
+    // The DJ's studio is dark whatever the theme.
+    val studio by org.koin.compose.koinInject<SpottyFlyDj>().state.collectAsState()
+    SystemBarIcons(!studio.open && MillenniumTheme.colors.background.luminance() > 0.5f)
     CompositionLocalProvider(
         LocalSpottyFly provides ui.takeIf { active },
         LocalCalm provides calm,

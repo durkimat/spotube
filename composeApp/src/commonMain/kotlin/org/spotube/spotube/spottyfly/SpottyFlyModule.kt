@@ -27,6 +27,7 @@ import org.spotube.spotube.core.server.StreamingUrlRepository
 import org.spotube.spotube.core.audioplayer.QueueEntry
 import org.spotube.spotube.spottyfly.library.spottyFlyCollection
 import org.spotube.spotube.core.audioplayer.AudioPlayerQueue
+import org.spotube.spotube.core.audioplayer.analysis.TrackAnalysisRepository
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import org.spotube.spotube.core.db.Database
@@ -229,6 +230,7 @@ val spottyFlyModule = module {
     }
     single { SpottyFlyHistory("${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath()) }
     single { SpottyFlyHistoryRequest() }
+    single { SpottyFlyBlend() }
     single {
         val scope = this
         val plugins = get<PluginManager>()
@@ -263,6 +265,14 @@ val spottyFlyModule = module {
             duck = player::setDuck,
             elsewhere = { speakers.state.value.activeSpeaker != null },
             notChosen = { scope.get<SpottyFlyChoices>().skipNext() },
+            tempos = {
+                scope.get<TrackAnalysisRepository>().tempos().entries
+                    .filter { it.key.startsWith("stream:") }.associate { it.key.removePrefix("stream:") to it.value }
+            },
+            blend = get(),
+            playOrPause = {
+                if (player.playerStateFlow.value == PlayerState.PLAYING) player.pause() else player.play()
+            },
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
         )
     }

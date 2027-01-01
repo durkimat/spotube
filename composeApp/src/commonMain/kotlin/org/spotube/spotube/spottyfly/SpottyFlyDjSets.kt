@@ -40,6 +40,17 @@ internal enum class DjTheme(val key: String, val label: StringResource) {
     Wildcard("wildcard", Res.string.spottyfly_dj_wildcard),
     /** Songs from a source that the listener doesn't have yet; made by the DJ itself, as it needs a connection. */
     Fresh("fresh", Res.string.spottyfly_dj_fresh),
+    // Asked for by the listener, never the DJ's own idea.
+    Older("older", Res.string.spottyfly_dj_older),
+    Newer("newer", Res.string.spottyfly_dj_newer),
+    Livelier("livelier", Res.string.spottyfly_dj_livelier),
+    Chilled("chilled", Res.string.spottyfly_dj_chilled),
+    More("more", Res.string.spottyfly_dj_more),
+}
+
+/** What the listener can ask for, which holds until they ask for something else. */
+internal enum class DjMood(val theme: DjTheme) {
+    Older(DjTheme.Older), Newer(DjTheme.Newer), Livelier(DjTheme.Livelier), Chilled(DjTheme.Chilled), More(DjTheme.More),
 }
 
 internal data class DjRun(val theme: DjTheme, val songs: List<DjSong>, val values: Map<String, String> = emptyMap())
@@ -100,7 +111,8 @@ private fun songsFor(theme: DjTheme, pool: List<DjSong>, now: Long, hour: Int, r
         DjTheme.Brackets -> of(pool.filter { '(' in it.track.title })
         DjTheme.Hour -> of(pool.filter { song -> song.hours.count { kotlin.math.abs(it - hour) <= 1 } >= 2 })
         DjTheme.Wildcard -> of(pool)
-        DjTheme.Fresh -> null
+        // Made on request, by [moodRun].
+        DjTheme.Fresh, DjTheme.Older, DjTheme.Newer, DjTheme.Livelier, DjTheme.Chilled, DjTheme.More -> null
     }
 }
 
@@ -131,9 +143,55 @@ internal fun djRun(
     val unplayed = pool.filter { it.track.id !in played }
     val from = if (unplayed.size >= DJ_RUN) unplayed else pool
     // The plain lucky dip is kept rarer than the ideas, and last when nothing else can be made.
-    val ideas = DjTheme.entries.filter { it != DjTheme.Fresh && it != DjTheme.Wildcard }
+    val asked = DjMood.entries.map { it.theme }
+    val ideas = DjTheme.entries.filter { it != DjTheme.Fresh && it != DjTheme.Wildcard && it !in asked }
     val order = (ideas.filterNot { it in recentThemes }.shuffled(random) + ideas.filter { it in recentThemes }.shuffled(random))
         .toMutableList()
     order.add(random.nextInt(3, 8).coerceAtMost(order.size), DjTheme.Wildcard)
     return order.firstNotNullOfOrNull { songsFor(it, from, now, hour, random) }
+}
+
+internal fun releaseYear(track: MetadataTrack): Int? =
+    track.album?.releaseDate?.take(4)?.toIntOrNull()?.takeIf { it in 1900..2100 }
+
+/** Half and double time feel alike, so tempos are compared within one octave. */
+internal fun feltTempo(bpm: Double): Double {
+    var felt = bpm
+    while (felt in 1.0..<70.0) felt *= 2
+    while (felt > 160.0) felt /= 2
+    return felt
+}
+
+/**
+ * A run for what was asked, going by [current], the song playing. [tempos] holds the measured songs by id. Null when
+ * not enough is known to do it: a release date for older and newer, a measured tempo for livelier and chilled.
+ */
+internal fun moodRun(
+    mood: DjMood, pool: List<DjSong>, current: MetadataTrack?, played: Set<String>, tempos: Map<String, Double>,
+    random: Random,
+): DjRun? {
+    val others = pool.filter { it.track.id != current?.id }
+    fun <T : Comparable<T>> beyond(value: (MetadataTrack) -> T?, fits: (T, T) -> Boolean): List<DjSong> {
+        val known = others.mapNotNull { value(it.track) }.sorted()
+        val from = current?.let(value) ?: known.getOrNull(known.size / 2) ?: return emptyList()
+        return others.filter { song -> value(song.track)?.let { fits(it, from) } == true }
+    }
+    val fitting = when (mood) {
+        DjMood.Older -> beyond(::releaseYear) { it, from -> it < from }
+        DjMood.Newer -> beyond(::releaseYear) { it, from -> it > from }
+        DjMood.Livelier -> beyond({ track -> tempos[track.id]?.let(::feltTempo) }) { it, from -> it >= from + 5 }
+        DjMood.Chilled -> beyond({ track -> tempos[track.id]?.let(::feltTempo) }) { it, from -> it <= from - 5 }
+        DjMood.More -> {
+            val by = current?.artists?.firstOrNull()?.name
+            val year = current?.let(::releaseYear)
+            others.filter { song ->
+                (by != null && song.artist == by) ||
+                    (year != null && releaseYear(song.track)?.let { kotlin.math.abs(it - year) <= 2 } == true)
+            }
+        }
+    }
+    val unplayed = fitting.filter { it.track.id !in played }
+    val chosen = (if (unplayed.size >= DJ_RUN) unplayed else fitting)
+        .shuffled(random).distinctBy { it.said.lowercase() }.take(DJ_RUN)
+    return if (chosen.size < 2) null else DjRun(mood.theme, chosen, mapOf("artist" to current?.artists?.firstOrNull()?.name.orEmpty()))
 }

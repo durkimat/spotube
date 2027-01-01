@@ -318,6 +318,75 @@
         <item>And that concludes {last}.</item>
         <item>{last}, ladies and gentlemen.</item>
     </string-array>
+    <string-array name="spottyfly_dj_mood_older">
+        <item>Older! Dusting off the crates.</item>
+        <item>Back we go. Mind the cobwebs.</item>
+        <item>Vintage it is. I remember it all. I'm twelve days old.</item>
+        <item>Older, you say. Rummaging.</item>
+        <item>Time travel engaged. Hold my crumb.</item>
+        <item>Right, the classics drawer. It sticks.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_mood_newer">
+        <item>Newer! Fresh off the windowsill.</item>
+        <item>Forward! Never look back. Except with all these eyes.</item>
+        <item>Something with the wrapper still on.</item>
+        <item>Up to date, coming up.</item>
+        <item>Newer. I'll peel the sticker off.</item>
+        <item>The shiny ones, then.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_mood_livelier">
+        <item>Livelier! Wings to maximum!</item>
+        <item>Turning it up. I can't reach the knob. I'm on the knob.</item>
+        <item>Energy! I've been saving mine since breakfast.</item>
+        <item>Faster! Yes! I only have the one speed!</item>
+        <item>Shake a leg. Shake six.</item>
+        <item>Right, everybody up. That means you.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_mood_chilled">
+        <item>Chilled. Lowering the lampshade.</item>
+        <item>Easy now. Wings folded.</item>
+        <item>Slowing it down. I'll have a little sit on the fader.</item>
+        <item>Calm coming up. Don't let me nod off.</item>
+        <item>Soft ones. Shhh. Bzz.</item>
+        <item>Feet up. All of them.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_mood_more">
+        <item>More of that! Good taste. Mine, mostly.</item>
+        <item>Same again, bartender.</item>
+        <item>You liked that? Say no more. Really, I'm talking.</item>
+        <item>Following the scent.</item>
+        <item>More where that came from. I've been in the jar.</item>
+        <item>Sticking with it. Sticking is what I do.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_mood_off">
+        <item>Request dropped. I'm in charge again. Marvellous.</item>
+        <item>Back to my own ideas. Brace.</item>
+        <item>Fine, I'll freestyle. I'm all style and no free.</item>
+        <item>The decks are mine once more.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_not_this">
+        <item>Gone. Never to be spoken of.</item>
+        <item>Swatted. It won't be back.</item>
+        <item>That one's in the bin, and I've been in the bin, so I'd know.</item>
+        <item>Struck off. I've eaten the label.</item>
+        <item>Never again. I've written it on my wing.</item>
+        <item>Noted. Banished. Lovely.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_dunno_dates">
+        <item>I can't tell how old things are here. Nobody put dates on them.</item>
+        <item>No dates on these, I'm afraid. I can't carbon date a file.</item>
+        <item>I'd need release dates for that, and I've barely got feet.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_dunno_tempo">
+        <item>I haven't timed enough of your songs yet. Play a few more and ask again.</item>
+        <item>Still counting the beats. I've only got six legs to tap.</item>
+        <item>Ask me again later. I'm still learning which ones bounce.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_dunno_more">
+        <item>I couldn't find anything else like that. It's one of a kind. Like me.</item>
+        <item>That one has no friends. I'll carry on.</item>
+        <item>Nothing quite matches. Keeping my own counsel.</item>
+    </string-array>
     <string-array name="spottyfly_dj_aside_shared">
         <item>This voice was not chosen for its beauty.</item>
         <item>I am running entirely on your phone, so if I'm daft, so is your phone.</item>
@@ -504,6 +573,31 @@
         <item>New things, loosely blamed on {artist}.</item>
         <item>If you like {artist}, and I have reason to think you do, try these.</item>
     </string-array>
+    <string-array name="spottyfly_dj_theme_older">
+        <item>A trip backwards, as requested.</item>
+        <item>Older ones. Your wish, my wings.</item>
+        <item>From further back. Wipe your feet.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_newer">
+        <item>Newer ones, by popular demand. Yours.</item>
+        <item>Fresher things, as ordered.</item>
+        <item>A more recent vintage.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_livelier">
+        <item>As ordered: more bounce.</item>
+        <item>Livelier ones. Clear some floor.</item>
+        <item>Turning the wick up.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_chilled">
+        <item>As ordered: less bounce.</item>
+        <item>Gentle ones. Do not swat.</item>
+        <item>A lie down in song form.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_more">
+        <item>More like that one, since you asked.</item>
+        <item>Cousins of the last one.</item>
+        <item>I followed the smell.</item>
+    </string-array>
     <string-array name="spottyfly_dj_plain_favourites">
         <item>This set: songs you play the most.</item>
         <item>Here's the idea: songs you play the most.</item>
@@ -593,5 +687,30 @@
         <item>This set: new songs, found from {artist}.</item>
         <item>Here's the idea: new songs, found from {artist}.</item>
         <item>Coming up, a set of this: new songs, found from {artist}.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_plain_older">
+        <item>This set: older songs.</item>
+        <item>Here's the idea: older songs.</item>
+        <item>Coming up, a set of this: older songs.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_plain_newer">
+        <item>This set: newer songs.</item>
+        <item>Here's the idea: newer songs.</item>
+        <item>Coming up, a set of this: newer songs.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_plain_livelier">
+        <item>This set: faster songs.</item>
+        <item>Here's the idea: faster songs.</item>
+        <item>Coming up, a set of this: faster songs.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_plain_chilled">
+        <item>This set: slower songs.</item>
+        <item>Here's the idea: slower songs.</item>
+        <item>Coming up, a set of this: slower songs.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_plain_more">
+        <item>This set: more like the last one.</item>
+        <item>Here's the idea: more like the last one.</item>
+        <item>Coming up, a set of this: more like the last one.</item>
     </string-array>
 </resources>

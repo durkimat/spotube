@@ -494,7 +494,10 @@ val sharedModules = module {
     single { TrackAnalysisService(get(), get(), get(), get(), get(), get()) } withOptions { createdAtStart() }
     single { NormalizationService(get(), get(), get(), get()) } withOptions { createdAtStart() }
     single {
-        CrossfadeService(get(), get(), jamActive = get<JamRoomService>().role.map { it != null }, hints = get<TrackAnalysisService>())
+        CrossfadeService(
+            get(), get(), jamActive = get<JamRoomService>().role.map { it != null }, hints = get<TrackAnalysisService>(),
+            atLeast = get<org.spotube.spotube.spottyfly.SpottyFlyBlend>().seconds,
+        )
     } withOptions { createdAtStart() }
     single {
         PlaybackRecoveryService(

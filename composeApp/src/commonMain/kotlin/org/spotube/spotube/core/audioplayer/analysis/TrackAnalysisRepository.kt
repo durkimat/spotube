@@ -79,6 +79,11 @@ class TrackAnalysisRepository(private val store: DataStore<Preferences>) {
     }
 
     /** Loudness of the most recent analyses, for the gain of tracks not measured yet. */
+    /** SpottyFly: the tempo of every measured track that has one, by analysis key. */
+    suspend fun tempos(): Map<String, Double> = mutex.withLock {
+        records().mapNotNull { (key, record) -> record.analysis.tempoBpm?.let { key to it } }.toMap()
+    }
+
     suspend fun recentLoudness(limit: Int = 50): List<Double> = mutex.withLock {
         records().values.sortedByDescending { it.analysedAtMs }.mapNotNull { it.analysis.integratedLufs }.take(limit)
     }
