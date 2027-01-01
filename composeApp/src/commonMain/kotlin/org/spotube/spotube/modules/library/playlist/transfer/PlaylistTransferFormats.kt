@@ -222,7 +222,7 @@ object PlaylistTransferCodec {
         val doc = JspfDocument(
             playlist = JspfPlaylist(
                 title = playlist.title,
-                creator = "Spotube",
+                creator = "SpottyFly",
                 annotation = playlist.description?.takeIf { it.isNotBlank() },
                 date = Clock.System.now().toString(),
                 track = playlist.tracks.map { t ->

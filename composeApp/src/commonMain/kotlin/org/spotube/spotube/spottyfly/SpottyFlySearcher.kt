@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.TimeSource
 import org.spotube.plugin_interfaces.plugin_apis.metadata.album.MetadataAlbum
 import org.spotube.plugin_interfaces.plugin_apis.metadata.artist.MetadataArtist
 import org.spotube.plugin_interfaces.plugin_apis.metadata.common.PaginationStrategy
@@ -29,8 +30,8 @@ import org.spotube.spotube.spottyfly.library.CombinedLibrary
 /** The kinds of thing a music service can be searched for. */
 internal enum class MusicKind { Tracks, Artists, Albums, Playlists }
 
-/** One thing found, and who has it; [source] is blank where the library knows better. */
-internal data class Hit(val source: String, val result: MetadataSearchResult)
+/** One thing found, and who has it; [source] is blank where the library knows better, [also] who else. */
+internal data class Hit(val source: String, val result: MetadataSearchResult, val also: List<String> = emptyList())
 
 internal val MetadataSearchResult.searchKind: MusicKind?
     get() = when (this) {
@@ -74,16 +75,28 @@ private fun sameness(result: MetadataSearchResult): List<String> = when (result)
     is MetadataSearchResult.User -> listOf("u:${result.data.id}")
 }
 
-/** [found] with what is new in [more] put after it, so that nothing already on screen moves. */
+/**
+ * [found] with what is new in [more] put after it, so that nothing already on screen moves. What is there
+ * already notes who else has it.
+ */
 internal fun withNew(found: List<Hit>, more: List<Hit>): List<Hit> {
-    val seen = HashSet<String>()
-    found.forEach { seen += sameness(it.result) }
-    return found + more.filter { hit ->
+    val all = found.toMutableList()
+    val at = HashMap<String, Int>()
+    all.forEachIndexed { index, hit -> sameness(hit.result).forEach { at[it] = index } }
+    more.forEach { hit ->
         val keys = sameness(hit.result)
-        val new = keys.none { it in seen }
-        if (new) seen += keys
-        new
+        val same = keys.firstNotNullOfOrNull { at[it] }
+        if (same == null) {
+            all += hit
+            keys.forEach { at[it] = all.lastIndex }
+        } else {
+            val held = all[same]
+            if (held.source.isNotBlank() && hit.source.isNotBlank() && hit.source != held.source && hit.source !in held.also) {
+                all[same] = held.copy(also = held.also + hit.source)
+            }
+        }
     }
+    return all
 }
 
 /**
@@ -138,7 +151,7 @@ internal data class MusicFound(
 
 private const val PATIENCE_MS = 20_000L
 /** How long the first answer waits for the others, so that they can be shown together. */
-private const val TOGETHER_MS = 3_000L
+private const val TOGETHER_MS = 800L
 
 /**
  * One search over every music service that is on. A service that fails or hangs is left out, and never
@@ -206,7 +219,14 @@ internal class SpottyFlySearcher(
                     services.forEach { service ->
                         launch {
                             try {
-                                waiting += withTimeoutOrNull(PATIENCE_MS) { first(service, term) }.orEmpty()
+                                val started = TimeSource.Monotonic.markNow()
+                                val answer = withTimeoutOrNull(PATIENCE_MS) { first(service, term) }
+                                // How long each took, never what was asked for.
+                                Logger.withTag("SpottyFly").i {
+                                    "Search: ${service.pluginId} " + (answer?.let { "gave ${it.size}" } ?: "gave up") +
+                                        " after ${started.elapsedNow().inWholeMilliseconds} ms"
+                                }
+                                waiting += answer.orEmpty()
                                 if (!together) show()
                             } catch (e: CancellationException) {
                                 throw e

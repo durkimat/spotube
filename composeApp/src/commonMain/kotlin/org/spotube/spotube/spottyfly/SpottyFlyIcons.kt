@@ -38,6 +38,7 @@ internal object SpottyFlyIcons {
     private const val LOOP = "M4 12 V11 A4 4 0 0 1 8 7 H19 M16 4 L19 7 L16 10 M20 12 V13 A4 4 0 0 1 16 17 H5 M8 14 L5 17 L8 20"
     val Repeat = icon("repeat", LOOP)
     val RepeatOne = icon("repeatOne", "$LOOP M11 10.8 L12.5 10 V14.5", width = 1.8f)
+    val Lyrics = icon("lyrics", "M4 6 H20 M4 11 H20 M4 16 H14", width = 2f)
     val Queue = icon("queue", "M5 4 H19 V10 H5 Z M4 15 H20 M4 20 H20")
     val Devices = icon("devices", "M10 3 H20 V21 H10 Z M15 16 a2 2 0 1 0 0.01 0 M15 7 h0.01 M7 6 H3 V17 H7")
     val Share = icon("share", "M12 15 V4 M8 7.5 L12 3.5 L16 7.5 M8 10.5 H5.5 V20 H18.5 V10.5 H16", width = 1.8f)
@@ -81,6 +82,29 @@ internal object SpottyFlyIcons {
     val Sort = icon("sort", "M8 20 V4 M4 8 L8 4 L12 8 M16 4 V20 M12 16 L16 20 L20 16")
     val Trash = icon("trash", "M4 7 H20 M9 7 V4 H15 V7 M6 7 L7 21 H17 L18 7 M10 11 V17 M14 11 V17", width = 1.8f)
 
+    // For screens taken from Spotube.
+    private val Person = icon("person", "M12 4 a4 4 0 1 0 0.01 0 Z M4 20 c0 -4 3.6 -6 8 -6 s8 2 8 6", width = 1.8f)
+    private val Note = icon("note", "M9 18 V5 L19 3 V16 M6.5 16 a2.5 2.5 0 1 0 0.01 0 Z M16.5 14 a2.5 2.5 0 1 0 0.01 0 Z", width = 1.8f)
+    private val Playlist = icon("playlist", "M4 6 H20 M4 11 H20 M4 16 H11 M17 13 V21 M13 17 H21", width = 1.8f)
+    private val Block = icon("block", "M12 3 a9 9 0 1 0 0.01 0 Z M5.7 5.7 L18.3 18.3", width = 1.8f)
+    private val Folder = icon("folder", "M3 6 H9 L11 8.5 H21 V19 H3 Z", width = 1.8f)
+    private val FolderAdd = icon("folderAdd", "M3 6 H9 L11 8.5 H21 V19 H3 Z M12 11 V17 M9 14 H15", width = 1.8f)
+    private val Document = icon("document", "M6 3 H14 L19 8 V21 H6 Z M14 3 V8 H19 M9 13 H16 M9 17 H16", width = 1.8f)
+    private val Globe = icon("globe", "M12 3 a9 9 0 1 0 0.01 0 Z M3 12 H21 M12 3 C7 8 7 16 12 21 C17 16 17 8 12 3", width = 1.6f)
+    private val Link = icon("link", "M10 14 L14 10 M8 11 L6 13 a3.5 3.5 0 0 0 5 5 L13 16 M11 8 L13 6 a3.5 3.5 0 0 1 5 5 L16 13", width = 1.8f)
+    private val Box = icon("box", "M4 7.5 L12 3 L20 7.5 V16.5 L12 21 L4 16.5 Z M4 7.5 L12 12 L20 7.5 M12 12 V21", width = 1.8f)
+    private val Server = icon("server", "M4 4 H20 V10 H4 Z M4 14 H20 V20 H4 Z M7.5 7 h0.01 M7.5 17 h0.01", width = 1.8f)
+    private val Speaker = icon("speaker", "M4 9 H8 L13 5 V19 L8 15 H4 Z M16.5 9 a4 4 0 0 1 0 6 M19 6.5 a8 8 0 0 1 0 11", width = 1.8f)
+    private val VolumeLow = icon("volumeLow", "M4 9 H8 L13 5 V19 L8 15 H4 Z M16.5 9 a4 4 0 0 1 0 6", width = 1.8f)
+    private val VolumeOff = icon("volumeOff", "M4 9 H8 L13 5 V19 L8 15 H4 Z M16.5 9.5 L21.5 14.5 M21.5 9.5 L16.5 14.5", width = 1.8f)
+    private val Headphones = icon("headphones", "M4 18 V12 a8 8 0 0 1 16 0 V18 M4 14 H7 V20 H4 Z M17 14 H20 V20 H17 Z", width = 1.8f)
+    private val Bluetooth = icon("bluetooth", "M7 7.5 L17 16.5 L12 21 V3 L17 7.5 L7 16.5", width = 1.8f)
+    private val Eye = icon("eye", "M2.5 12 C5 7 8.5 5.5 12 5.5 S19 7 21.5 12 C19 17 15.500 18.5 12 18.500 S5 17 2.5 12 Z M12 9 a3 3 0 1 0 0.01 0 Z", width = 1.8f)
+    private val Wifi = icon("wifi", "M3 9.5 a13 13 0 0 1 18 0 M6 13 a8.5 8.5 0 0 1 12 0 M9 16.3 a4.5 4.5 0 0 1 6 0 M12 19.5 h0.01", width = 1.8f)
+    private val Drop = icon("drop", "M12 3 C8 8 6 11 6 14.5 a6 6 0 0 0 12 0 C18 11 16 8 12 3 Z", width = 1.8f)
+    private val Handle = icon("handle", "M5 9 H19 M5 15 H19")
+    private val Upload = icon("upload", "M12 3 a9 9 0 1 0 0.01 0 Z M12 16.500 V8 M8.500 11.200 L12 7.700 L15.500 11.200", width = 1.8f)
+
     /**
      * Stands in for the app's two-tone icons wherever SpottyFly is in use, so menus and sheets
      * match the player.
@@ -107,7 +131,48 @@ internal object SpottyFlyIcons {
         "IconsaxAddSquare" -> Add
         "IconsaxCloseSquare" -> Close
         "IconsaxDirectboxReceive" -> Download
-        "IconsaxSearchNormal", "IconsaxSearchBroken" -> Find
+        "IconsaxSearch", "IconsaxSearchNormal", "IconsaxSearchBroken" -> Find
+        "IconsaxHome" -> Home
+        "IconsaxShare" -> Share
+        "IconsaxRepeatMusic", "IconsaxRepeateMusic", "IconsaxRepeatArrow" -> Repeat
+        "IconsaxRepeateOne" -> RepeatOne
+        "IconsaxAdd", "IconsaxBoxAdd" -> Create
+        "IconsaxCheckCircle" -> Added
+        "IconsaxEdit" -> Edit
+        "User" -> Person
+        "IconsaxMusic", "IconsaxMusicCircle", "IconsaxMusicPlay" -> Note
+        "IconsaxMusicPlaylist" -> Playlist
+        "IconsaxMusicLibrary", "IconsaxMusicDashboard" -> Library
+        "IconsaxMusicSquareRemove", "IconsaxMusicSquareRemoveFilled", "IconsaxUserRemove",
+        "IconsaxForbidden", "IconsaxStopCircle" -> Block
+        "IconsaxRefreshRight" -> Sync
+        "IconsaxInformation" -> Info
+        "IconsaxSetting2", "IconsaxSetting" -> Sliders
+        "IconsaxFilterSearch" -> Find
+        "IconsaxFolder", "IconsaxFolderOpen" -> Folder
+        "IconsaxFolderAdd" -> FolderAdd
+        "IconsaxDocumentText" -> Document
+        "IconsaxDocumentDownload", "IconsaxImportArrow2", "IconsaxImportArrow2Bulk" -> Download
+        "IconsaxExportArrowBulk" -> Upload
+        "IconsaxGlobe", "IconsaxLanguageSquare" -> Globe
+        "IconsaxLink" -> Link
+        "IconsaxBox" -> Box
+        "CustomServer", "PhosphorDatabaseDuotone" -> Server
+        "IconsaxSound", "IconsaxSoundTwotone", "IconsaxSpeaker", "IconsaxVolumeHigh" -> Speaker
+        "IconsaxVolumeLow" -> VolumeLow
+        "IconsaxVolumeCross" -> VolumeOff
+        "IconsaxHeadphone" -> Headphones
+        "IconsaxBluetooth" -> Bluetooth
+        "IconsaxMirroringScreen", "IconsaxMirrorScreenRegular", "IconsaxMonitor", "IconsaxAirdrop",
+        "IconsaxExternalDrive" -> Devices
+        "IconsaxEye" -> Eye
+        "IconsaxWifiSquare" -> Wifi
+        "IconsaxColorSwatch", "IconsaxMagic" -> Drop
+        "IconsaxDragHandle" -> Handle
+        "IconsaxMoon" -> Moon
+        "IconsaxTextalignLeft" -> Lyrics
+        "IconsaxSidebarLeftBroken", "IconsaxSidebarRightBroken" -> Rows
+        "FluentDismiss" -> Close
         else -> icon
     }
 

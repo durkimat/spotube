@@ -166,7 +166,7 @@ internal fun SpottyFlyEpisodesPage(
                     onPlay = button.onClick.takeIf { listed.isNotEmpty() },
                 ) {
                     if (followed != null) RoundButton(
-                        if (followed) SpottyFlyIcons.Added else SpottyFlyIcons.Add,
+                        if (followed) SpottyFlyIcons.Liked else SpottyFlyIcons.Like,
                         stringResource(
                             if (followed) Res.string.spottyfly_broadcast_following else Res.string.spottyfly_broadcast_follow,
                         ),

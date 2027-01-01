@@ -1,5 +1,10 @@
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.core.navigation.NavigationCommands
+import org.koin.compose.koinInject
+import com.composeunstyled.LocalTextStyle
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,6 +47,36 @@ internal fun SpottyFlyTopBar(
         else RoundButton(SpottyFlyIcons.Back, stringResource(Res.string.spottyfly_back), size = 36.dp, onClick = onBack)
         if (title != null) Words(title, 22, Modifier.weight(1f), FontWeight.ExtraBold)
         else Spacer(Modifier.weight(1f))
+        actions()
+    }
+}
+
+/** [SpottyFlyTopBar] for screens taken from Spotube, which hand their title over as something to draw. */
+@Composable
+internal fun SpottyFlyMainBar(
+    title: @Composable () -> Unit,
+    subtitle: @Composable () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+    back: Boolean,
+) {
+    val navigation: NavigationCommands = koinInject()
+    Row(
+        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (back) RoundButton(
+            SpottyFlyIcons.Back, stringResource(Res.string.spottyfly_back), size = 36.dp, onClick = { navigation.pop() },
+        )
+        val text = LocalTextStyle.current.copy(color = MillenniumTheme.colors.text)
+        Column(Modifier.weight(1f)) {
+            CompositionLocalProvider(
+                LocalTextStyle provides text.copy(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold), content = title,
+            )
+            CompositionLocalProvider(
+                LocalTextStyle provides text.copy(fontSize = 13.sp, color = MillenniumTheme.colors.muted), content = subtitle,
+            )
+        }
         actions()
     }
 }

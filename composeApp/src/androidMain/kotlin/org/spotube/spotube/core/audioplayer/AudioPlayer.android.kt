@@ -197,7 +197,7 @@ actual class AudioPlayer actual constructor(context: Any) : AudioPlayerInterface
     }
 
     @OptIn(UnstableApi::class)
-    private val equalizerProcessor = EqualizerAudioProcessor()
+    private val equalizerProcessor = EqualizerAudioProcessor(analysed = true)
 
     /** Player urls by playlist period uid, for the renderer to name the track starting. Main thread writes. */
     private val periodUrls = ConcurrentHashMap<Any, String>()

@@ -62,7 +62,9 @@ Do this for every new or changed screen, menu, sheet or field, before saying it 
   of text that turns into one when tapped. Keys and passwords are hidden as they are typed. A key that has to be
   fetched from a website comes with the steps and a button that opens the page.
 - Short choices are picked, not typed (the sleep timer is a scrolling wheel in 5 minute steps up to 120).
-- A liked song is a heart. No unexplained symbols such as a bare "+".
+- A liked song is a heart, and so is saving an album, playlist or artist, and following a podcast. No unexplained symbols such as a bare "+".
+- Screens taken from Spotube wear our icons and say SpottyFly: every two-tone icon of theirs has one of ours in
+  `SpottyFlyIcons.replacing`, so a new one of theirs needs adding there after a merge.
 - All words come from string resources (ours are in `spottyfly_strings.xml`), in plain English. Default country: UK.
 
 ## The same on every screen
@@ -173,6 +175,8 @@ Agreed after build 99 and built in build 100.
   menus, so that the main search is never missing what a local one finds.
 - It asks every service that is on, without repeats, each result marked with its source. New answers go below what is
   already being looked at.
+- A result several services have shows all their marks. "All" takes from each service in turn, so that the quickest
+  doesn't fill it. The first answers show after 0.8 s; a slow source mustn't hold up its own results for pictures.
 - "All" has a best match, then a few of each kind under a heading with "See all"; the listener's own playlists and
   downloads come first, as "Yours".
 - Downloads are searchable offline, categories are combined across services, "Users" is dropped, and recent searches
@@ -293,15 +297,25 @@ and to have fun with it; in time to mix like one (beats, intros, blends).
 - It runs on the phone and works with no connection. It calls no outside service to write or speak. Later, an online
   source may refresh the lines and ideas while connected, as an addition to the built-in ones, never instead.
 - Lines are written, not generated: pieces combined at random, none repeated until many others have been said.
-- **The studio** (chosen from three mock-ups): a full screen with The Fly, the resident DJ, on the decks. Records
-  turn and lights move with the music, wings with the talk. It is dark whatever the theme; only the accent follows.
-  "DJ" on Home starts it and goes there; leaving it keeps the DJ playing.
+- **The studio** (mock-up dj-screen-2): the cover of what is playing soft behind everything, the spectrum analyser
+  following the music, the DJ at the decks, and the song with heart, progress and previous, play and next. Lyrics,
+  queue and speakers are below. Records carry the covers. When the song changes the DJ digs a record out, holds it
+  up, gives it a wave, puts it on and dances. It is dark whatever the theme; only the accent follows. "DJ" on Home
+  starts it and goes there; leaving it keeps the DJ playing.
+- **No settings on the playing screen.** A tap on the DJ brings up a sheet: ask for something, steer the set, "Change
+  DJ" and "Stop the DJ". Changing DJ is configuration, so it is never a row of choices on the screen itself.
+- **The family:** ten insects, each with its own shape, face, clothes, lines and way of speaking: The Fly (resident,
+  in the accent colour), Honey, Ronnie Sting, Zip, Glo, Dot, Flutter, Mothilda, Hamish and Pip. They are original
+  drawings (`SpottyFlyDjCast.kt`) and must look clearly different from one another.
+- **Passing visits:** while the DJ is on and its studio is shut, it now and then flies across whatever is on screen.
+  The flight is smooth and never the same pattern twice, brief, minutes apart, takes no touches, stays away while
+  the keyboard is up, and can be switched off.
 - **Setting the mood:** Older, Newer, Livelier, Chilled and More like this hold until tapped again; "Not this one"
   skips and never plays it again; "Surprise me" starts a fresh set. The DJ answers each aloud, and says so when it
   can't tell (no release dates, or songs not yet timed).
 - What the DJ says is never printed.
-- Its other choices are in Settings, Playback: who is on (the others are guests, drawn as a figure), and talking
-  "Every song" or "Every four songs".
+- Its other choices are in Settings, Playback: who is on, talking "Every song" or "Every four songs", and passing
+  visits.
 - Songs blend into each other while it is on (the app's crossfade, 6 s at the least). Beat matching is not built:
   tempo and beats are measured for it (`beats.rs`), and the two-player crossfade is not exact enough to mix to.
 - It never queues or announces a song that no source can play: each set is checked first.
@@ -446,7 +460,7 @@ Podcast Index takes the listener's own key: its terms forbid one built into open
   accent colour, the whole insect centred in the circle: it is where the app's identity shows inside the app.
 - "For you" comes from the listener's own listening (this phone and ListenBrainz), so it reflects them, not a shared
   account.
-- Playlist, album, Liked Songs and own-playlist pages have one row of buttons under the name: saved tick
+- Playlist, album, Liked Songs and own-playlist pages have one row of buttons under the name: save heart
   (albums) or Add songs (own playlists), download, search, ··· on the left; shuffle and play on the right.
   It is `SpottyFlyListRow`. There is one ··· and everything else is in it (play next, add to queue, add to
   playlist, sort, save a copy, edit, remove download, get HolyArrs copy): no second menu or row of pills.
@@ -550,7 +564,7 @@ Podcast Index takes the listener's own key: its terms forbid one built into open
 ## Ruled out or parked
 
 - No downloading of songs from paid streaming services without the right to them, and no add-ons built for that.
-- Removed: the spectrum analyser.
+- The spectrum analyser was removed from the music player (build 38); it is only in the DJ's studio.
 - Parked until the owner raises them: a richer visual effects engine, a fuller comparison with mornye, audio
   through Music Assistant.
 - Ruled out: Spotify Connect speakers through Spotify's Web API. It would only play Spotify's own songs, and their

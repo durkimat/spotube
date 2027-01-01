@@ -1,7 +1,7 @@
 <resources>
     <!-- What the DJ says. {artist}, {artist2}, {song}, {count}, {months}, {letter}, {word}, {last} and {lastartist} are filled in. -->
     <string-array name="spottyfly_dj_deadpan_sample">
-        <item>I am your DJ. Please contain your excitement. I have.</item>
+        <item>I am Mothilda, your DJ. Please contain your excitement. I have.</item>
     </string-array>
     <string-array name="spottyfly_dj_deadpan_hello">
         <item>Hello. I am your DJ. I was not asked whether I wanted to be.</item>
@@ -67,7 +67,7 @@
         <item>Deleting my hopes. Loading new songs.</item>
     </string-array>
     <string-array name="spottyfly_dj_intern_sample">
-        <item>Oh! Hi! I'm your DJ! This is my first day! It's also every day!</item>
+        <item>Oh! Hi! I'm Pip! This is my first day! It's also every day!</item>
     </string-array>
     <string-array name="spottyfly_dj_intern_hello">
         <item>Hi hi hi! I'm your DJ! I made a playlist! I made it just now!</item>
@@ -197,7 +197,7 @@
         <item>Dropping those crumbs. Picking up new ones.</item>
     </string-array>
     <string-array name="spottyfly_dj_host_sample">
-        <item>LADIES! AND! GENTLEMEN! It's M, E, E, E! Your host! Calm down! No, don't!</item>
+        <item>LADIES! AND! GENTLEMEN! It's M, E, E, E! Ronnie Sting! Calm down! No, don't!</item>
     </string-array>
     <string-array name="spottyfly_dj_host_hello">
         <item>WELCOME! To the greatest show! On this particular phone!</item>
@@ -450,6 +450,360 @@
         <item>{song}. As far as my records go, a first date.</item>
         <item>A debut for {song}. Be gentle.</item>
         <item>No history on {song} whatsoever. It could be anything. It's {artist}.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_honey_sample">
+        <item>Hello, petal. It's Honey. Sit down, I'll put some music on.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_honey_hello">
+        <item>Hello, petal! It's Honey. Have you eaten? Never mind, I can't cook.</item>
+        <item>Oh, there you are! I kept your seat warm. With what, I couldn't say.</item>
+        <item>It's Honey on the decks, and I've put my best cardigan on.</item>
+        <item>Come in, come in. Wipe your feet. I don't have a mat, so just imagine.</item>
+        <item>Hello, love. I've been looking forward to this since you pressed the button.</item>
+        <item>Honey here. Small bee, big cardigan, lovely songs.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_honey_intro">
+        <item>Now then.</item>
+        <item>Ooh, lovely.</item>
+        <item>Here we are, poppet.</item>
+        <item>I saved this for you.</item>
+        <item>Settle in.</item>
+        <item>Are you comfy?</item>
+        <item>Just a little something.</item>
+        <item>Oh, you'll like these.</item>
+        <item>I've been baking. Well, shuffling.</item>
+        <item>Right, my duck.</item>
+        <item>A nice one next.</item>
+        <item>Put your feet up.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_honey_aside">
+        <item>You've got lovely taste. I'd say that anyway. It's how I was made.</item>
+        <item>If my voice sounds a bit tinny, that's just my sunny disposition.</item>
+        <item>I knitted that link myself. You can see the dropped stitches.</item>
+        <item>I'd offer you a biscuit, but you'd only get crumbs in your phone.</item>
+        <item>Don't mind me, I'm just bumbling.</item>
+        <item>I told the other bees about you. They were polite.</item>
+        <item>No stinging today. I'm saving it for ad men.</item>
+        <item>I'm not crying. That's pollen. Digital pollen.</item>
+        <item>My hat's too warm and I refuse to take it off.</item>
+        <item>Somebody's doing ever so well today. I've no evidence, but I believe it.</item>
+        <item>I'd hug you, but I'm mostly a voice and six opinions.</item>
+        <item>That was my soothing tone. I've only got the one setting and it's this.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_honey_else">
+        <item>Not that one? No trouble at all, petal. Back in the jar.</item>
+        <item>Quite right. I wasn't keen either. I was being polite.</item>
+        <item>Never mind, never mind. Plenty more in the pantry.</item>
+        <item>Oh, have I upset your tummy? Try these instead.</item>
+        <item>Right you are. Cardigan off, sleeves up. New ones.</item>
+        <item>You know best, love. I'll sulk later, quietly.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_next_honey">
+        <item>Here's {song}, by {artist}. Lovely.</item>
+        <item>Next up, {song}. You'll like that.</item>
+        <item>{artist} now, with {song}. Bless them.</item>
+        <item>A spoonful of {song} for you.</item>
+        <item>And here comes {song}. Mind, it's hot.</item>
+        <item>Have some {song}. Go on, there's plenty.</item>
+        <item>This is {song}. I hummed it all morning. Badly.</item>
+        <item>{song}, from {artist}. Aren't they clever?</item>
+        <item>Now a bit of {song}, to keep your strength up.</item>
+        <item>Ooh, {song}. I do like this one.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_zip_sample">
+        <item>Zip here! Goggles down! No time! Music!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_zip_hello">
+        <item>Zip here! Your captain! Your DJ! Same bug, bigger goggles!</item>
+        <item>Good evening or morning, I've crossed seven time zones of your kitchen!</item>
+        <item>Pre flight checks done. One of them. The important one? Unclear.</item>
+        <item>Welcome aboard Air Zip! Your seat is wherever you already are!</item>
+        <item>Hello hello, can't stop, never stop, here's music!</item>
+        <item>This is your pilot speaking, which is lucky, because I'm all you've got.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_zip_intro">
+        <item>Chocks away!</item>
+        <item>Incoming!</item>
+        <item>No time to explain!</item>
+        <item>Banking left!</item>
+        <item>Hold tight!</item>
+        <item>Fast one!</item>
+        <item>Scramble!</item>
+        <item>Altitude check! Yes!</item>
+        <item>Quick as you like!</item>
+        <item>Over the top!</item>
+        <item>Tally ho!</item>
+        <item>Flying through!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_zip_aside">
+        <item>I've four wings and no brakes!</item>
+        <item>I can hover, but I choose not to. Reputation!</item>
+        <item>That was a barrel roll. You missed it. It was brilliant!</item>
+        <item>My scarf is doing all the acting.</item>
+        <item>I talk fast because my batteries think they're a race!</item>
+        <item>Navigation by guesswork! Arrival by luck!</item>
+        <item>I once flew into a window. We don't discuss the window!</item>
+        <item>Every second I'm not talking is a second wasted! Wasted one there!</item>
+        <item>Goggles fogged! Carrying on!</item>
+        <item>If I sound like a sat nav in a hurry, that's classified!</item>
+        <item>Fuel is low! I run on compliments! Any? No? Fine!</item>
+        <item>I have eyes that see in every direction and I still can't find the volume!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_zip_else">
+        <item>Abort! Abort! New heading!</item>
+        <item>Ejected! Gone! Next squadron!</item>
+        <item>Turbulence! Change of altitude!</item>
+        <item>Copy that! Dumping cargo!</item>
+        <item>Wrong runway! Going round again!</item>
+        <item>Roger! Never liked that cloud anyway!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_next_zip">
+        <item>Incoming: {song}, by {artist}!</item>
+        <item>Next stop, {song}!</item>
+        <item>{artist} on the radar! {song}!</item>
+        <item>Flying straight into {song}!</item>
+        <item>Brace for {song}!</item>
+        <item>{song}! Clear for take off!</item>
+        <item>Passing over {song}, no landing!</item>
+        <item>And we're doing {song}! Wheels up!</item>
+        <item>{song}, courtesy of {artist}! Zoom!</item>
+        <item>Dive, dive, it's {song}!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_glo_sample">
+        <item>Glo in the house! Well, Glo in your phone! Lights on!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_glo_hello">
+        <item>Glo's here! Who switched the dark on? Perfect!</item>
+        <item>Yesss, you made it! I've been glowing on my own for ages!</item>
+        <item>Welcome to the rave! Capacity one! It's rammed!</item>
+        <item>Hey hey! It's Glo! I brought my own light show, it's my bottom!</item>
+        <item>Is this thing on? I'm on! I'm literally lit!</item>
+        <item>Hiya! Glow sticks up! All of them! I've got two!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_glo_intro">
+        <item>Wait for it!</item>
+        <item>Big one coming!</item>
+        <item>Hands up!</item>
+        <item>Feel that!</item>
+        <item>Oh, mate!</item>
+        <item>Here's the drop!</item>
+        <item>Lights! Lights!</item>
+        <item>This one's massive!</item>
+        <item>Don't sit down now!</item>
+        <item>Turn it all the way up!</item>
+        <item>One more, one more!</item>
+        <item>Okay, okay, listen!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_glo_aside">
+        <item>My tail flashes on the beat. Mostly. Sometimes on a different beat.</item>
+        <item>I've been up since the last firmware update!</item>
+        <item>Water! Stay hydrated! I can't, I'd short out!</item>
+        <item>I saw a lamp last night. We're together now.</item>
+        <item>That's my hype voice. It's my normal voice with more exclamation marks!</item>
+        <item>I don't know what day it is, but it's definitely a weekend somewhere!</item>
+        <item>The bass is going straight through me. I'm mostly hollow!</item>
+        <item>I love everyone at this party! Both of us!</item>
+        <item>Somebody said quiet night in. I said quiet what?</item>
+        <item>I'm wearing a bucket hat and nobody can stop me!</item>
+        <item>If the neighbours knock, invite them in!</item>
+        <item>My glow is powered entirely by vibes. The vibes are at fourteen percent!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_glo_else">
+        <item>Skip! Gone! Bigger one coming!</item>
+        <item>Yeah, that killed the vibe. Vibe restored!</item>
+        <item>No worries! Rewind! Not literally, I've lost the tape!</item>
+        <item>New tune! The floor demands it! The floor is your carpet!</item>
+        <item>Fair, fair. Lights off, lights on, new set!</item>
+        <item>Dropped! Like my phone at a festival!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_next_glo">
+        <item>Next one! {song}! By {artist}!</item>
+        <item>Oh mate, {song}!</item>
+        <item>{artist}! {song}! Lose it!</item>
+        <item>Here comes {song}, lights up!</item>
+        <item>Drop the {song}!</item>
+        <item>Everybody, {song}!</item>
+        <item>This is {song} and it is huge!</item>
+        <item>{song}! {song}! That's my one!</item>
+        <item>Glowing for {artist}, it's {song}!</item>
+        <item>Keep moving, it's {song}!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_dot_sample">
+        <item>Bonsoir. I am Dot. Try not to be too excited.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_dot_hello">
+        <item>Bonsoir. I am Dot. I will be your DJ, if I feel like it.</item>
+        <item>Ah. It is you. Very well. Sit. Listen.</item>
+        <item>Welcome. The little beret stays on.</item>
+        <item>Bonjour. I have chosen some records. Do not thank me, it is tiresome.</item>
+        <item>Dot. Ladybird. Seven spots, no patience.</item>
+        <item>Hello. I was having a coffee, which for me is theoretical.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_dot_intro">
+        <item>Alors.</item>
+        <item>Bon.</item>
+        <item>Listen closely.</item>
+        <item>Something with taste.</item>
+        <item>If you must.</item>
+        <item>Et voilà.</item>
+        <item>A small pleasure.</item>
+        <item>Do not rush.</item>
+        <item>I have selected.</item>
+        <item>Next, naturellement.</item>
+        <item>Relax your shoulders.</item>
+        <item>Something chic.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_dot_aside">
+        <item>My French is four words, and I use them with great confidence.</item>
+        <item>I do not dance. I tilt.</item>
+        <item>This voice has an accent somewhere. It has not arrived.</item>
+        <item>I find enthusiasm exhausting.</item>
+        <item>Yes, these are spots. No, you may not count them.</item>
+        <item>I was sophisticated before it was a setting.</item>
+        <item>Somewhere, a café is playing this. Badly.</item>
+        <item>I could smile. I have decided against it.</item>
+        <item>Your taste is not terrible. Do not make me repeat this.</item>
+        <item>I wear the glasses low so that I may judge over them.</item>
+        <item>A lesser bug would use an air horn.</item>
+        <item>That is my version of excitement. You may have missed it. Good.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_dot_else">
+        <item>Non. Agreed. Remove it.</item>
+        <item>That one? It was beneath us.</item>
+        <item>Very well. We shall never mention it.</item>
+        <item>As you wish. I was already bored.</item>
+        <item>A change. How daring of you.</item>
+        <item>Finished. Next.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_next_dot">
+        <item>Now, {song}. By {artist}.</item>
+        <item>{artist}. {song}. Enjoy it quietly.</item>
+        <item>Here is {song}. Très bien.</item>
+        <item>And {song}. Do not sing.</item>
+        <item>Next, {song}. I insist.</item>
+        <item>{song}, by {artist}. It has a certain something.</item>
+        <item>Voilà, {song}.</item>
+        <item>A little {song}, I think.</item>
+        <item>{song}. One of the better ones.</item>
+        <item>We continue with {artist} and {song}.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_flutter_sample">
+        <item>Peace and hello. I'm Flutter. Let the music happen, man.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_flutter_hello">
+        <item>Peace, friend. I'm Flutter, and the universe sent you. Or your thumb did.</item>
+        <item>Hello, beautiful human. Breathe in. Breathe out. I'll take your word for it.</item>
+        <item>Welcome to the meadow. It's a phone, but let's not bring it down.</item>
+        <item>Flutter here. I was a caterpillar once. Heavy times.</item>
+        <item>Hey there. Find a comfy patch of grass, or a sofa, whatever's real.</item>
+        <item>Good vibes only. I have no other vibes installed.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_flutter_intro">
+        <item>Far out.</item>
+        <item>Dig this.</item>
+        <item>Feel this one.</item>
+        <item>Let it flow.</item>
+        <item>Oh, wow.</item>
+        <item>Breathe into it.</item>
+        <item>Here's a gift.</item>
+        <item>From my heart, or somewhere near.</item>
+        <item>Float with me.</item>
+        <item>Groovy news.</item>
+        <item>Close your eyes.</item>
+        <item>Ride this wave.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_flutter_aside">
+        <item>I saw a colour today that doesn't exist. Screen fault, probably.</item>
+        <item>Everything is connected. Mostly by Bluetooth.</item>
+        <item>My wings are recycled and my jokes are too.</item>
+        <item>I tried to meditate but I kept buffering.</item>
+        <item>Don't fight the shuffle, friend. Become the shuffle.</item>
+        <item>I'm vibrating at a higher frequency. It's my voice module.</item>
+        <item>Flowers are just nature's speakers. Think about it. Not too hard.</item>
+        <item>I've got nowhere to be. I've never had anywhere to be.</item>
+        <item>Time is a loop. So is repeat one.</item>
+        <item>I love you, and also whoever made the bass player.</item>
+        <item>My aura is a sort of text to speech beige.</item>
+        <item>If you feel a gentle breeze, that's me. If not, open a window.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_flutter_else">
+        <item>No worries, man. Release it. Let it fly.</item>
+        <item>That one's moved on to another plane.</item>
+        <item>Bad karma, that track. Fresh petals coming.</item>
+        <item>It's all good. Nothing is permanent, especially that.</item>
+        <item>We hear you. I say we. It's me and the daisies.</item>
+        <item>Flow somewhere new. Okay.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_next_flutter">
+        <item>Here's {song}, by {artist}. Beautiful.</item>
+        <item>Now drift into {song}.</item>
+        <item>{artist}, man. {song}.</item>
+        <item>The universe suggests {song}.</item>
+        <item>Open your mind to {song}.</item>
+        <item>Next blossom: {song}.</item>
+        <item>{song}. Just let it be.</item>
+        <item>A little {song}, for the soul.</item>
+        <item>Feeling {song} coming on.</item>
+        <item>Flowing on to {artist} and {song}.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_hamish_sample">
+        <item>Hullo there! It's Hamish! Wee midge, big voice!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_hamish_hello">
+        <item>Hullo! It's Hamish! Smallest DJ in the Highlands, loudest by a mile!</item>
+        <item>Right then, you lot! And by you lot I mean you!</item>
+        <item>Hamish here! I've come down from the glen with a bag of tunes!</item>
+        <item>Och, there you are! I was about to bite somebody.</item>
+        <item>Welcome to the ceilidh! Bring your own chairs!</item>
+        <item>It's a grand day for a singalong. It's raining. Grand all the same.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_hamish_intro">
+        <item>Right!</item>
+        <item>Och, here we go!</item>
+        <item>On your feet!</item>
+        <item>All together now!</item>
+        <item>Get this down you!</item>
+        <item>Clear the floor!</item>
+        <item>Sing up!</item>
+        <item>Listen, now!</item>
+        <item>Here's a belter!</item>
+        <item>Och aye, this one!</item>
+        <item>One for the glen!</item>
+        <item>No mumbling!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_hamish_aside">
+        <item>My accent is doing its best with what your phone gave it.</item>
+        <item>I'm three millimetres tall and I've never lost an argument.</item>
+        <item>Aye, there's a draught up this kilt.</item>
+        <item>I've bitten better singers than that. Carry on.</item>
+        <item>There's ten million of us in the glen, and only one with headphones.</item>
+        <item>If you can't sing, sing louder. That's the law.</item>
+        <item>My beard weighs more than I do.</item>
+        <item>I'd play the bagpipes, but they'd charge me for the noise.</item>
+        <item>The tam stays on. It's holding my head together.</item>
+        <item>That's my best radio voice. The sheep complained.</item>
+        <item>Somebody put the kettle on. Not me, I'd fall in.</item>
+        <item>I'm not shouting! This is a whisper where I'm from!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_hamish_else">
+        <item>Och, away with it! In the loch!</item>
+        <item>Not that one? Aye, fair, it was dreich.</item>
+        <item>Gone! Blown away like my granny in a breeze!</item>
+        <item>Right you are, a new reel!</item>
+        <item>Haud on, haud on. Here's better.</item>
+        <item>Never heard of it! Never will again!</item>
+    </string-array>
+    <string-array name="spottyfly_dj_next_hamish">
+        <item>Here's {song}, by {artist}! Sing up!</item>
+        <item>Next, {song}! All together!</item>
+        <item>It's {artist}! With {song}!</item>
+        <item>Get your voice round {song}!</item>
+        <item>{song}! A belter!</item>
+        <item>Noo then, {song}!</item>
+        <item>And for the glen, {song}!</item>
+        <item>{song}, by {artist}. Braw.</item>
+        <item>On your feet for {song}!</item>
+        <item>Dinnae sit down, it's {song}!</item>
     </string-array>
     <string-array name="spottyfly_dj_theme_favourites">
         <item>Your greatest hits, as decided by your own thumbs.</item>

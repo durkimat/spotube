@@ -24,6 +24,8 @@ import org.spotube.millennium.composables.MillenniumTopAppBar
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.runtime.Composable
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import org.spotube.spotube.spottyfly.SpottyFlyMainBar
 
 @Composable
 actual fun ApplicationMainBar(
@@ -32,6 +34,10 @@ actual fun ApplicationMainBar(
     actions: @Composable (RowScope.() -> Unit),
     backButton: Boolean,
     transparent: Boolean) {
+    // SpottyFly: the same header as its own pages.
+    if (LocalSpottyFly.current != null && !transparent) {
+        return SpottyFlyMainBar(title, subtitle, actions, backButton)
+    }
     return MillenniumTopAppBar(
         title = title,
         subtitle = subtitle,

@@ -42,6 +42,7 @@ internal fun SongRow(
     about: String? = null,
     /** Who sent it, where that isn't the service being browsed. */
     source: String = "",
+    also: List<String> = emptyList(),
 ) {
     val state = actions.state(track)
     val colors = MillenniumTheme.colors
@@ -56,6 +57,7 @@ internal fun SongRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (source.isBlank()) SpottyFlySongBadge(track)
                 else SpottyFlySourceBadge(source, Modifier.padding(end = 4.dp), 13.dp)
+                also.forEach { SpottyFlySourceBadge(it, Modifier.padding(end = 4.dp), 13.dp) }
                 Words(about ?: kind(Res.string.spottyfly_kind_song, track.artists.joinToString { it.name }), 13, color = colors.muted)
             }
         }
@@ -82,7 +84,9 @@ internal fun SongRow(
 /** An artist, album or playlist. Its menu (download, pin, play) opens from the dots or a long press. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun ShelfRow(item: SpottyFlyItem, about: String, shape: Shape, actions: SpottyFlySongActions) {
+internal fun ShelfRow(
+    item: SpottyFlyItem, about: String, shape: Shape, actions: SpottyFlySongActions, also: List<String> = emptyList(),
+) {
     val ui = LocalSpottyFly.current
     val focus = LocalFocusManager.current
     // Puts the keyboard away, which would otherwise cover the menu.
@@ -97,6 +101,7 @@ internal fun ShelfRow(item: SpottyFlyItem, about: String, shape: Shape, actions:
             Words(item.title, 15, weight = FontWeight.Medium)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SpottyFlyItemBadge(item, Modifier.padding(end = 4.dp), 14.dp)
+                also.forEach { SpottyFlySourceBadge(it, Modifier.padding(end = 4.dp), 14.dp) }
                 Words(about, 13, color = MillenniumTheme.colors.muted)
             }
         }

@@ -51,7 +51,7 @@ internal val BUNDLED = listOf(
     BundledPlugin("CN Metadata", "zgy342", "0.3.0", "cn_metadata.smplug", "bundled_cn_metadata"),
     BundledPlugin("LastFM", "Spotube Team", "0.2.0", "lastfm.smplug", "bundled_lastfm"),
     BundledPlugin("Spicy Lyrics", "nilscrafthd", "0.1.3", "spicy_lyrics.smplug", "bundled_spicy_lyrics"),
-    BundledPlugin("MusicBrainz + ListenBrainz", "durkimat", "1.2.0", "listenbrainz.smplug", "bundled_listenbrainz"),
+    BundledPlugin("MusicBrainz + ListenBrainz", "durkimat", "1.2.1", "listenbrainz.smplug", "bundled_listenbrainz"),
 )
 
 internal val SPOTIFY_ID = BUNDLED.first().id

@@ -3,6 +3,11 @@
  */
 package org.spotube.spotube.core.ui.component.cards
 
+import org.spotube.spotube.spottyfly.LocalSpottyFly
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.geometry.Offset
 
@@ -181,12 +186,19 @@ internal fun MediaArtwork(
         contentAlignment = Alignment.Center
     ) {
         if (artwork != null) artwork()
-        else if (model != null) AsyncImage(
-            model,
-            title,
-            Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
+        else if (model != null) {
+            // SpottyFly: a picture that is slow or fails leaves the placeholder, never a blank square.
+            var shown by remember(model) { mutableStateOf(false) }
+            if (!shown && LocalSpottyFly.current != null) AppIcon(
+                placeholderIcon, null, Modifier.size(look.placeholderSize), tint = look.placeholderTint)
+            AsyncImage(
+                model,
+                title,
+                Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                onSuccess = { shown = true }
+            )
+        }
         else AppIcon(
             placeholderIcon,
             null,

@@ -78,6 +78,8 @@ internal data class DjState(
     val mood: DjMood? = null,
     val talking: Boolean = false,
     val brief: Boolean = false,
+    /** Whether the DJ may drop in on other screens. */
+    val visits: Boolean = true,
     val theme: DjTheme? = null,
     /** Which song of the run is playing, from 1, and how many it has; 0 before it is known. */
     val at: Int = 0,
@@ -104,6 +106,7 @@ private data class DjKept(
     val banned: List<String> = emptyList(),
     /** Set since The Fly became the resident: a choice made before then is dropped. */
     val resident: Boolean = false,
+    val visits: Boolean = true,
 )
 
 private val CHECK_TIMEOUT = 20.seconds
@@ -182,6 +185,7 @@ internal class SpottyFlyDj(
         DjState(
             character = DjCharacter.entries.firstOrNull { kept.resident && it.key == kept.character } ?: DjCharacter.Fly,
             brief = kept.brief,
+            visits = kept.visits,
         )
     )
     val state: StateFlow<DjState> = _state.asStateFlow()
@@ -225,6 +229,18 @@ internal class SpottyFlyDj(
         val waiting = queue.getQueue()
         val here = waiting.indexOf(queue.getCurrentQueueEntry())
         if (here >= 0 && here < waiting.lastIndex) queue.jumpTo(here + 1)
+    }
+
+    /** Back to the song before, where the queue still has it. */
+    fun previous() = change {
+        val waiting = queue.getQueue()
+        val here = waiting.indexOf(queue.getCurrentQueueEntry())
+        if (here > 0) queue.jumpTo(here - 1)
+    }
+
+    fun setVisits(visits: Boolean) {
+        _state.update { it.copy(visits = visits) }
+        keep()
     }
 
     /** What is asked for follows the song playing; asking again lets go of it. */
@@ -675,7 +691,7 @@ internal class SpottyFlyDj(
 
     private fun keep() {
         kept = DjKept(
-            _state.value.character.key, _state.value.brief, lines?.used ?: kept.used, banned.toList(), resident = true,
+            _state.value.character.key, _state.value.brief, lines?.used ?: kept.used, banned.toList(), resident = true, visits = _state.value.visits,
         )
         runCatching {
             file.parent?.let(fileSystem::createDirectories)

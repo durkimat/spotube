@@ -52,6 +52,9 @@ Never keep two of the same thing, unless each does something the other can't.
   lines spoken by the phone. Lines are in `spottyfly_dj_strings.xml`; `DjLines` takes a plain map, so lines from
   elsewhere can be added to it. Hooks: `SpottyFlyHome`, `Modules.android.kt`, the manifest's `queries` for
   text-to-speech, `AudioPlayerInterface.setDuck`; endless playback is held off while it is on.
+  The studio's analyser is fed by the main player only (`SpottyFlySpectrum`; hook in `EqualizerAudioProcessor`,
+  `analysed = true` in `AudioPlayer.android.kt`). The studio forces the theme dark and hosts their
+  `PlayerQueueContent`, `LyricsView` and `PlayerHeartButton`.
   Its studio is drawn over the shell (hook in `App.kt`; the status bar is handled in `SpottyFlyHost`), and it asks
   their `CrossfadeService` for a blend through `atLeast` (`SpottyFlyBlend`).
 - Asking the DJ (`SpottyFlyAi.kt`, `SpottyFlyAiScreen.kt`, `SpottyFlyDj.request`): a hosted model with the

@@ -18,6 +18,7 @@
 package org.spotube.spotube.modules.shell.player_queue
 
 
+import org.spotube.spotube.spottyfly.LocalSpottyFly
 import compose.icons.feathericons.Trash2
 import compose.icons.feathericons.PlusSquare
 import compose.icons.FeatherIcons
@@ -601,7 +602,10 @@ private fun QueueItemRow(
                         .background(row.thumbBackground),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (item.artwork != null) {
+                    if (LocalSpottyFly.current != null) {
+                        // SpottyFly: our note where there is no picture, not the place in the queue.
+                        org.spotube.spotube.spottyfly.Cover(item.artwork, Modifier.fillMaxSize())
+                    } else if (item.artwork != null) {
                         AsyncImage(
                             model = item.artwork,
                             contentDescription = null,

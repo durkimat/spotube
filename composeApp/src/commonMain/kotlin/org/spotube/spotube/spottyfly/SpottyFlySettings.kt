@@ -97,7 +97,7 @@ internal fun LazyListScope.spottyFlyPlaybackSection() {
                 )
             })
     )
-    settingsSectionCard(items = listOf({ DjWho() }, { DjTalk() }))
+    settingsSectionCard(items = listOf({ DjWho() }, { DjTalk() }, { DjVisits() }))
 }
 
 @Composable
@@ -124,6 +124,17 @@ private fun DjTalk(dj: SpottyFlyDj = koinInject()) {
             stringResource(if (it) Res.string.spottyfly_dj_talk_less else Res.string.spottyfly_dj_talk_usual)
         },
         onOptionSelected = dj::setBrief,
+    )
+}
+
+@Composable
+private fun DjVisits(dj: SpottyFlyDj = koinInject()) {
+    val state by dj.state.collectAsState()
+    SwitchSettingCard(
+        title = stringResource(Res.string.spottyfly_dj_visits),
+        subtitle = stringResource(Res.string.spottyfly_dj_visits_about),
+        checked = state.visits,
+        onCheckedChange = dj::setVisits,
     )
 }
 

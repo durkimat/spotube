@@ -235,7 +235,7 @@ internal fun SpottyFlyArtistHeader(
             onPlay = onPlay,
         ) {
             if (onSave != null) RoundButton(
-                if (saved) SpottyFlyIcons.Added else SpottyFlyIcons.Add,
+                if (saved) SpottyFlyIcons.Liked else SpottyFlyIcons.Like,
                 stringResource(if (saved) Res.string.spottyfly_saved else Res.string.spottyfly_save),
                 tint = if (saved) colors.accent else colors.muted,
                 enabled = !saving,

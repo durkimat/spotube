@@ -90,7 +90,7 @@ internal fun SpottyFlySearchScreen(viewModel: SearchScreenViewModel, actions: Sp
     LaunchedEffect(field) {
         snapshotFlow { field.text.toString().trim() }.distinctUntilChanged().collectLatest {
             // Not on every letter.
-            if (it.isNotEmpty() && it != term) delay(350)
+            if (it.isNotEmpty() && it != term) delay(600)
             term = it
         }
     }
@@ -228,7 +228,7 @@ internal fun SpottyFlySearchScreen(viewModel: SearchScreenViewModel, actions: Sp
                     if (offline) item(key = "offline") { Note(stringResource(Res.string.spottyfly_search_offline)) }
                     else if (music.error != null) item(key = "missed") { Note(stringResource(Res.string.spottyfly_search_missed)) }
                     fun tracks(hits: List<Hit>) = items(hits, key = { "song:${(it.result as MetadataSearchResult.Track).data.id}" }) {
-                        SongRow((it.result as MetadataSearchResult.Track).data, actions, source = it.source)
+                        SongRow((it.result as MetadataSearchResult.Track).data, actions, source = it.source, also = it.also)
                     }
                     fun others(hits: List<Hit>) = items(hits, key = { rowKey(it) }) { ResultRow(it, actions, selected) }
                     // What is the listener's own isn't listed a second time below.
@@ -272,12 +272,14 @@ internal fun SpottyFlySearchScreen(viewModel: SearchScreenViewModel, actions: Sp
                                     ) {
                                         val result = top.result
                                         if (result is MetadataSearchResult.Track) {
-                                            SongRow(result.data, actions, source = top.source)
+                                            SongRow(result.data, actions, source = top.source, also = top.also)
                                         } else ResultRow(top, actions, selected)
                                     }
                                 }
                             }
-                            fun few(kind: MusicKind) = found(kind).filter { it !== top }.take(FEW)
+                            // A few from each in turn, or the quickest service would fill every place.
+                            fun few(kind: MusicKind) =
+                                inTurn(found(kind).filter { it !== top }.groupBy { it.source }.values.toList()).take(FEW)
                             if (own.size > 0) {
                                 item(key = "yours") {
                                     Heading(
@@ -384,12 +386,12 @@ private fun ResultRow(hit: Hit, actions: SpottyFlySongActions, selected: String)
     when (val r = hit.result) {
         is MetadataSearchResult.Artist -> ShelfRow(
             SpottyFlyItem(SpottyFlyItemKind.Artist, r.data.id, r.data.name, r.data.thumbnails.firstOrNull()?.url.orEmpty()),
-            stringResource(Res.string.spottyfly_kind_artist), CircleShape, actions,
+            stringResource(Res.string.spottyfly_kind_artist), CircleShape, actions, hit.also,
         )
         is MetadataSearchResult.Album -> ShelfRow(
             SpottyFlyItem(SpottyFlyItemKind.Album, r.data.id, r.data.title, r.data.thumbnails.firstOrNull()?.url.orEmpty()),
             about(stringResource(Res.string.spottyfly_kind_album), r.data.artists.joinToString { it.name }),
-            RoundedCornerShape(4.dp), actions,
+            RoundedCornerShape(4.dp), actions, hit.also,
         )
         is MetadataSearchResult.Playlist -> ShelfRow(
             SpottyFlyItem(SpottyFlyItemKind.Playlist, r.data.id, r.data.title, r.data.thumbnails.firstOrNull()?.url.orEmpty()),
@@ -397,7 +399,7 @@ private fun ResultRow(hit: Hit, actions: SpottyFlySongActions, selected: String)
                 stringResource(Res.string.spottyfly_kind_playlist),
                 r.data.owner?.displayName ?: r.data.owner?.username.orEmpty(),
             ),
-            RoundedCornerShape(4.dp), actions,
+            RoundedCornerShape(4.dp), actions, hit.also,
         )
         else -> Unit
     }

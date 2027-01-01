@@ -254,7 +254,7 @@ internal fun SpottyFlyCollectionHeader(
             ) {
                 // What HolyArrs holds is in the library already, and no service knows it by this id.
                 if (showFollowButton && list?.id?.let(::ofHolyArrs) != true) RoundButton(
-                    if (isFollowing) SpottyFlyIcons.Added else SpottyFlyIcons.Add,
+                    if (isFollowing) SpottyFlyIcons.Liked else SpottyFlyIcons.Like,
                     stringResource(if (isFollowing) Res.string.spottyfly_saved else Res.string.spottyfly_save),
                     tint = if (isFollowing) accent else muted,
                     enabled = !isFollowLoading,

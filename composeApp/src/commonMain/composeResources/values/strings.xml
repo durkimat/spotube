@@ -111,7 +111,7 @@
     <string name="library_browser_size">Size</string>
     <string name="library_browser_size_bytes">%1$d bytes</string>
     <string name="library_browser_modified">Last modified</string>
-    <string name="library_browser_access">Spotube’s file access</string>
+    <string name="library_browser_access">SpottyFly’s file access</string>
     <string name="library_browser_access_summary">Read: %1$s • Write: %2$s • Delete: %3$s</string>
     <string name="library_browser_access_allowed">Allowed</string>
     <string name="library_browser_access_denied">Denied</string>
@@ -154,7 +154,7 @@
     <string name="library_browser_folder_name">Folder name</string>
     <string name="library_browser_create_folder">Create folder</string>
     <string name="library_browser_folder_name_invalid">Enter a valid folder name without slashes or other reserved characters.</string>
-    <string name="library_browser_create_folder_failed">Could not create the folder. Check that Spotube can write here.</string>
+    <string name="library_browser_create_folder_failed">Could not create the folder. Check that SpottyFly can write here.</string>
     <string name="library_browser_folder_exists">An item with that name already exists here.</string>
     <string name="library_browser_folder_created">Folder created.</string>
     <string name="library_browser_folder_created_hidden">Folder created. Empty folders are only shown when choosing a copy or move destination.</string>
@@ -165,18 +165,18 @@
     <string name="library_browser_paste">Paste here</string>
     <string name="library_browser_open_failed">Could not open this folder.</string>
     <string name="library_browser_edit_failed">Could not read this track’s metadata.</string>
-    <string name="library_browser_add_failed">Could not add this folder. Check that Spotube has access.</string>
+    <string name="library_browser_add_failed">Could not add this folder. Check that SpottyFly has access.</string>
     <string name="library_browser_already_available">This folder is already available in the browser.</string>
     <string name="library_browser_folder_added">Folder added.</string>
     <string name="library_browser_transfer_failed">Could not finish the transfer. Check folder access and available space.</string>
     <string name="library_browser_file_exists">A file with that name already exists here. Nothing was overwritten.</string>
     <string name="library_browser_moved">Track moved.</string>
     <string name="library_browser_copied">Track copied.</string>
-    <string name="library_browser_delete_failed">Could not delete the track. Check that Spotube has write access.</string>
+    <string name="library_browser_delete_failed">Could not delete the track. Check that SpottyFly has write access.</string>
     <string name="library_browser_deleted">Track deleted.</string>
     <string name="library_browser_invalid_tags">Enter a title. Track and disc numbers must be positive whole numbers or blank.</string>
     <string name="library_browser_save_failed">Could not save metadata to this file. Your edits are still here.</string>
-    <string name="library_browser_unsupported_embedded_tags">Spotube can play this file, but can’t write metadata into this format. The file was not changed.</string>
+    <string name="library_browser_unsupported_embedded_tags">SpottyFly can play this file, but can’t write metadata into this format. The file was not changed.</string>
     <string name="library_browser_write_access_not_granted">Write access wasn’t granted. Your edits are still here; tap Save to try again.</string>
     <string name="library_browser_wrong_write_file">Select the same track to grant write access. No files were changed.</string>
     <string name="library_browser_tags_saved">Metadata saved.</string>
@@ -290,7 +290,7 @@
     <string name="settings_option_name_and_code">%1$s (%2$s)</string>
 
     <string name="settings_theme_title">Theme</string>
-    <string name="settings_theme_subtitle_current">Choose how Spotube matches your system appearance. Current: %1$s</string>
+    <string name="settings_theme_subtitle_current">Choose how SpottyFly matches your system appearance. Current: %1$s</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_system">System</string>
@@ -380,7 +380,7 @@
     <string name="settings_theme_install_confirm">Install</string>
     <string name="settings_theme_install_update">Update</string>
     <string name="settings_theme_install_replace">Replace</string>
-    <string name="settings_custom_theme_import_failed">That file isn't a valid Spotube theme.</string>
+    <string name="settings_custom_theme_import_failed">That file isn't a valid SpottyFly theme.</string>
     <string name="settings_custom_theme_error_unreadable">That file could not be read.</string>
     <string name="settings_custom_theme_error_too_large">That theme is larger than the allowed size.</string>
     <string name="settings_custom_theme_error_corrupt">That archive is damaged or uses an unsupported format.</string>
@@ -478,8 +478,8 @@
     <string name="settings_allow_remote_control_subtitle">Let other devices on the same network control playback when they connect.</string>
     <string name="settings_remote_device_name_title">Remote control device name</string>
     <string name="settings_remote_device_name_subtitle">The name other devices see when discovering this one. Current: %1$s</string>
-    <string name="settings_remote_device_name_description">Choose a friendly name to show to other devices on your network when they discover this Spotube instance.</string>
-    <string name="settings_remote_device_name_placeholder">e.g. Living Room Spotube</string>
+    <string name="settings_remote_device_name_description">Choose a friendly name to show to other devices on your network when they discover this SpottyFly instance.</string>
+    <string name="settings_remote_device_name_placeholder">e.g. Living Room SpottyFly</string>
     <string name="settings_remote_device_name_default">device hostname</string>
     <string name="settings_playback_port_subtitle_current">Port used by the playback proxy server. Current: %1$d</string>
     <string name="settings_playback_port_description">Choose a port between 1 and 65535.</string>
@@ -491,12 +491,12 @@
     <string name="settings_blacklist_subtitle">Manage blacklisted tracks and artists</string>
 
     <string name="settings_desktop_minimize_title">Minimize to tray</string>
-    <string name="settings_desktop_minimize_subtitle">Keep Spotube running in the system tray when the window is minimized.</string>
+    <string name="settings_desktop_minimize_subtitle">Keep SpottyFly running in the system tray when the window is minimized.</string>
     <string name="settings_desktop_discord_title">Discord rich presence</string>
     <string name="settings_desktop_discord_subtitle">Show your current playback status in Discord on desktop.</string>
 
     <string name="settings_updates_auto_check_title">Automatically check for updates</string>
-    <string name="settings_updates_auto_check_subtitle">Look for new Spotube releases in the background.</string>
+    <string name="settings_updates_auto_check_subtitle">Look for new SpottyFly releases in the background.</string>
 
     <string name="settings_plugins_manage_title">Manage Plugins</string>
     <string name="settings_plugins_manage_subtitle">Manage your plugins</string>
@@ -532,7 +532,7 @@
     <string name="plugin_empty_title">No plugins installed yet</string>
     <string name="plugin_empty_subtitle">Paste a download URL or pick a file above.</string>
     <string name="no_metadata_plugin_title">No metadata plugin selected</string>
-    <string name="no_metadata_plugin_description_install">Spotube needs a metadata plugin to browse, search and show your music. Install one to get started.</string>
+    <string name="no_metadata_plugin_description_install">SpottyFly needs a metadata plugin to browse, search and show your music. Install one to get started.</string>
     <string name="no_metadata_plugin_description_select">You already have plugins installed, but none is set as your metadata source. Pick one to start browsing.</string>
     <string name="no_metadata_plugin_step_discover">Discover a metadata plugin</string>
     <string name="no_metadata_plugin_step_install">Review its permissions and install it</string>
@@ -546,7 +546,7 @@
     <string name="plugin_tutorial_next">Next</string>
     <string name="plugin_tutorial_done">Got it</string>
     <string name="plugin_tutorial_open_plugins_title">Set up your music plugins</string>
-    <string name="plugin_tutorial_open_plugins_body">Spotube uses plugins for your music catalog and audio playback. Tap here to open the Plugins page.</string>
+    <string name="plugin_tutorial_open_plugins_body">SpottyFly uses plugins for your music catalog and audio playback. Tap here to open the Plugins page.</string>
     <string name="plugin_tutorial_open_plugins_action">Open Plugins</string>
     <string name="plugin_tutorial_discover_title">Install a catalog plugin</string>
     <string name="plugin_tutorial_discover_body">Tap Install on this plugin to browse songs, albums and playlists, or tap Install above to add one from a link or .smplug file.</string>
@@ -642,7 +642,7 @@
     <string name="jam_error_create">Failed to create jam session</string>
     <string name="jam_error_join">Failed to join jam session</string>
     <string name="jam_error_invalid_code">Enter a six-character room code using letters and digits.</string>
-    <string name="jam_share_message">Join my Spotube Jam with code: %1$s</string>
+    <string name="jam_share_message">Join my SpottyFly Jam with code: %1$s</string>
     <string name="jam_name_title">Your name</string>
     <string name="jam_name_subtitle">Others in the jam see you as %1$s</string>
     <string name="jam_name_description">Shown to everyone in the jam. Leave it empty to use %1$s. A new name applies the next time you start or join a room.</string>
@@ -839,7 +839,7 @@
     <string name="welcome_next">Next</string>
     <string name="welcome_back">Back</string>
     <string name="welcome_get_started">Get Started</string>
-    <string name="welcome_app_name">Spotube</string>
+    <string name="welcome_app_name">SpottyFly</string>
     <string name="welcome_brand_freedom">Music, without the strings.</string>
     <string name="welcome_brand_quiet_description">An open-source player for a world of music.\nYours to explore. Yours to make your own.</string>
     <string name="welcome_donate_quiet_title">Keep this project alive.</string>
@@ -856,7 +856,7 @@
     <string name="welcome_step_plugins">Plugins</string>
     <string name="welcome_step_guide">Guide</string>
 
-    <string name="welcome_guide_title">How to use Spotube</string>
+    <string name="welcome_guide_title">How to use SpottyFly</string>
     <string name="welcome_guide_subtitle">Four quick steps and you’re listening.</string>
     <string name="welcome_guide_signin_title">Sign in</string>
     <string name="welcome_guide_signin_desc">Connect your account, or pick your own catalog plugin.</string>
@@ -906,7 +906,7 @@
     <!-- Page 3: plugins -->
     <string name="welcome_plugins_eyebrow">Modular Architecture</string>
     <string name="welcome_plugins_title">Choose where your music comes from.</string>
-    <string name="welcome_plugins_subtitle">Spotube separates catalog discovery, audio streaming, and synced lyrics. Configure your engines below or switch them anytime.</string>
+    <string name="welcome_plugins_subtitle">SpottyFly separates catalog discovery, audio streaming, and synced lyrics. Configure your engines below or switch them anytime.</string>
     <string name="welcome_plugins_metadata_title">Metadata Engine</string>
     <string name="welcome_plugins_metadata_description">Powers music discovery, search, track listings, and playlists.</string>
     <string name="welcome_plugins_audio_title">Audio Engine</string>
@@ -928,13 +928,13 @@
     <!-- Page 4: how it works -->
     <string name="welcome_how_eyebrow">Retro-Modern Architecture</string>
     <string name="welcome_how_title">Pure Hi-Fi, zero middlemen</string>
-    <string name="welcome_how_subtitle">Here’s how Spotube orchestrates decentralized playback directly on your machine.</string>
+    <string name="welcome_how_subtitle">Here’s how SpottyFly orchestrates decentralized playback directly on your machine.</string>
     <string name="welcome_how_status_badge">DIRECT PEER-TO-PEER • 256 KBPS OPUS</string>
     <string name="welcome_how_mockup_title">Blue hour</string>
-    <string name="welcome_how_mockup_artist">Spotube · player demonstration</string>
+    <string name="welcome_how_mockup_artist">SpottyFly · player demonstration</string>
     <string name="welcome_how_mockup_lyric">A little music for the moments in between.</string>
     <string name="welcome_how_step_search_title">1. Decentralized Discovery</string>
-    <string name="welcome_how_step_search_desc">Queries go straight to your chosen catalog plugin. Spotube never profiles your taste.</string>
+    <string name="welcome_how_step_search_desc">Queries go straight to your chosen catalog plugin. SpottyFly never profiles your taste.</string>
     <string name="welcome_how_step_stream_title">2. Direct Stream Resolution</string>
     <string name="welcome_how_step_stream_desc">Audio streams directly from content servers to your machine. No proxy hops or remote data harvesting.</string>
     <string name="welcome_how_step_playback_title">3. Local DSP &amp; Playback</string>
@@ -991,7 +991,7 @@
     <string name="devices_remote_remove_from_queue">Remove from queue</string>
     <string name="devices_remote_more_options">More options</string>
     <string name="devices_remote_playing_on">Playing on %1$s</string>
-    <string name="devices_remote_connecting_hint">If asked, allow this device on the other Spotube first.</string>
+    <string name="devices_remote_connecting_hint">If asked, allow this device on the other SpottyFly first.</string>
     <string name="devices_remote_disconnected_hint">You're no longer controlling the other device. Pick it again to reconnect.</string>
     <string name="devices_remote_back_to_devices">Back to devices</string>
     <string name="devices_remote_nothing_playing">Nothing playing</string>
@@ -1122,7 +1122,7 @@
 
     <!-- Login required -->
     <string name="login_required_title">Sign in to continue</string>
-    <string name="login_required_description">This part of Spotube needs you to be signed in with your music provider. Sign in once and everything will show up here.</string>
+    <string name="login_required_description">This part of SpottyFly needs you to be signed in with your music provider. Sign in once and everything will show up here.</string>
     <string name="login_required_description_plugin">%1$s needs you to sign in before it can show this. Sign in once and everything will show up here.</string>
     <string name="login_required_action">Sign in</string>
 
@@ -1390,11 +1390,11 @@
     <string name="plugin_error_builtin_remove">Built-in plugins can't be removed.</string>
     <string name="plugin_error_api_version_invalid">%1$s declares an invalid apiVersion (%2$s). Expected semantic versioning compatible with %3$s.</string>
     <string name="plugin_error_app_api_version_invalid">Spotube plugin API version %1$s is invalid.</string>
-    <string name="plugin_error_api_incompatible">%1$s targets plugin API %2$s, but Spotube supports plugin API %3$s, which isn't compatible. Install a plugin built for the same major API version.</string>
-    <string name="plugin_error_api_too_new">%1$s needs plugin API %2$s, but this version of Spotube only supports %3$s. Update Spotube to use this plugin.</string>
+    <string name="plugin_error_api_incompatible">%1$s targets plugin API %2$s, but SpottyFly supports plugin API %3$s, which isn't compatible. Install a plugin built for the same major API version.</string>
+    <string name="plugin_error_api_too_new">%1$s needs plugin API %2$s, but this version of SpottyFly only supports %3$s. Update SpottyFly to use this plugin.</string>
     <string name="plugin_error_api_webview_outdated">%1$s targets plugin API %2$s, from before WebView plugins had to declare which sites they read cookies from. Install a version built for plugin API 0.1 or newer.</string>
     <string name="plugin_error_invalid_cookie_domains">%1$s declares invalid cookieDomains in plugin.json: %2$s. Use a host like example.com, or *.example.com for its subdomains. Shared suffixes such as *.co.uk or *.github.io aren't allowed.</string>
-    <string name="plugin_error_suffix_list_unavailable">%1$s asks for cookies from every subdomain of %2$s. Spotube checks these against the public suffix list from publicsuffix.org, which hasn't been downloaded yet. Connect to the internet and try again.</string>
+    <string name="plugin_error_suffix_list_unavailable">%1$s asks for cookies from every subdomain of %2$s. SpottyFly checks these against the public suffix list from publicsuffix.org, which hasn't been downloaded yet. Connect to the internet and try again.</string>
     <string name="plugin_error_update_identity_mismatch">This update archive is for %2$s, not %1$s, and was rejected.</string>
     <string name="plugin_error_update_not_installed">Can't update a plugin that isn't installed.</string>
     <string name="plugin_update_install_failed">Couldn't install the update: %1$s</string>
@@ -1466,8 +1466,8 @@
     <string name="network_status_dismiss">Dismiss</string>
 
     <!-- Crash prompt and problem report -->
-    <string name="crash_prompt_title">Spotube crashed last time</string>
-    <string name="crash_prompt_not_responding_title">Spotube stopped responding last time</string>
+    <string name="crash_prompt_title">SpottyFly crashed last time</string>
+    <string name="crash_prompt_not_responding_title">SpottyFly stopped responding last time</string>
     <string name="crash_prompt_message">Sorry about that. You can help fix it by sending a report. Nothing is sent unless you choose to.</string>
     <string name="crash_prompt_dismiss">Dismiss</string>
     <string name="crash_prompt_view">View log</string>
@@ -1486,7 +1486,7 @@
     <string name="issue_report_title_placeholder">Leave empty to use your description</string>
     <string name="issue_report_review">Continue</string>
     <string name="issue_report_file_title">1. Save the report file</string>
-    <string name="issue_report_file_message">This zip holds the log, the crash details and your description. Spotube tries to remove passwords, sign-in tokens and your user name from the log and crash details.</string>
+    <string name="issue_report_file_message">This zip holds the log, the crash details and your description. SpottyFly tries to remove passwords, sign-in tokens and your user name from the log and crash details.</string>
     <string name="issue_report_save_file">Save file</string>
     <string name="issue_report_share_file">Share</string>
     <string name="issue_report_file_saved">Report file saved. Now open GitHub and add the file there.</string>
@@ -1507,7 +1507,7 @@
     <string name="issue_report_preview_shortened">Some text was shortened because a link can only hold so much. The report file has all of it.</string>
     <string name="issue_report_field_logs">Log</string>
     <string name="issue_report_field_os">Operating system</string>
-    <string name="issue_report_field_version">Spotube version</string>
+    <string name="issue_report_field_version">SpottyFly version</string>
     <string name="issue_report_field_install_source">Installed from</string>
     <string name="issue_report_field_additional">Additional information</string>
 
@@ -1566,7 +1566,7 @@
     <string name="logs_copy_entry">Copy entry</string>
     <string name="logs_jump_to_latest">Jump to latest</string>
     <string name="logs_empty_title">No logs yet</string>
-    <string name="logs_empty_message">Spotube keeps the logs of the last few sessions on this device. They only leave it when you share them.</string>
+    <string name="logs_empty_message">SpottyFly keeps the logs of the last few sessions on this device. They only leave it when you share them.</string>
     <string name="logs_no_match_title">No matching entries</string>
     <string name="logs_no_match_message">Try another search or clear the filters.</string>
     <string name="logs_clear_title">Delete all logs?</string>
@@ -1579,7 +1579,7 @@
     </plurals>
     <string name="logs_saved">Logs saved</string>
     <string name="logs_export_failed">Couldn't create the zip file</string>
-    <string name="logs_share_title">Spotube logs</string>
+    <string name="logs_share_title">SpottyFly logs</string>
     <string name="logs_share_failed">Couldn't share the logs. Try saving them instead.</string>
     <string name="logs_share_shown_in_folder">The zip file is shown in your file manager. Attach it from there.</string>
 
