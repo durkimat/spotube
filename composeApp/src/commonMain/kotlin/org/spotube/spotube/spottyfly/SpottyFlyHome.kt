@@ -289,8 +289,8 @@ internal fun SpottyFlyHome() {
                             SpottyFlyMenuAvatar()
                             Spacer(Modifier.weight(1f))
                             SpottyFlyAction(stringResource(Res.string.spottyfly_dj), FeatherIcons.Mic, Modifier.padding(end = 8.dp)) {
-                                // One tap to get going and into the player, where the DJ is.
-                                if (!djay.state.value.on) djay.start()
+                                // Into the player, where the DJ is. It asks before it plays anything.
+                                if (!djay.state.value.on) djay.greet()
                                 djay.open()
                                 ui.openPlayer = true
                             }

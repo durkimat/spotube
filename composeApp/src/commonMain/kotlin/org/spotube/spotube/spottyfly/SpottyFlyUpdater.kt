@@ -27,7 +27,7 @@ import okio.buffer
 import okio.use
 
 /** This build's number. Raise it for every release; the release is tagged "test-<number>". */
-const val SPOTTYFLY_BUILD = 111
+const val SPOTTYFLY_BUILD = 112
 
 /**
  * The releases' ordinary web pages. GitHub's API answers only 60 times an hour for each internet

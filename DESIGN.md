@@ -310,8 +310,11 @@ and to have fun with it; in time to mix like one (beats, intros, blends).
   is and blurred only under the bars of the spectrum analyser, which follows what is being heard (each frame is shown
   when the player reaches it, with nothing for the listener to adjust), and the DJ at the decks. Records carry the
   covers. When the song changes the DJ digs a record out, holds it up, gives it a wave, puts it on and dances. The
-  studio itself is dark whatever the theme; the rest of the screen follows the theme. "DJ" on Home starts it and
-  opens the player; shutting the player keeps the DJ playing.
+  studio itself is dark whatever the theme; the rest of the screen follows the theme. "DJ" on Home opens the
+  player with the DJ in it; shutting the player keeps the DJ playing.
+- **It doesn't play until asked** (owner, 1 Jan): the DJ says hello, asks how you are and what you're in the mood
+  for, and waits. Under the studio are the ask box (with the AI DJ set up) and quick choices: Chilled, Lively,
+  Bedtime (AI only) and Surprise me. Whatever was already playing carries on meanwhile.
 - **No settings on the playing screen.** A tap on the DJ brings up a sheet: ask for something, steer the set, "Change
   DJ" and "Stop the DJ". Changing DJ is configuration, so it is never a row of choices on the screen itself.
 - **The family:** ten insects, each with its own shape, face, clothes, lines and way of speaking: The Fly (resident,
@@ -350,11 +353,18 @@ with "shower" in their names.
   It is a service on the Plugins page like any other, with our own mark.
 - The page stays clean: no paragraphs of terms. What is sent and each service's rules are behind "Privacy and
   terms", with a link to the full terms.
-- What is sent: the request, the time of day, up to 60 songs of theirs, and a birth year only if given. For Fresh
+- What is sent: the request, the time of day, up to 60 songs of theirs, and a birth year only if given. Asking for more
+  adds the songs that request has had. For Fresh
   lines, the songs either side of each change and the last few lines said. No names or account details.
 - Asked for songs, the service only names them. Each is found on the listener's own sources and checked like any other before it
   plays; the first ones start while the rest are still being found.
-- The Ask box is in the DJ's sheet. Without a key the DJ works as before, with a line saying where to set it up.
+- **The request comes first** (owner, 1 Jan). The listener's songs only show their taste and are not a quota: none
+  is picked unless it suits, except when they ask for their favourites or songs they know. The old "8 of 12 from
+  favourites" filled a bedtime set with rock. Compared on Gemini before changing.
+- A request holds until they ask for something else: as the set runs low the DJ asks for more of it, saying what it
+  has had. Its own ideas are only the fallback.
+- The quick, cheap model of each service stays: speed matters more here.
+- The Ask box is also under the studio as the DJ says hello, and in the DJ's sheet. Without a key the DJ works as before, with a line saying where to set it up.
 
 ## Only the song asked for
 

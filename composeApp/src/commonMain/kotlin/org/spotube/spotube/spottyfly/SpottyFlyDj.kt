@@ -75,6 +75,8 @@ private const val UNDER = 0.18f
 
 internal data class DjState(
     val on: Boolean = false,
+    /** The DJ has said hello and is waiting to hear what is wanted; nothing of its own is playing yet. */
+    val greeting: Boolean = false,
     val busy: Boolean = false,
     val character: DjCharacter = DjCharacter.Fly,
     /** Whether the DJ's studio is on the screen. */
@@ -130,6 +132,8 @@ internal fun djFavourites(pool: List<DjSong>, random: Random): List<String> {
     }
 }
 private const val TRIES = 4
+/** How many of a request's songs are remembered, so that asking for more doesn't bring them again. */
+private const val ASKED_REMEMBERED = 60
 
 /** Those of [songs] that can be played, asked all at once; one that takes too long counts as one that can't. */
 internal suspend fun playableOf(songs: List<DjSong>, playable: suspend (MetadataTrack) -> Boolean): List<DjSong> =
@@ -226,6 +230,10 @@ internal class SpottyFlyDj(
     private var requesting: Job? = null
     /** Set to [requesting] while its later songs are still being found, so no other set is added meanwhile. */
     private var filling: Job? = null
+    /** What the listener last asked for in words, which holds until they ask for something else. */
+    private var standing: String? = null
+    /** What [standing] has had, as "artist - title". */
+    private val askedSoFar = ArrayDeque<String>()
     private var watching: Job? = null
     private var talking: Job? = null
     /** Lines written for changes of song, by [change]; each is said once. */
@@ -241,7 +249,19 @@ internal class SpottyFlyDj(
 
     fun open() = _state.update { it.copy(open = true) }
 
-    fun close() = _state.update { it.copy(open = false) }
+    fun close() = _state.update { it.copy(open = false, greeting = false) }
+
+    /** Says hello and asks what is wanted. Whatever is playing is left as it is. */
+    fun greet() = change {
+        if (_state.value.on) return@change
+        dropRequest()
+        _state.update { it.copy(greeting = true, tooFew = false, stuck = false) }
+        val lines = lines()
+        val line = listOfNotNull(lines.pick("${_state.value.character.key}_hello"), lines.pick("ask_mood")).joinToString(" ")
+        _state.update { it.copy(line = line) }
+        speak(line)
+        keep()
+    }
 
     fun playPause() {
         scope.launch { playOrPause() }
@@ -376,17 +396,20 @@ internal class SpottyFlyDj(
         queue.addAllToQueue(entries(run))
     }
 
-    fun start() {
+    /** Starts a set of the DJ's own choosing, or one to suit [mood] where enough is known to make it. */
+    fun start(mood: DjMood? = null) {
         dropRequest()
-        opening()
+        opening(mood)
     }
 
-    private fun opening() = change {
-        _state.update { it.copy(busy = true, tooFew = false, stuck = false, mood = null, line = "") }
+    private fun opening(mood: DjMood?) = change {
+        _state.update { it.copy(greeting = false, busy = true, tooFew = false, stuck = false, mood = null, line = "") }
         lines()
         songs = pool()
         played.clear()
-        val run = next()
+        val suited = mood?.let { asked(it) }
+        if (suited != null) _state.update { it.copy(mood = mood) }
+        val run = suited ?: next()
         if (run == null) {
             val stuck = played.isNotEmpty()
             _state.update { it.copy(busy = false, tooFew = !stuck, stuck = stuck) }
@@ -416,7 +439,7 @@ internal class SpottyFlyDj(
                 val hour = Instant.fromEpochMilliseconds(now()).toLocalDateTime(TimeZone.currentSystemDefault()).hour
                 when (val answer = asker(AiAsk(ask, djFavourites(songs, random), hour))) {
                     is AiAnswer.Failed -> _state.update { it.copy(askProblem = answer.problem) }
-                    is AiAnswer.Songs -> playAsked(answer.songs)
+                    is AiAnswer.Songs -> playAsked(ask, answer.songs)
                     // Lines are only asked for by [prepare].
                     is AiAnswer.Lines -> _state.update { it.copy(askProblem = AiProblem.Unclear) }
                 }
@@ -432,17 +455,29 @@ internal class SpottyFlyDj(
         }
     }
 
-    private suspend fun playAsked(wanted: List<Wanted>) {
+    /** Those of [wanted] that can be found and played. */
+    private suspend fun ready(wanted: List<Wanted>): List<DjSong> {
         val library = songs.associateBy { it.track.id }
         suspend fun songFor(one: Wanted): DjSong? {
             val track = matchSong(one, songs.map { it.track }) ?: find(one) ?: return null
             if (track.id in banned) return null
             return library[track.id] ?: DjSong(track)
         }
-        suspend fun ready(batch: List<Wanted>): List<DjSong> = coroutineScope {
-            val found = batch.map { async { songFor(it) } }.awaitAll().filterNotNull().distinctBy { it.track.id }
+        return coroutineScope {
+            val found = wanted.map { async { songFor(it) } }.awaitAll().filterNotNull().distinctBy { it.track.id }
             playableOf(found, playable)
         }
+    }
+
+    private fun named(song: DjSong) =
+        "${song.track.artists.firstOrNull()?.name.orEmpty()} - ${spokenTitle(song.track.title)}"
+
+    private fun hadAsked(songs: List<DjSong>) {
+        songs.forEach { askedSoFar.addLast(named(it)) }
+        while (askedSoFar.size > ASKED_REMEMBERED) askedSoFar.removeFirst()
+    }
+
+    private suspend fun playAsked(words: String, wanted: List<Wanted>) {
         val batches = wanted.chunked(AT_ONCE).toMutableList()
         val first = mutableListOf<DjSong>()
         while (first.size < 2 && batches.isNotEmpty()) first += ready(batches.removeAt(0))
@@ -454,7 +489,10 @@ internal class SpottyFlyDj(
         changing.withLock {
             watching?.cancel()
             filling = currentCoroutineContext()[Job].takeIf { batches.isNotEmpty() }
-            _state.update { it.copy(on = true, mood = null, asking = false) }
+            standing = words
+            askedSoFar.clear()
+            hadAsked(run.songs)
+            _state.update { it.copy(on = true, greeting = false, mood = null, asking = false) }
             queue.setEndlessPlaybackSuppressed(true)
             blend.seconds.value = BLEND_SECONDS
             played += run.songs.map { it.track.id }
@@ -470,6 +508,7 @@ internal class SpottyFlyDj(
                 val more = found.filter { song -> run.songs.none { it.track.id == song.track.id } }
                 if (more.isNotEmpty()) {
                     played += more.map { it.track.id }
+                    hadAsked(more)
                     // What the plan says now, less anything turned down since.
                     val planned = plan[at]
                     run = run.copy(songs = planned.run.songs + more)
@@ -487,7 +526,43 @@ internal class SpottyFlyDj(
     /** Lets a request go, when the listener asks for something else instead. */
     private fun dropRequest() {
         requesting?.cancel()
+        standing = null
         _state.update { it.copy(asking = false, askProblem = null, askEmpty = false) }
+    }
+
+    /**
+     * Asks for more of what was asked for, as the set runs low. The DJ's own ideas are only the fallback, for when
+     * nothing new comes back.
+     */
+    private fun askForMore(words: String) {
+        val asker = ai ?: return
+        requesting = scope.launch {
+            val found = try {
+                songs = pool()
+                val hour = Instant.fromEpochMilliseconds(now()).toLocalDateTime(TimeZone.currentSystemDefault()).hour
+                val answer = asker(AiAsk(words, djFavourites(songs, random), hour, played = askedSoFar.toList()))
+                val had = askedSoFar.mapTo(HashSet()) { it.lowercase() }
+                (answer as? AiAnswer.Songs)?.let { ready(it.songs) }.orEmpty()
+                    .filter { it.track.id !in played && named(it).lowercase() !in had }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.withTag("SpottyFly").w(e) { "No more could be had for the request" }
+                emptyList()
+            }
+            changing.withLock {
+                if (!_state.value.on || standing != words) return@withLock
+                val run = if (found.isEmpty()) next() ?: return@withLock else DjRun(DjTheme.Asked, found)
+                if (found.isNotEmpty()) {
+                    played += found.map { it.track.id }
+                    hadAsked(found)
+                }
+                prepare(run.theme, listOfNotNull(plan.lastOrNull()?.run?.songs?.lastOrNull()) + run.songs)
+                plan += Planned(run)
+                queue.addAllToQueue(entries(run))
+            }
+        }
+        filling = requesting
     }
 
     fun somethingElse() {
@@ -522,7 +597,7 @@ internal class SpottyFlyDj(
         queue.setEndlessPlaybackSuppressed(false)
         blend.seconds.value = 0
         _state.update {
-            it.copy(on = false, open = false, busy = false, theme = null, mood = null, line = "", at = 0, of = 0)
+            it.copy(on = false, open = false, greeting = false, busy = false, theme = null, mood = null, line = "", at = 0, of = 0)
         }
     }
 
@@ -683,7 +758,12 @@ internal class SpottyFlyDj(
                 }
                 val waiting = queue.queueFlow.value
                 val here = waiting.indexOfFirst { (it as? QueueEntry.StreamingTrack)?.track?.id == id }
-                if (filling?.isActive != true && at == plan.lastIndex && here >= 0 && waiting.size - here <= 2) {
+                val words = standing
+                val last = filling?.isActive != true && at == plan.lastIndex && here >= 0
+                if (last && words != null && waiting.size - here <= 3) {
+                    // Asked early: the answer and the looking take a moment.
+                    askForMore(words)
+                } else if (last && words == null && waiting.size - here <= 2) {
                     songs = pool()
                     next()?.let { run ->
                         prepare(run.theme, listOfNotNull(plan.lastOrNull()?.run?.songs?.lastOrNull()) + run.songs)
@@ -766,7 +846,7 @@ internal class SpottyFlyDj(
                 _state.update { it.copy(silent = !said) }
             } finally {
                 _state.update { it.copy(talking = false) }
-                if (!_state.value.on) voice?.rest()
+                if (!_state.value.on && !_state.value.greeting) voice?.rest()
                 // Also when cut off, so the music is never left quiet.
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { duck(1f) }
             }

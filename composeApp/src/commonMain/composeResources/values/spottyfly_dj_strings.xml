@@ -1,4 +1,14 @@
 <resources>
+    <string-array name="spottyfly_dj_ask_mood">
+        <item>How are you doing? What are we in the mood for?</item>
+        <item>So, how are we today? Tell me what you fancy.</item>
+        <item>What sort of mood are you in?</item>
+        <item>How has your day been? And what shall I put on?</item>
+        <item>Talk to me. Lively, calm, or somewhere in between?</item>
+        <item>Before I touch anything, what are you after?</item>
+        <item>How are you feeling? I will not play a note until you say.</item>
+        <item>What is the occasion? I like to know before I start.</item>
+    </string-array>
     <!-- What the DJ says. {artist}, {artist2}, {song}, {count}, {months}, {letter}, {word}, {last} and {lastartist} are filled in. -->
     <string-array name="spottyfly_dj_deadpan_sample">
         <item>I am Mothilda, your DJ. Please contain your excitement. I have.</item>

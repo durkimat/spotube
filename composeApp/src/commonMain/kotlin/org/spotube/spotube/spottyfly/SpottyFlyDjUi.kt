@@ -210,6 +210,7 @@ internal fun SpottyFlyDjBooth(here: DjInPlayer, shown: PlayerUiState, modifier: 
 /** Under the studio, only when there is something to say: what the DJ is doing, or why it can't. */
 @Composable
 internal fun SpottyFlyDjNote(here: DjInPlayer) {
+    if (here.state.greeting && !here.state.on) DjChoices(here)
     val state = here.state
     val colors = MillenniumTheme.colors
     val note = when {
@@ -388,6 +389,35 @@ private fun DrawScope.analyser(motion: Motion, accent: Color, floor: Float) {
         drawRoundRect(Color.White.copy(alpha = 0.3f), bar.topLeft, bar.size, corner, style = Stroke(1.dp.toPx()))
         val cap = floor - max(bar.width / 2, motion.peak[i] * floor * 0.88f) - 6.dp.toPx()
         drawRoundRect(accent, Offset(bar.left, cap), Size(bar.width, 3.dp.toPx()), corner)
+    }
+}
+
+/** Under the studio while the DJ waits to hear what is wanted: say it, or tap one. */
+@Composable
+private fun DjChoices(here: DjInPlayer, ai: SpottyFlyAi = koinInject()) {
+    val accent = MillenniumTheme.colors.accent
+    val account by ai.account.collectAsState()
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Words(stringResource(Res.string.spottyfly_dj_mood), 15, weight = FontWeight.Bold)
+        AskBox(accent, here.state.asking) { here.dj.request(it) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // With the AI set up a choice is asked of it; without, it comes from the songs' measured tempos.
+            @Composable
+            fun choice(label: StringResource, words: StringResource, mood: DjMood) {
+                val asked = stringResource(words)
+                Chip(stringResource(label), false, accent) {
+                    if (account.ready) here.dj.request(asked) else here.dj.start(mood)
+                }
+            }
+            choice(Res.string.spottyfly_dj_chilled, Res.string.spottyfly_dj_ask_chilled, DjMood.Chilled)
+            choice(Res.string.spottyfly_dj_lively, Res.string.spottyfly_dj_ask_lively, DjMood.Livelier)
+            // Only the AI can tell what suits bedtime.
+            if (account.ready) {
+                val asked = stringResource(Res.string.spottyfly_dj_ask_bedtime)
+                Chip(stringResource(Res.string.spottyfly_dj_bedtime), false, accent) { here.dj.request(asked) }
+            }
+            Chip(stringResource(Res.string.spottyfly_dj_surprise), false, accent) { here.dj.start() }
+        }
     }
 }
 

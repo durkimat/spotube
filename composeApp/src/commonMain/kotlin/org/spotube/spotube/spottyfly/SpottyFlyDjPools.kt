@@ -40,6 +40,7 @@ internal val DJ_POOLS: Map<String, StringArrayResource> by lazy {
         "mood_livelier" to Res.array.spottyfly_dj_mood_livelier,
         "mood_chilled" to Res.array.spottyfly_dj_mood_chilled,
         "mood_more" to Res.array.spottyfly_dj_mood_more,
+        "ask_mood" to Res.array.spottyfly_dj_ask_mood,
         "mood_off" to Res.array.spottyfly_dj_mood_off,
         "not_this" to Res.array.spottyfly_dj_not_this,
         "dunno_dates" to Res.array.spottyfly_dj_dunno_dates,

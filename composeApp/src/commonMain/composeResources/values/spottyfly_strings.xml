@@ -906,6 +906,12 @@
     <string name="spottyfly_dj_title">DJ · %1$s</string>
     <string name="spottyfly_dj_tap">Tap the DJ</string>
     <string name="spottyfly_dj_help">What can I do for you?</string>
+    <string name="spottyfly_dj_mood">How are you? What are you in the mood for?</string>
+    <string name="spottyfly_dj_lively">Lively</string>
+    <string name="spottyfly_dj_bedtime">Bedtime</string>
+    <string name="spottyfly_dj_ask_chilled">Something chilled and relaxed</string>
+    <string name="spottyfly_dj_ask_lively">Something lively and upbeat</string>
+    <string name="spottyfly_dj_ask_bedtime">Calm music for bedtime</string>
     <string name="spottyfly_dj_steer">Steer the set</string>
     <string name="spottyfly_dj_change">Change DJ</string>
     <string name="spottyfly_dj_own_voice">%1$s’s own voice</string>
@@ -977,7 +983,7 @@
     <string name="spottyfly_ai_born">Year you were born (optional)</string>
     <string name="spottyfly_ai_born_help">So that “before my time” means something.</string>
     <string name="spottyfly_ai_print">Privacy and terms</string>
-    <string name="spottyfly_ai_sent">When you ask for something, these go to the service you chose: what you asked, the time of day, up to 60 of your songs, and your birth year if you gave it. With Fresh lines on, while the DJ plays it also gets the songs either side of each change, the time of day and the last few lines said. No names or account details. Your key stays on this phone and in your backup.</string>
+    <string name="spottyfly_ai_sent">When you ask for something, these go to the service you chose: what you asked, the time of day, up to 60 of your songs, and your birth year if you gave it. When a set runs low it asks for more, saying which songs it has had. With Fresh lines on, while the DJ plays it also gets the songs either side of each change, the time of day and the last few lines said. No names or account details. Your key stays on this phone and in your backup.</string>
     <string name="spottyfly_ai_rules_gemini">Google allows only its paid service in apps offered in the UK, Europe or Switzerland, and does not allow apps likely to be used by under-18s. Its free tier may use what you send to improve its products.</string>
     <string name="spottyfly_ai_rules_claude">Anthropic charges for use. It asks that apps used by under-18s have safeguards and say that the answers come from an AI.</string>
     <string name="spottyfly_ai_terms">Read the full terms</string>

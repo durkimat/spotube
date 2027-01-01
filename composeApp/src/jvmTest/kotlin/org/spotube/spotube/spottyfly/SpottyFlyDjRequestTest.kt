@@ -50,6 +50,7 @@ class SpottyFlyDjRequestTest {
         queue: Queue,
         answer: AiAnswer,
         scope: CoroutineScope,
+        asked: (suspend (AiAsk) -> AiAnswer)? = null,
         find: suspend (Wanted) -> MetadataTrack? = { track(it.title) },
     ) = SpottyFlyDj(
         dir = createTempDirectory("dj").toString().toPath(),
@@ -66,7 +67,7 @@ class SpottyFlyDjRequestTest {
         blend = SpottyFlyBlend(),
         playOrPause = {},
         scope = scope,
-        ai = { answer },
+        ai = asked ?: { answer },
         find = find,
     )
 
@@ -108,5 +109,42 @@ class SpottyFlyDjRequestTest {
         assertTrue(none.state.value.askEmpty)
         assertFalse(none.state.value.on)
         assertTrue(queue.titles.isEmpty())
+    }
+
+    @Test
+    fun greetingPlaysNothing() = run { scope ->
+        val queue = Queue()
+        val dj = dj(queue, songs("One", "Two"), scope)
+        dj.open()
+        dj.greet()
+        settle()
+        assertTrue(dj.state.value.greeting)
+        assertFalse(dj.state.value.on)
+        assertTrue(queue.titles.isEmpty())
+        dj.request("something calm")
+        settle()
+        assertFalse(dj.state.value.greeting)
+        assertEquals(listOf("One", "Two"), queue.titles)
+        dj.stop()
+    }
+
+    @Test
+    fun aRequestHoldsAsItsSetRunsLow() = run { scope ->
+        val queue = Queue()
+        val asks = mutableListOf<AiAsk>()
+        val dj = dj(queue, songs(), scope, asked = { ask ->
+            asks += ask
+            if (asks.size == 1) songs("One", "Two", "Three", "Four", "Five") else songs("Two", "Six", "Seven")
+        })
+        dj.request("calm for bedtime")
+        settle()
+        assertEquals(1, asks.size)
+        queue.current.value = queue.entries.value[2]
+        settle()
+        assertEquals(2, asks.size)
+        assertEquals("calm for bedtime", asks[1].words)
+        assertTrue("A - One" in asks[1].played)
+        assertEquals(listOf("One", "Two", "Three", "Four", "Five", "Six", "Seven"), queue.titles)
+        dj.stop()
     }
 }
