@@ -46,7 +46,8 @@ class StreamingUrlRepositoryBehaviorTest {
         stopKoin()
     }
 
-    private fun track(id: String, title: String = "Track $id") = MetadataTrack(
+    // The fake sources are all titled "source-…": SpottyFly only plays a result that names the song.
+    private fun track(id: String, title: String = "Source") = MetadataTrack(
         id = id,
         title = title,
         durationMs = 200_000,

@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import kotlinx.coroutines.flow.filterNotNull
 import org.spotube.spotube.core.i18n.getStringArray
 import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
 import org.spotube.spotube.modules.settings.downloadFolderPath
@@ -407,6 +408,12 @@ val spottyFlyModule = module {
             sources.lossless = { prefs.lossless.value }
             val cache = get<CacheManager>()
             CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { cache.committed.collect(sources::stored) }
+            val marker = "${get<Paths>().getApplicationDataDirPath()}/spottyfly/checked_matches".toPath()
+            val plugins = get<org.spotube.spotube.modules.plugin.PluginManager>()
+            CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+                val main = plugins.selectedAudioPlugin.filterNotNull().first()
+                forgetUncheckedSongs(marker, sources.copies.value, main.pluginId, cache::invalidateCacheEntry)
+            }
         }
     }
     single {

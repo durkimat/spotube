@@ -54,6 +54,8 @@ Never keep two of the same thing, unless each does something the other can't.
   text-to-speech, `AudioPlayerInterface.setDuck`; endless playback is held off while it is on.
   Its studio is drawn over the shell (hook in `App.kt`; the status bar is handled in `SpottyFlyHost`), and it asks
   their `CrossfadeService` for a blend through `atLeast` (`SpottyFlyBlend`).
+- Search results must name the song (`SpottyFlyMatch.kt`). Hook: `StreamingUrlRepository.resolveUncached`.
+  `forgetUncheckedSongs` once drops cached songs that backup sources supplied before this.
 - Tempo and beat detection (`rust/beats.rs`), added to their track analysis (`audio_analysis.rs`, `AudioAnalysis`,
   `TRACK_ANALYSIS_VERSION` 3: keep it above theirs after a merge).
 - Home, Search categories, "For you" mixes from ListenBrainz and from what was heard here.

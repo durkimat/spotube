@@ -49,6 +49,8 @@ interface SpottyFlyVoice {
  */
 data class SpottyFlyVoiceStyle(
     val country: String, val variant: Int, val pitch: Float, val speed: Float, val swing: List<Float>, val drifts: Boolean,
+    /** How much faster than spoken it is played, as a tape would be: that shrinks the speaker, and buzzes. */
+    val windUp: Float = 1f,
 )
 
 /** Seconds that songs blend into each other for while the DJ is on; 0 when it is off. */
@@ -520,7 +522,7 @@ internal class SpottyFlyDj(
                     line,
                     SpottyFlyVoiceStyle(
                         character.country, character.ordinal, character.pitch, character.speed, character.swing,
-                        character.drifts,
+                        character.drifts, character.windUp,
                     ),
                 ) == true
                 _state.update { it.copy(silent = !said) }

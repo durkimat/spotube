@@ -306,6 +306,16 @@ and to have fun with it; in time to mix like one (beats, intros, blends).
   tempo and beats are measured for it (`beats.rs`), and the two-player crossfade is not exact enough to mix to.
 - It never queues or announces a song that no source can play: each set is checked first.
 - The voice is the phone's own text-to-speech, preferring one that works offline. It speaks only from the phone.
+- The Fly sounds like an insect, in the manner of Pinky and Perky, not a child: spoken slowly, then played half as
+  fast again with a wingbeat in it (`SpottyFlyBuzz.kt`).
+
+## Only the song asked for
+
+- A source's search answers with something even when it hasn't got the song. A result plays only if it names the
+  song and one of its artists, and isn't a mashup, cover, karaoke or the like; otherwise the next source is asked, and
+  the song is skipped if none has it. Silence is better than the wrong audio: the owner kept hearing a French radio
+  programme in place of a Passenger song.
+- A match the listener picks from the alternatives is played as picked.
 
 ## Audiobooks and podcasts
 

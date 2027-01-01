@@ -572,8 +572,15 @@ class StreamingUrlRepository(
 
         cacheAlternatives(trackId, sources, audioPlugin.pluginId)
 
+        // SpottyFly: a search answers even when it hasn't got the song, so only results that name it are played.
+        val matching = sources.filter { org.spotube.spotube.spottyfly.isTheSong(track, it) }
+        if (matching.size < sources.size) logger.i {
+            "[Resolve $trackId] ${audioPlugin.pluginId}: ${sources.size - matching.size} of ${sources.size} " +
+                "results are not this song"
+        }
+
         // A result can turn out to be unavailable, so go down the list until one plays.
-        for (candidate in sources) {
+        for (candidate in matching) {
             val stream = try {
                 audioPlugin.use {
                     when (candidate) {

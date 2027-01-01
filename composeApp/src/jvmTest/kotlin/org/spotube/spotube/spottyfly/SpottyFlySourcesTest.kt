@@ -35,7 +35,7 @@ class SpottyFlySourcesTest {
     private fun source(name: String, vararg streams: AudioStream) = FakeAudioPluginService(
         name,
         FakeAudioAPI(onGetStreamsByTrack = {
-            listOf(AudioSource.Streamed(name, "t", "a", null, emptyList(), null, 1f, streams.toList()))
+            listOf(AudioSource.Streamed(name, track.title, track.artists.first().name, null, emptyList(), null, 1f, streams.toList()))
         }),
     )
 
@@ -77,7 +77,7 @@ class SpottyFlySourcesTest {
         name,
         FakeAudioAPI(onGetStreamsByTrack = {
             delay(millis)
-            listOf(AudioSource.Streamed(name, "t", "a", null, emptyList(), null, 1f, streams.toList()))
+            listOf(AudioSource.Streamed(name, track.title, track.artists.first().name, null, emptyList(), null, 1f, streams.toList()))
         }),
     )
 
@@ -199,7 +199,7 @@ class SpottyFlySourcesTest {
     fun aSlowFirstSourceWithAMatchStillWinsIfNothingElseHasTheSong() = runTest {
         val first = FakeAudioPluginService("first", FakeAudioAPI(onGetStreamsByTrack = {
             delay(12_000)
-            listOf(AudioSource.Streamed("first", "t", "a", null, emptyList(), null, 1f, listOf(lossy("late", 256))))
+            listOf(AudioSource.Streamed("first", track.title, track.artists.first().name, null, emptyList(), null, 1f, listOf(lossy("late", 256))))
         }))
         assertEquals("late", url(sources(source("second")), first))
     }
