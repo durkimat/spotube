@@ -289,9 +289,10 @@ internal fun SpottyFlyHome() {
                             SpottyFlyMenuAvatar()
                             Spacer(Modifier.weight(1f))
                             SpottyFlyAction(stringResource(Res.string.spottyfly_dj), FeatherIcons.Mic, Modifier.padding(end = 8.dp)) {
-                                // One tap to get going and into the studio.
+                                // One tap to get going and into the player, where the DJ is.
                                 if (!djay.state.value.on) djay.start()
                                 djay.open()
+                                ui.openPlayer = true
                             }
                             SpottyFlyAction(stringResource(Res.string.spottyfly_home_edit), FeatherIcons.Edit2) { ui.editingHome = true }
                         }

@@ -99,6 +99,8 @@ internal fun SpottyFlyPlayerBody(
         now?.takeIf { heard -> heard.url == radio?.url }
     }
     val art: Any? = onAir?.match?.art() ?: state.coverModel
+    // The DJ takes the cover's place for music; a book or a station has its own page.
+    val djay = djInPlayer()?.takeIf { spoken == null && radio == null }
     CompositionLocalProvider(LocalPlayerGlass provides behind.takeIf { glass }) {
     Box(Modifier.fillMaxSize()) {
         if (glass) PlayerBackdrop(art, Modifier.fillMaxSize().hazeSource(behind))
@@ -110,7 +112,8 @@ internal fun SpottyFlyPlayerBody(
                     modifier = Modifier.playerGlass(RoundedCornerShape(22.dp)),
                     onClick = onCollapse,
                 )
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (djay != null) SpottyFlyDjHeading(djay, Modifier.weight(1f))
+                else Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Words(
                         stringResource(
                             when {
@@ -151,8 +154,10 @@ internal fun SpottyFlyPlayerBody(
             header()
             // A swipe would skip a whole file of a book by accident.
             Box(Modifier.fillMaxWidth().aspectRatio(1f).artFlightEnd().spottyFlySwipeTracks(!isJamGuest && spoken == null && radio == null, onNext, onPrevious)) {
-                Cover(state.coverModel, Modifier.fillMaxSize(), RoundedCornerShape(8.dp))
+                if (djay != null) SpottyFlyDjBooth(djay, state, Modifier.fillMaxSize())
+                else Cover(state.coverModel, Modifier.fillMaxSize(), RoundedCornerShape(8.dp))
             }
+            if (djay != null) SpottyFlyDjNote(djay)
             if (spoken != null) SpottyFlySpokenControls(spoken, state, isJamGuest, onPlayPause, onEqualizer)
             else {
             Column {

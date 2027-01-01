@@ -506,6 +506,14 @@ internal fun CompactPlayerOverlay(
     val merge = remember(mergeScroll) { { if (canMerge) mergeScroll.amount else 0f } }
     val flight = if (calm != null) remember(sheetState) { ArtFlight { progress } } else null
 
+    val asked = org.spotube.spotube.spottyfly.LocalSpottyFly.current?.takeIf { it.openPlayer }
+    LaunchedEffect(asked, sheetState) {
+        if (asked != null) {
+            sheetState.animateTo(SheetDetent.FullyExpanded)
+            asked.openPlayer = false
+        }
+    }
+
     CompositionLocalProvider(LocalBarMerge provides merge, LocalArtFlight provides flight) {
     Box(modifier = Modifier.fillMaxSize()) {
         Box(

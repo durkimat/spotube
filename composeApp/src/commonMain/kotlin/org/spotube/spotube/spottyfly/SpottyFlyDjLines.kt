@@ -23,8 +23,8 @@ internal enum class DjCharacter(
     Dot("dot", 1.08f, 0.88f, "GB", listOf(1f, 0.92f)),
     Flutter("flutter", 1.2f, 0.82f, "US", listOf(1f, 1.1f, 0.94f)),
     Deadpan("deadpan", 0.65f, 0.82f, "GB"),
-    // Speaker p241 of the VCTK voice, a man from Perth, slow and steady: the owner picked him by ear.
-    Hamish("hamish", 0.9f, 1.02f, "GB", listOf(1f, 1.2f, 0.9f), own = OwnVoice(98, 1.3f, 0.15f, 0.25f)),
+    // Speaker p284 of the VCTK voice (id 20), a man from Fife: the owner picked him by ear as the livelier one.
+    Hamish("hamish", 0.9f, 1.02f, "GB", listOf(1f, 1.2f, 0.9f), own = OwnVoice(20, 1.3f, 0.333f, 0.5f)),
     Intern("intern", 1.5f, 1.1f, "AU", listOf(1f, 1.15f, 1.3f, 0.9f)),
 }
 

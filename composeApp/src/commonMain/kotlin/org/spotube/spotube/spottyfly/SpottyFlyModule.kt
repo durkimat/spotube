@@ -245,21 +245,22 @@ val spottyFlyModule = module {
         val speakers = get<SpottyFlySpeakers>()
         fun online() = network.status.value == NetworkStatus.Online
         val ai = get<SpottyFlyAi>()
+        fun noted(answer: AiAnswer) = answer.also {
+            val health = scope.get<SpottyFlyHealth>()
+            fun failed(why: String) = health.failed(AI_DJ_PLUGIN.id, HealthAspect.Server, why)
+            when ((answer as? AiAnswer.Failed)?.problem) {
+                null -> health.worked(AI_DJ_PLUGIN.id, HealthAspect.Server)
+                AiProblem.Refused -> failed("The AI service refused the key")
+                AiProblem.NoCredit -> failed("The account has no credit")
+                AiProblem.Busy -> failed("429: the AI service is busy")
+                AiProblem.Unreachable -> failed("The AI service is unreachable")
+                AiProblem.NotSetUp, AiProblem.Unclear -> Unit
+            }
+        }
         SpottyFlyDj(
-            ai = { ask ->
-                ai.ask(ask).also { answer ->
-                    val health = scope.get<SpottyFlyHealth>()
-                    fun failed(why: String) = health.failed(AI_DJ_PLUGIN.id, HealthAspect.Server, why)
-                    when ((answer as? AiAnswer.Failed)?.problem) {
-                        null -> health.worked(AI_DJ_PLUGIN.id, HealthAspect.Server)
-                        AiProblem.Refused -> failed("The AI service refused the key")
-                        AiProblem.NoCredit -> failed("The account has no credit")
-                        AiProblem.Busy -> failed("429: the AI service is busy")
-                        AiProblem.Unreachable -> failed("The AI service is unreachable")
-                        AiProblem.NotSetUp, AiProblem.Unclear -> Unit
-                    }
-                }
-            },
+            ai = { ask -> noted(ai.ask(ask)) },
+            // With no connection nothing is asked, and nothing is blamed.
+            writer = { writing -> if (online()) noted(ai.write(writing)) else AiAnswer.Failed(AiProblem.NotSetUp) },
             find = { wanted ->
                 val search = scope.get<SearchRepository>()
                 suspend fun look(query: String) = matchSong(wanted, search.searchTracks(query).items.map { it.data })

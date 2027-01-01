@@ -21,6 +21,7 @@ import org.spotube.millennium.composables.MillenniumButtonStyle
 import org.spotube.spotube.openUrlInBrowser
 import org.spotube.spotube.core.ui.theming.AppTheme
 import org.spotube.spotube.modules.settings.components.SelectionSettingCard
+import org.spotube.spotube.modules.settings.components.SwitchSettingCard
 import spotube.composeapp.generated.resources.*
 
 internal val AiProblem.words: StringResource
@@ -102,6 +103,12 @@ internal fun SpottyFlyAiFields(ai: SpottyFlyAi = koinInject()) {
             ) { Text(stringResource(Res.string.spottyfly_ai_remove)) }
         }
     }
+    if (saved) SwitchSettingCard(
+        title = stringResource(Res.string.spottyfly_ai_fresh),
+        subtitle = stringResource(Res.string.spottyfly_ai_fresh_about),
+        checked = account.freshLines,
+        onCheckedChange = ai::freshLines,
+    )
     var born by remember { mutableStateOf(account.born?.toString().orEmpty()) }
     SpottyFlyEntry(
         stringResource(Res.string.spottyfly_ai_born), born,

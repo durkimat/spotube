@@ -57,9 +57,9 @@ Never keep two of the same thing, unless each does something the other can't.
   elsewhere can be added to it. Hooks: `SpottyFlyHome`, `Modules.android.kt`, the manifest's `queries` for
   text-to-speech, `AudioPlayerInterface.setDuck`; endless playback is held off while it is on.
   The studio's analyser is fed by the main player only (`SpottyFlySpectrum`; hook in `EqualizerAudioProcessor`,
-  `analysed = true` in `AudioPlayer.android.kt`). The studio forces the theme dark and hosts their
-  `PlayerQueueContent`, `LyricsView` and `PlayerHeartButton`.
-  Its studio is drawn over the shell (hook in `App.kt`; the status bar is handled in `SpottyFlyHost`), and it asks
+  `analysed = true` in `AudioPlayer.android.kt`).
+  The studio takes the cover's place in `SpottyFlyPlayerBody`; `SpottyFlyUi.openPlayer` opens the player (hook in
+  `CompactPlayerOverlay`, `AppShell.kt`), and `SpottyFlyDjAround` (`App.kt`) handles visits and closing. It asks
   their `CrossfadeService` for a blend through `atLeast` (`SpottyFlyBlend`).
 - The DJ's own voices (`SpottyFlyVoicePack.kt`, `FileVoicePacks.kt`, `AndroidSpottyFlyOwnVoice.kt`): a Piper voice
   run by sherpa-onnx 1.12 (2.0 can't read it). `voice/fetch.sh` must be run before the Android app can be built;
@@ -69,6 +69,8 @@ Never keep two of the same thing, unless each does something the other can't.
 - Asking the DJ (`SpottyFlyAi.kt`, `SpottyFlyAiScreen.kt`, `SpottyFlyDj.request`): a hosted model with the
   listener's key turns a request into song names. `AI_DJ_PLUGIN`, never in `BUILT_IN_PLUGINS`; hooks in
   `PluginScreen` and `PluginCard`. Its key is in `spottyfly/aidj.json`, in the backup.
+- Fresh lines (`SpottyFlyDjFresh.kt`): the AI service writes the DJ's links, checked on the phone, with the
+  built-in lines as the fallback.
 - Search results must name the song (`SpottyFlyMatch.kt`). Hook: `StreamingUrlRepository.resolveUncached`.
   `forgetUncheckedSongs` once drops cached songs that backup sources supplied before this.
 - Tempo and beat detection (`rust/beats.rs`), added to their track analysis (`audio_analysis.rs`, `AudioAnalysis`,

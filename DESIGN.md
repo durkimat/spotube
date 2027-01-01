@@ -295,18 +295,23 @@ and to have fun with it; in time to mix like one (beats, intros, blends).
 
 - It must be funny, with plenty of variety in what is said and in the ideas for what to play, and it pokes fun at its
   own robotic voice. It should stay creative: don't narrow it to what has been played before.
-- It runs on the phone and works with no connection. It calls no outside service to write or speak. Later, an online
-  source may refresh the lines and ideas while connected, as an addition to the built-in ones, never instead.
-- Lines are written, not generated: pieces combined at random, none repeated until many others have been said.
-- **The studio** (mock-up dj-screen-2): the cover of what is playing behind everything, sharp enough to tell what
-  it is and blurred only under the bars of the spectrum analyser, which follows what is being heard (each frame is
-  shown when the player reaches it, with nothing for the listener to adjust), the DJ at the decks, and the song with heart, progress and previous, play and next. Lyrics,
-  queue and speakers are below. Records carry the covers. When the song changes the DJ digs a record out, holds it
-  up, gives it a wave, puts it on and dances. It is dark whatever the theme; only the accent follows. "DJ" on Home
-  starts it and goes there; leaving it keeps the DJ playing.
-- **One playing screen** (owner, build 109, layout A of dj-now-playing.png; not yet built): the DJ is to live in the
-  usual Now Playing screen, the studio taking the cover's place, so that lyrics, queue, speakers and the song's menu
-  are where they always are. Until then the studio is a screen of its own.
+- It runs on the phone and works with no connection. An outside service is only an addition to what is built in
+  (asking it for songs, and Fresh lines), never instead. Speaking is always done on the phone.
+- The built-in lines are written by hand: pieces combined at random, none repeated until many others have been said.
+- **Fresh lines** (owner, build 110): with the AI DJ set up, its service also writes what is said at each change of
+  song, once per set, so the DJ isn't saying the same things. A switch on the AI DJ page, on as soon as there is a
+  key. Gentle humour. The request forbids swearing, anything sexual, insults and touchy subjects, and states of fact
+  about songs and artists; neither service's own filters promise that (Gemini's are off by default). The phone also
+  checks every line and says a built-in one instead of any that is unfit, late or missing. It never waits.
+- **One playing screen** (owner, build 110, layout A of dj-now-playing.png): the DJ lives in the usual Now Playing
+  screen. The studio takes the cover's place, so that lyrics, queue, speakers and the song's menu are where they
+  always are, in dark and light. The DJ's name, the set's theme and its progress replace the header.
+- **The studio** (mock-up dj-screen-2): a square holding the cover of what is playing, sharp enough to tell what it
+  is and blurred only under the bars of the spectrum analyser, which follows what is being heard (each frame is shown
+  when the player reaches it, with nothing for the listener to adjust), and the DJ at the decks. Records carry the
+  covers. When the song changes the DJ digs a record out, holds it up, gives it a wave, puts it on and dances. The
+  studio itself is dark whatever the theme; the rest of the screen follows the theme. "DJ" on Home starts it and
+  opens the player; shutting the player keeps the DJ playing.
 - **No settings on the playing screen.** A tap on the DJ brings up a sheet: ask for something, steer the set, "Change
   DJ" and "Stop the DJ". Changing DJ is configuration, so it is never a row of choices on the screen itself.
 - **The family:** ten insects, each with its own shape, face, clothes, lines and way of speaking: The Fly (resident,
@@ -326,8 +331,8 @@ and to have fun with it; in time to mix like one (beats, intros, blends).
 - It never queues or announces a song that no source can play: each set is checked first.
 - The voice is the phone's own text-to-speech, preferring one that works offline. It speaks only from the phone.
 - A DJ can have a voice of its own instead, downloaded when wanted and run on the phone (build 108, Hamish first: a
-  man from Perth, speaker p241 of the VCTK voice, slow and steady, "och" with the sound of "loch", and a clear
-  pause between sentences). The owner picked it by ear; small (int8) versions of a voice had audible artefacts, so
+  man from Fife, speaker p284 of the VCTK voice, livelier than the man from Perth tried in 108, "och" with the sound
+  of "loch", and a clear pause between sentences). The owner picked it by ear; small (int8) versions of a voice had audible artefacts, so
   the full one is used. The row that offers it is in the DJ's sheet and under Settings, Playback.
 - A downloaded voice unused for two days is cleared away. The one the chosen DJ speaks with always stays.
 - Pace matters most to being understood (owner, 1 Jan). No sentence is much quicker than the phone's own normal
@@ -345,11 +350,11 @@ with "shower" in their names.
   It is a service on the Plugins page like any other, with our own mark.
 - The page stays clean: no paragraphs of terms. What is sent and each service's rules are behind "Privacy and
   terms", with a link to the full terms.
-- What is sent: the request, the time of day, up to 60 songs of theirs, and a birth year only if given. No names or
-  account details.
-- The service only names songs. Each is found on the listener's own sources and checked like any other before it
+- What is sent: the request, the time of day, up to 60 songs of theirs, and a birth year only if given. For Fresh
+  lines, the songs either side of each change and the last few lines said. No names or account details.
+- Asked for songs, the service only names them. Each is found on the listener's own sources and checked like any other before it
   plays; the first ones start while the rest are still being found.
-- The Ask box is in the studio. Without a key the DJ works as before, with a line saying where to set it up.
+- The Ask box is in the DJ's sheet. Without a key the DJ works as before, with a line saying where to set it up.
 
 ## Only the song asked for
 

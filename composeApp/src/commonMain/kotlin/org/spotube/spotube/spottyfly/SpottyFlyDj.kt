@@ -111,6 +111,8 @@ private data class DjKept(
     /** Set since The Fly became the resident: a choice made before then is dropped. */
     val resident: Boolean = false,
     val visits: Boolean = true,
+    /** The written lines last said. */
+    val recent: List<String> = emptyList(),
 )
 
 private val CHECK_TIMEOUT = 20.seconds
@@ -182,6 +184,8 @@ internal class SpottyFlyDj(
     private val find: suspend (Wanted) -> MetadataTrack? = { null },
     /** Downloaded voices; null where there can be none. */
     private val packs: SpottyFlyVoicePacks? = null,
+    /** Writes fresh lines for changes of song; null where there is nothing to ask. */
+    private val writer: (suspend (DjWriting) -> AiAnswer)? = null,
 ) {
     private val file = dir / "dj.json"
     private var kept = runCatching { Json.decodeFromString<DjKept>(fileSystem.read(file) { readUtf8() }) }
@@ -224,6 +228,11 @@ internal class SpottyFlyDj(
     private var filling: Job? = null
     private var watching: Job? = null
     private var talking: Job? = null
+    /** Lines written for changes of song, by [change]; each is said once. */
+    private val written = mutableMapOf<String, String>()
+    private val writing = mutableListOf<Job>()
+    /** The written lines last said, so that they aren't written again. */
+    private val recent = ArrayDeque(kept.recent)
     private val changing = Mutex()
 
     private suspend fun lines(): DjLines = lines ?: DjLines(pools(), kept.used, random).also { lines = it }
@@ -300,6 +309,7 @@ internal class SpottyFlyDj(
         if (waiting.indexOf(entry) == waiting.lastIndex) {
             songs = pool()
             next()?.let { run ->
+                prepare(run.theme, listOfNotNull(plan.lastOrNull()?.run?.songs?.lastOrNull()) + run.songs)
                 plan += Planned(run)
                 queue.addAllToQueue(entries(run))
             }
@@ -361,6 +371,7 @@ internal class SpottyFlyDj(
         plan.clear()
         plan += before
         plan += Planned(run)
+        prepare(run.theme, listOfNotNull((current as? QueueEntry.StreamingTrack)?.track?.let(::DjSong)) + run.songs)
         waiting.drop(here + 1).forEach { queue.removeFromQueue(it) }
         queue.addAllToQueue(entries(run))
     }
@@ -406,6 +417,8 @@ internal class SpottyFlyDj(
                 when (val answer = asker(AiAsk(ask, djFavourites(songs, random), hour))) {
                     is AiAnswer.Failed -> _state.update { it.copy(askProblem = answer.problem) }
                     is AiAnswer.Songs -> playAsked(answer.songs)
+                    // Lines are only asked for by [prepare].
+                    is AiAnswer.Lines -> _state.update { it.copy(askProblem = AiProblem.Unclear) }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -461,6 +474,7 @@ internal class SpottyFlyDj(
                     val planned = plan[at]
                     run = run.copy(songs = planned.run.songs + more)
                     queue.addAllToQueue(entries(run.copy(songs = more)))
+                    prepare(run.theme, listOfNotNull(planned.run.songs.lastOrNull()) + more)
                     plan[at] = Planned(run, planned.announced)
                     _state.update { it.copy(of = run.songs.size) }
                 }
@@ -504,6 +518,7 @@ internal class SpottyFlyDj(
         voice?.stop()
         voice?.rest()
         plan.clear()
+        forgetWritten()
         queue.setEndlessPlaybackSuppressed(false)
         blend.seconds.value = 0
         _state.update {
@@ -514,6 +529,7 @@ internal class SpottyFlyDj(
     fun choose(character: DjCharacter) = change {
         // The one being left counts as used up to now.
         if (_state.value.character.own != null) packs?.touch()
+        if (_state.value.character != character) forgetWritten()
         _state.update { it.copy(character = character) }
         tidyVoices()
         val sample = lines().pick("${character.key}_sample") ?: return@change
@@ -586,8 +602,10 @@ internal class SpottyFlyDj(
 
     /** Replaces the queue with [run] and introduces it. */
     private suspend fun begin(run: DjRun, hello: Boolean = false, preface: String? = null) {
+        forgetWritten()
         plan.clear()
         plan += Planned(run, announced = true)
+        prepare(run.theme, run.songs)
         reached = false
         introduced = run.songs.first().track.id
         val line = link(run, hello, preface)
@@ -644,8 +662,13 @@ internal class SpottyFlyDj(
                 planned.announced = true
                 if (id != introduced) {
                     introduced = id
-                    // Talking less means only as a set starts.
-                    val said = when {
+                    val before = if (place > 0) planned.run.songs[place - 1]
+                    else plan.getOrNull(at - 1)?.run?.songs?.lastOrNull()
+                    // A written line, where one has arrived in time. Talking less means only as a set starts.
+                    val fresh = before?.takeIf { !_state.value.brief }
+                        ?.let { written.remove(change(it, planned.run.songs[place])) }
+                        ?.also(::remember)
+                    val said = fresh ?: when {
                         starting -> link(planned.run)
                         !_state.value.brief -> between(planned.run, place)
                         else -> null
@@ -663,6 +686,7 @@ internal class SpottyFlyDj(
                 if (filling?.isActive != true && at == plan.lastIndex && here >= 0 && waiting.size - here <= 2) {
                     songs = pool()
                     next()?.let { run ->
+                        prepare(run.theme, listOfNotNull(plan.lastOrNull()?.run?.songs?.lastOrNull()) + run.songs)
                         plan += Planned(run)
                         queue.addAllToQueue(entries(run))
                     }
@@ -672,6 +696,46 @@ internal class SpottyFlyDj(
     }
 
     private fun speaks() = voice != null && !elsewhere()
+
+    private fun change(from: DjSong, to: DjSong) = "${from.track.id}>${to.track.id}"
+
+    /** Has lines written for the changes along [songs], without anything waiting for them. */
+    private fun prepare(theme: DjTheme, songs: List<DjSong>) {
+        val ask = writer ?: return
+        if (songs.size < 2 || _state.value.brief || !speaks()) return
+        val character = _state.value.character
+        writing.removeAll { !it.isActive }
+        writing += scope.launch {
+            try {
+                val measured = tempos()
+                val changes = songs.zipWithNext { from, to -> DjChange(from, to, changeNotes(from, to, measured)) }
+                val hour = Instant.fromEpochMilliseconds(now()).toLocalDateTime(TimeZone.currentSystemDefault()).hour
+                val answer = ask(DjWriting(character, theme.key, changes, recent.toList(), hour))
+                if (answer !is AiAnswer.Lines || _state.value.character != character) return@launch
+                changes.zip(answer.lines).forEach { (one, line) ->
+                    val names = listOf(one.from, one.to).flatMap { song ->
+                        listOf(song.track.title, spokenTitle(song.track.title)) + song.track.artists.map { it.name }
+                    }
+                    if (fitToSay(line, names)) written[change(one.from, one.to)] = line
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.withTag("SpottyFly").w { "Couldn't get fresh lines: ${e::class.simpleName}" }
+            }
+        }
+    }
+
+    private fun remember(line: String) {
+        recent.addLast(line)
+        while (recent.size > RECENT_LINES) recent.removeFirst()
+    }
+
+    private fun forgetWritten() {
+        writing.forEach { it.cancel() }
+        writing.clear()
+        written.clear()
+    }
 
     private fun speak(line: String, after: Duration = Duration.ZERO) {
         val before = talking
@@ -712,11 +776,32 @@ internal class SpottyFlyDj(
     private fun keep() {
         kept = DjKept(
             _state.value.character.key, _state.value.brief, lines?.used ?: kept.used, banned.toList(), resident = true, visits = _state.value.visits,
+            recent = recent.toList(),
         )
         runCatching {
             file.parent?.let(fileSystem::createDirectories)
             fileSystem.write(file) { writeUtf8(Json.encodeToString(DjKept.serializer(), kept)) }
         }.onFailure { Logger.withTag("SpottyFly").w(it) { "Couldn't save the DJ's memory" } }
+    }
+}
+
+private const val RECENT_LINES = 12
+/** Beats a minute between two songs before one is called faster or slower. */
+private const val TELLING_TEMPO = 8
+
+/** How [to] differs from [from], where both are known well enough to say. */
+internal fun changeNotes(from: DjSong, to: DjSong, tempos: Map<String, Double>): List<String> = buildList {
+    val was = tempos[from.track.id]
+    val now = tempos[to.track.id]
+    if (was != null && now != null) {
+        if (now - was >= TELLING_TEMPO) add("faster") else if (was - now >= TELLING_TEMPO) add("slower")
+    }
+    fun year(song: DjSong) =
+        song.track.album?.releaseDate?.take(4)?.toIntOrNull()?.takeIf { it in 1900..2100 }
+    val first = year(from)
+    val second = year(to)
+    if (first != null && second != null) {
+        if (second - first >= 5) add("newer") else if (first - second >= 5) add("older")
     }
 }
 

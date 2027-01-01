@@ -972,10 +972,12 @@
     <string name="spottyfly_ai_save">Check and save</string>
     <string name="spottyfly_ai_remove">Remove this key</string>
     <string name="spottyfly_ai_get_key">Get a key</string>
+    <string name="spottyfly_ai_fresh">Fresh lines</string>
+    <string name="spottyfly_ai_fresh_about">The DJ writes new things to say between songs</string>
     <string name="spottyfly_ai_born">Year you were born (optional)</string>
     <string name="spottyfly_ai_born_help">So that “before my time” means something.</string>
     <string name="spottyfly_ai_print">Privacy and terms</string>
-    <string name="spottyfly_ai_sent">When you ask for something, these go to the service you chose: what you asked, the time of day, up to 60 of your songs, and your birth year if you gave it. No names or account details. Your key stays on this phone and in your backup.</string>
+    <string name="spottyfly_ai_sent">When you ask for something, these go to the service you chose: what you asked, the time of day, up to 60 of your songs, and your birth year if you gave it. With Fresh lines on, while the DJ plays it also gets the songs either side of each change, the time of day and the last few lines said. No names or account details. Your key stays on this phone and in your backup.</string>
     <string name="spottyfly_ai_rules_gemini">Google allows only its paid service in apps offered in the UK, Europe or Switzerland, and does not allow apps likely to be used by under-18s. Its free tier may use what you send to improve its products.</string>
     <string name="spottyfly_ai_rules_claude">Anthropic charges for use. It asks that apps used by under-18s have safeguards and say that the answers come from an AI.</string>
     <string name="spottyfly_ai_terms">Read the full terms</string>

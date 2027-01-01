@@ -118,6 +118,8 @@ internal class SpottyFlyUi {
     /** Shows Spotube's own library screen, for the tools SpottyFly's doesn't repeat. */
     var standardLibrary by mutableStateOf(false)
     var playerOpen by mutableStateOf(false)
+    /** The full player is to be opened. */
+    var openPlayer by mutableStateOf(false)
     var menuItem by mutableStateOf<SpottyFlyItem?>(null)
     var menuFolder by mutableStateOf<String?>(null)
     /** A playlist being renamed or deleted from its menu. */
@@ -161,9 +163,7 @@ fun SpottyFlyHost(
     InstallTheme(prefs)
     InstallBundledPlugins(prefs)
     val calm = rememberCalmStyle(active)
-    // The DJ's studio is dark whatever the theme.
-    val studio by org.koin.compose.koinInject<SpottyFlyDj>().state.collectAsState()
-    SystemBarIcons(!studio.open && MillenniumTheme.colors.background.luminance() > 0.5f)
+    SystemBarIcons(MillenniumTheme.colors.background.luminance() > 0.5f)
     CompositionLocalProvider(
         LocalSpottyFly provides ui.takeIf { active },
         LocalCalm provides calm,
