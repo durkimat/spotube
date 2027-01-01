@@ -406,6 +406,11 @@ actual class AudioPlayer actual constructor(context: Any) : AudioPlayerInterface
             }
         })
 
+        // SpottyFly: the analyser shows what is being heard, not what has just been decoded.
+        org.spotube.spotube.spottyfly.SpottyFlySpectrum.heard = {
+            if (!disposed && exoPlayer.isPlaying) exoPlayer.currentPosition * 1_000 else null
+        }
+
         scope.launch {
             while (isActive && !disposed) {
                 _position.tryEmit(exoPlayer.currentPosition.milliseconds)

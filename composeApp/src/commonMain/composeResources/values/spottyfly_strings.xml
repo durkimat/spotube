@@ -912,6 +912,9 @@
     <string name="spottyfly_dj_own_voice_get">Download, %1$d MB. Until then the phone’s voice is used.</string>
     <string name="spottyfly_dj_own_voice_getting">Downloading… %1$d%%</string>
     <string name="spottyfly_dj_own_voice_ready">Downloaded. Tap to hear it.</string>
+    <string name="spottyfly_dj_voice_hear">Hear %1$s</string>
+    <string name="spottyfly_dj_voice_get">Get %1$s’s voice, %2$d MB</string>
+    <string name="spottyfly_dj_voice_again">Try the download again</string>
     <string name="spottyfly_dj_own_voice_failed">The download didn’t finish. Tap to try again.</string>
     <string name="spottyfly_about_voices">DJ voices</string>
     <string name="spottyfly_about_vctk">Speakers recorded by the University of Edinburgh (VCTK), made into a voice by the Piper project</string>

@@ -4,6 +4,15 @@
 
 package org.spotube.spotube.spottyfly
 
+import androidx.compose.runtime.MutableLongState
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.aspectRatio
 import org.koin.compose.getKoin
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -167,21 +176,28 @@ private fun Studio(dj: SpottyFlyDj, state: DjState) {
     val accent = MillenniumTheme.colors.accent
     var showing by remember { mutableStateOf(Showing.Booth) }
     var tapped by remember { mutableStateOf(false) }
+    // Shared with the backdrop, which softens the cover just where the bars stand.
+    val motion = remember { Motion() }
+    val frame = remember { mutableLongStateOf(0L) }
+    var booth by remember { mutableStateOf(Rect.Zero) }
     SpottyFlyBack(true) { if (showing != Showing.Booth) showing = Showing.Booth else dj.close() }
     Box(
         Modifier.fillMaxSize().background(Color(0xFF0B090D))
             // Nothing behind is to be touched through it.
             .clickable(remember { MutableInteractionSource() }, indication = null) {},
     ) {
-        Backdrop(shown.coverModel, accent)
+        if (showing == Showing.Booth) Backdrop(shown.coverModel, accent) {
+            frame.longValue // Redraw each frame.
+            barsPath(booth, motion)
+        } else SoftBackdrop(shown.coverModel, accent)
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Header(state, accent) { dj.close() }
-            Box(Modifier.fillMaxWidth().weight(1f)) {
+            Box(Modifier.fillMaxWidth().weight(1f).onGloballyPositioned { booth = it.boundsInRoot() }) {
                 when (showing) {
-                    Showing.Booth -> Booth(state, shown, accent) { tapped = true }
+                    Showing.Booth -> Booth(state, shown, accent, motion, frame) { tapped = true }
                     Showing.Lyrics -> Pane { Lyrics() }
                     Showing.Queue -> Pane { PlayerQueueContent(modifier = Modifier.fillMaxSize()) }
                 }
@@ -194,18 +210,12 @@ private fun Studio(dj: SpottyFlyDj, state: DjState) {
     if (tapped) DjSheet(dj, state, accent) { tapped = false }
 }
 
-/** The cover of what is playing, soft and dim behind everything. */
+/** The cover of what is playing, soft and dim: behind the words and the queue. */
 @Composable
-private fun Backdrop(art: Any?, accent: Color) {
+private fun SoftBackdrop(art: Any?, accent: Color) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.25f), Color.Transparent))))
-        if (art != null && art != "") AsyncImage(
-            model = ImageRequest.Builder(LocalPlatformContext.current).data(art).size(PictureSize(96, 96)).build(),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize().blur(18.dp),
-            contentScale = ContentScale.Crop,
-            alpha = 0.75f,
-        )
+        if (art != null && art != "") Cover(art, Modifier.fillMaxSize().blur(18.dp), small = true, alpha = 0.75f)
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
@@ -215,6 +225,36 @@ private fun Backdrop(art: Any?, accent: Color) {
             )
         )
     }
+}
+
+/**
+ * The cover of what is playing behind the DJ, whole and sharp so that it can be made out, fading away at its foot.
+ * It is soft only inside [glass], which is where the analyser's bars are.
+ */
+@Composable
+private fun Backdrop(art: Any?, accent: Color, glass: () -> Path) {
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.25f), Color.Transparent))))
+        if (art == null || art == "") return@Box
+        val square = Modifier.statusBarsPadding().padding(top = 72.dp).fillMaxWidth().aspectRatio(1f)
+        Cover(art, square)
+        Box(square.background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Color(0xFF0B090D))))
+        Box(Modifier.fillMaxSize().drawWithContent { clipPath(glass()) { this@drawWithContent.drawContent() } }) {
+            Cover(art, square.blur(14.dp), small = true)
+        }
+    }
+}
+
+@Composable
+private fun Cover(art: Any, modifier: Modifier, small: Boolean = false, alpha: Float = 1f) {
+    val size = if (small) 96 else 800
+    AsyncImage(
+        model = ImageRequest.Builder(LocalPlatformContext.current).data(art).size(PictureSize(size, size)).build(),
+        contentDescription = null,
+        modifier = modifier,
+        contentScale = ContentScale.Crop,
+        alpha = alpha,
+    )
 }
 
 @Composable
@@ -289,9 +329,9 @@ private val QueueEntry.song: String get() = (this as? QueueEntry.StreamingTrack)
 
 /** The DJ at the decks, with the analyser behind. A tap anywhere here is a tap on the DJ. */
 @Composable
-private fun Booth(state: DjState, shown: PlayerUiState, accent: Color, onTap: () -> Unit) {
-    val motion = remember { Motion() }
-    var frame by remember { mutableLongStateOf(0L) }
+private fun Booth(
+    state: DjState, shown: PlayerUiState, accent: Color, motion: Motion, frames: MutableLongState, onTap: () -> Unit,
+) {
     val playing by rememberUpdatedState(shown.isPlaying)
     val talking by rememberUpdatedState(state.talking)
     LaunchedEffect(Unit) {
@@ -300,7 +340,7 @@ private fun Booth(state: DjState, shown: PlayerUiState, accent: Color, onTap: ()
             val by = if (last == 0L) 0f else ((time - last) / 1e9f).coerceAtMost(0.1f)
             last = time
             motion.step(by, SpottyFlySpectrum.now(), playing)
-            frame = time
+            frames.longValue = time
         }
     }
     // The record is changed when the song is, but not as the studio is opened.
@@ -315,11 +355,11 @@ private fun Booth(state: DjState, shown: PlayerUiState, accent: Color, onTap: ()
     val next = label(if (here >= 0) shown.queue.getOrNull(here + 1)?.artworkModel else null)
     val tap = stringResource(Res.string.spottyfly_dj_tap)
     Canvas(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = tap, role = Role.Button, onClick = onTap)) {
-        frame // Redraw each frame.
+        frames.longValue // Redraw each frame.
         // The DJ and its table are drawn on a sheet 340 by 320, at the foot of the room there is.
         val fit = min(size.width / 340f, size.height / 320f)
         val top = size.height - 320f * fit
-        analyser(motion, accent, size.height - 58f * fit)
+        analyser(motion, accent, floorOf(size))
         translate((size.width - 340f * fit) / 2, top) {
             scale(fit, Offset.Zero) {
                 val move = djMove(motion.move)
@@ -359,24 +399,38 @@ private fun Booth(state: DjState, shown: PlayerUiState, accent: Color, onTap: ()
     }
 }
 
-/** Glassy bars that follow the music, standing on [floor], each with a cap that falls behind it. */
-private fun DrawScope.analyser(motion: Motion, accent: Color, floor: Float) {
-    val slot = size.width / motion.level.size
+/** Where the bars stand: on the table, which is drawn at the foot of the room there is. */
+private fun floorOf(room: Size) = room.height - 58f * min(room.width / 340f, room.height / 320f)
+
+/** Each bar's place in a room of this size. */
+private fun barRect(room: Size, motion: Motion, i: Int, least: Float = room.width / motion.level.size * 0.34f): Rect {
+    val slot = room.width / motion.level.size
     val width = slot * 0.68f
-    val corner = CornerRadius(width / 4, width / 4)
-    val room = floor * 0.88f
+    val floor = floorOf(room)
+    val left = i * slot + (slot - width) / 2
+    return Rect(left, floor - max(least, motion.level[i] * floor * 0.88f), left + width, floor)
+}
+
+/** All the bars as one shape, placed where the booth is on the screen. */
+private fun barsPath(booth: Rect, motion: Motion) = Path().apply {
     for (i in motion.level.indices) {
-        val left = i * slot + (slot - width) / 2
-        val height = max(width / 2, motion.level[i] * room)
-        val body = Size(width, height)
-        val at = Offset(left, floor - height)
+        val bar = barRect(booth.size, motion, i).translate(booth.topLeft)
+        addRoundRect(RoundRect(bar, CornerRadius(bar.width / 4, bar.width / 4)))
+    }
+}
+
+/** Glassy bars that follow the music, each with a cap that falls behind it. */
+private fun DrawScope.analyser(motion: Motion, accent: Color, floor: Float) {
+    for (i in motion.level.indices) {
+        val bar = barRect(size, motion, i)
+        val corner = CornerRadius(bar.width / 4, bar.width / 4)
         drawRoundRect(
-            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.08f)), floor - height, floor),
-            at, body, corner,
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.08f)), bar.top, floor),
+            bar.topLeft, bar.size, corner,
         )
-        drawRoundRect(Color.White.copy(alpha = 0.3f), at, body, corner, style = Stroke(1.dp.toPx()))
-        val cap = floor - max(width / 2, motion.peak[i] * room) - 6.dp.toPx()
-        drawRoundRect(accent, Offset(left, cap), Size(width, 3.dp.toPx()), corner)
+        drawRoundRect(Color.White.copy(alpha = 0.3f), bar.topLeft, bar.size, corner, style = Stroke(1.dp.toPx()))
+        val cap = floor - max(bar.width / 2, motion.peak[i] * floor * 0.88f) - 6.dp.toPx()
+        drawRoundRect(accent, Offset(bar.left, cap), Size(bar.width, 3.dp.toPx()), corner)
     }
 }
 
@@ -563,10 +617,17 @@ private fun DjSheet(dj: SpottyFlyDj, state: DjState, accent: Color, close: () ->
         }
         if (voices != null && state.character.own != null) {
             val pack by voices.state.collectAsState()
-            DeviceRow(
-                stringResource(Res.string.spottyfly_dj_own_voice, stringResource(state.character.label)),
-                ownVoiceDetail(pack, voices.megabytes),
-                Modifier.fillMaxWidth().padding(top = 8.dp),
+            val name = stringResource(state.character.label)
+            val fraction = pack.fraction
+            SpottyFlyAction(
+                when {
+                    pack.ready -> stringResource(Res.string.spottyfly_dj_voice_hear, name)
+                    fraction != null -> stringResource(Res.string.spottyfly_dj_own_voice_getting, (fraction * 100).toInt())
+                    pack.failed -> stringResource(Res.string.spottyfly_dj_voice_again)
+                    else -> stringResource(Res.string.spottyfly_dj_voice_get, name, voices.megabytes)
+                },
+                if (pack.ready) SpottyFlyIcons.Play else SpottyFlyIcons.Download,
+                Modifier.padding(top = 10.dp),
             ) { if (pack.ready) dj.choose(state.character) else voices.download() }
         }
         AskBox(accent, state.asking) {
@@ -582,22 +643,24 @@ private fun DjSheet(dj: SpottyFlyDj, state: DjState, accent: Color, close: () ->
                         close()
                     }
                 }
-                Chip(stringResource(Res.string.spottyfly_dj_not_this), false, accent) {
+            }
+        }
+        SpottyFlyActions(Modifier.padding(top = 14.dp)) {
+            if (state.on) {
+                SpottyFlyAction(stringResource(Res.string.spottyfly_dj_not_this), SpottyFlyIcons.Next) {
                     dj.notThisOne()
                     close()
                 }
-                Chip(stringResource(Res.string.spottyfly_dj_surprise), false, accent) {
+                SpottyFlyAction(stringResource(Res.string.spottyfly_dj_surprise), SpottyFlyIcons.Shuffle) {
                     dj.somethingElse()
                     close()
                 }
             }
-        }
-        DeviceRow(stringResource(Res.string.spottyfly_dj_change), null, Modifier.fillMaxWidth().padding(top = 10.dp)) {
-            changing = true
-        }
-        if (state.on) DeviceRow(stringResource(Res.string.spottyfly_dj_stop), null) {
-            close()
-            dj.stop()
+            SpottyFlyAction(stringResource(Res.string.spottyfly_dj_change), SpottyFlyIcons.Swap) { changing = true }
+            if (state.on) SpottyFlyAction(stringResource(Res.string.spottyfly_dj_stop), SpottyFlyIcons.Stop) {
+                close()
+                dj.stop()
+            }
         }
     }
 }

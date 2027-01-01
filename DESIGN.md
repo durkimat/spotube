@@ -298,11 +298,15 @@ and to have fun with it; in time to mix like one (beats, intros, blends).
 - It runs on the phone and works with no connection. It calls no outside service to write or speak. Later, an online
   source may refresh the lines and ideas while connected, as an addition to the built-in ones, never instead.
 - Lines are written, not generated: pieces combined at random, none repeated until many others have been said.
-- **The studio** (mock-up dj-screen-2): the cover of what is playing soft behind everything, the spectrum analyser
-  following the music, the DJ at the decks, and the song with heart, progress and previous, play and next. Lyrics,
+- **The studio** (mock-up dj-screen-2): the cover of what is playing behind everything, sharp enough to tell what
+  it is and blurred only under the bars of the spectrum analyser, which follows what is being heard (each frame is
+  shown when the player reaches it, with nothing for the listener to adjust), the DJ at the decks, and the song with heart, progress and previous, play and next. Lyrics,
   queue and speakers are below. Records carry the covers. When the song changes the DJ digs a record out, holds it
   up, gives it a wave, puts it on and dances. It is dark whatever the theme; only the accent follows. "DJ" on Home
   starts it and goes there; leaving it keeps the DJ playing.
+- **One playing screen** (owner, build 109, layout A of dj-now-playing.png; not yet built): the DJ is to live in the
+  usual Now Playing screen, the studio taking the cover's place, so that lyrics, queue, speakers and the song's menu
+  are where they always are. Until then the studio is a screen of its own.
 - **No settings on the playing screen.** A tap on the DJ brings up a sheet: ask for something, steer the set, "Change
   DJ" and "Stop the DJ". Changing DJ is configuration, so it is never a row of choices on the screen itself.
 - **The family:** ten insects, each with its own shape, face, clothes, lines and way of speaking: The Fly (resident,

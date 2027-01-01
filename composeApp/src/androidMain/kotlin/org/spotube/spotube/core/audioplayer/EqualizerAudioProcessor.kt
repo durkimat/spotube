@@ -158,10 +158,11 @@ internal class EqualizerAudioProcessor(
         val float = format.encoding == C.ENCODING_PCM_FLOAT
         val copy = buffer.duplicate().order(buffer.order())
         val frame = channels * if (float) Float.SIZE_BYTES else Short.SIZE_BYTES
+        var at = framesSinceFlush
         while (copy.remaining() >= frame) {
             var sum = 0.0
             repeat(channels) { sum += if (float) copy.getFloat().toDouble() else copy.getShort() / PCM_16_SCALE.toDouble() }
-            SpottyFlySpectrum.add(sum / channels, format.sampleRate)
+            SpottyFlySpectrum.add(sum / channels, format.sampleRate, streamStartUs + at++ * 1_000_000L / format.sampleRate)
         }
     }
 

@@ -104,7 +104,8 @@ class FileVoicePacks(
 
     @Synchronized
     override fun tidy(wanted: Boolean) {
-        if (downloading?.isActive == true) return
+        // A download that has put its voice in place is over, even if its job has yet to end.
+        if (downloading?.isActive == true && !present()) return
         part.delete()
         unpacking.deleteRecursively()
         if (!folder.exists()) return

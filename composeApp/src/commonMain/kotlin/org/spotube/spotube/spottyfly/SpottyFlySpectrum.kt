@@ -32,12 +32,21 @@ object SpottyFlySpectrum {
     private const val HOP = SIZE / 2
     private const val LOWEST = 30.0
     private const val HIGHEST = 18000.0
-    private const val KEPT = 64
+    /** Enough to cover how far ahead the player decodes, also for files with very high sample rates. */
+    private const val KEPT = 256
 
-    /** The player decodes a little ahead of what is heard. */
-    private val AHEAD = 250.milliseconds
+    /** How long a reading stays good for: any older is for audio that has passed. */
+    private const val STALE_US = 200_000L
 
-    private class Frame(val due: Duration, val levels: FloatArray)
+    /** [at] is where in the song the middle of the audio that was read is. */
+    private class Frame(val at: Long, val levels: FloatArray)
+
+    /**
+     * Where in the song the listener is hearing now, in microseconds; null when nothing is playing here. Set by the
+     * player, which knows what it still holds that hasn't reached the ears: much more than a guess can allow for,
+     * and different from one phone and speaker to the next.
+     */
+    var heard: () -> Long? = { null }
 
     private val start = TimeSource.Monotonic.markNow()
     private val frames = arrayOfNulls<Frame>(KEPT)
@@ -46,21 +55,16 @@ object SpottyFlySpectrum {
     @Volatile private var lookedAt = Duration.ZERO
     private val pending = DoubleArray(SIZE)
     private var filled = 0
-    private var lastDue = Duration.ZERO
     private val window = DoubleArray(SIZE) { 0.5 - 0.5 * cos(2 * PI * it / (SIZE - 1)) }
 
     /** Whether anything has drawn the analyser lately. */
     fun wanted(): Boolean = lookedAt > Duration.ZERO && start.elapsedNow() - lookedAt < 1.seconds
 
-    /** One decoded sample, all channels mixed. Audio thread. */
-    fun add(sample: Double, rateHz: Int) {
+    /** One decoded sample, all channels mixed, and where in the song it is. Audio thread. */
+    fun add(sample: Double, rateHz: Int, atUs: Long) {
         pending[filled++] = sample
         if (filled < SIZE) return
-        val length = (HOP * 1000.0 / rateHz).milliseconds
-        val now = start.elapsedNow()
-        // Audio arrives in bursts; its frames are laid out one after another from when it will be heard.
-        lastDue = if (lastDue + length < now || lastDue > now + 2.seconds) now + AHEAD else lastDue + length
-        frames[written % KEPT] = Frame(lastDue, analyse(pending, rateHz))
+        frames[written % KEPT] = Frame(atUs - SIZE / 2 * 1_000_000L / rateHz, analyse(pending, rateHz))
         written++
         pending.copyInto(pending, 0, HOP, SIZE)
         filled = SIZE - HOP
@@ -68,13 +72,13 @@ object SpottyFlySpectrum {
 
     /** The levels, 0 to 1, for what is being heard now; null when nothing is playing here. */
     fun now(): FloatArray? {
-        val now = start.elapsedNow()
-        lookedAt = now
+        lookedAt = start.elapsedNow()
+        val position = heard() ?: return null
         var best: Frame? = null
         for (frame in frames) {
-            if (frame != null && frame.due <= now && (best == null || frame.due > best.due)) best = frame
+            if (frame != null && frame.at <= position && (best == null || frame.at > best.at)) best = frame
         }
-        return best?.takeIf { now - it.due < 200.milliseconds }?.levels
+        return best?.takeIf { position - it.at < STALE_US }?.levels
     }
 
     private const val BOTTOM_DB = -52.0
