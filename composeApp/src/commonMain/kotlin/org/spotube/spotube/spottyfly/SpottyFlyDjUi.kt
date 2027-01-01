@@ -60,6 +60,7 @@ internal fun SpottyFlyDjSheet(onDismiss: () -> Unit, dj: SpottyFlyDj = koinInjec
                     when {
                         state.busy -> Res.string.spottyfly_dj_starting
                         state.tooFew -> Res.string.spottyfly_dj_too_few
+                        state.stuck -> Res.string.spottyfly_dj_stuck
                         else -> Res.string.spottyfly_dj_about
                     }
                 ),

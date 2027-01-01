@@ -296,6 +296,7 @@ Built in build 101; changed after the owner tried it.
   it is playing, "Something else", "Say again" and "Stop". What the DJ says is never printed.
 - **Its choices are in Settings, Playback**, not on the DJ: who is on, and talking "Every song" (to start with) or
   "Every four songs".
+- It never queues or announces a song that no source can play: each set is checked first.
 - Sets of four around one idea. It says what the idea is as a set starts, and says a short word over the start of
   every other song (the music drops while it talks).
 - Four characters who must sound plainly unlike each other: deadpan, overexcited intern, the Fly and a game show

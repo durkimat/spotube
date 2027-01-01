@@ -254,6 +254,10 @@ val spottyFlyModule = module {
                 }
             },
             fresh = { seeds -> if (online()) scope.get<SpottyFlySuggestions>().like(seeds, 20) else emptyList() },
+            playable = { track ->
+                downloads.tracks.value.any { it.id == track.id } ||
+                    scope.get<StreamingUrlRepository>().resolveStreamInfo(track) != null
+            },
             pools = { DJ_POOLS.mapValues { getStringArray(it.value) } },
             voice = getOrNull(),
             duck = player::setDuck,

@@ -7,10 +7,14 @@ package org.spotube.spotube.spottyfly
 import co.touchlab.kermit.Logger
 import kotlin.random.Random
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
@@ -59,12 +64,35 @@ internal data class DjState(
     val line: String = "",
     /** There is too little to make a run from. */
     val tooFew: Boolean = false,
+    /** Runs were made, but nothing in them could be played. */
+    val stuck: Boolean = false,
     /** The line is shown but wasn't said: no voice, or the sound is on a speaker the voice can't reach. */
     val silent: Boolean = false,
 )
 
 @Serializable
 private data class DjKept(val character: String = "", val brief: Boolean = false, val used: List<String> = emptyList())
+
+private val CHECK_TIMEOUT = 20.seconds
+private const val TRIES = 4
+
+/** Those of [songs] that can be played, asked all at once; one that takes too long counts as one that can't. */
+internal suspend fun playableOf(songs: List<DjSong>, playable: suspend (MetadataTrack) -> Boolean): List<DjSong> =
+    coroutineScope {
+        songs.map { song ->
+            async {
+                song.takeIf {
+                    try {
+                        withTimeoutOrNull(CHECK_TIMEOUT) { playable(it.track) } == true
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        false
+                    }
+                }
+            }
+        }.awaitAll().filterNotNull()
+    }
 
 private class Planned(val run: DjRun, var announced: Boolean = false)
 
@@ -78,6 +106,8 @@ internal class SpottyFlyDj(
     private val pool: suspend () -> List<DjSong>,
     /** Songs like these from a source, for something new; empty with no connection. */
     private val fresh: suspend (List<MetadataTrack>) -> List<MetadataTrack>,
+    /** Whether any source can actually play a song, or it is on the phone. */
+    private val playable: suspend (MetadataTrack) -> Boolean,
     private val pools: suspend () -> Map<String, List<String>>,
     private val voice: SpottyFlyVoice?,
     private val duck: suspend (Float) -> Unit,
@@ -107,6 +137,8 @@ internal class SpottyFlyDj(
     private var songs: List<DjSong> = emptyList()
     private val plan = mutableListOf<Planned>()
     private val played = mutableSetOf<String>()
+    /** Songs no source could play, left alone until the app is next started. */
+    private val unplayable = mutableSetOf<String>()
     private val themes = ArrayDeque<DjTheme>()
     /** The song last spoken over, so that it is only introduced once. */
     private var introduced: String? = null
@@ -121,13 +153,14 @@ internal class SpottyFlyDj(
     private fun now() = Clock.System.now().toEpochMilliseconds()
 
     fun start() = change {
-        _state.update { it.copy(busy = true, tooFew = false, line = "") }
+        _state.update { it.copy(busy = true, tooFew = false, stuck = false, line = "") }
         lines()
         songs = pool()
         played.clear()
         val run = next()
         if (run == null) {
-            _state.update { it.copy(busy = false, tooFew = true) }
+            val stuck = played.isNotEmpty()
+            _state.update { it.copy(busy = false, tooFew = !stuck, stuck = stuck) }
             return@change
         }
         _state.update { it.copy(on = true, busy = false) }
@@ -194,13 +227,21 @@ internal class SpottyFlyDj(
         }
     }
 
+    /** The next run, holding only what can be played. Another is made when too little of one can. */
     private suspend fun next(): DjRun? {
         val hour = Instant.fromEpochMilliseconds(now()).toLocalDateTime(TimeZone.currentSystemDefault()).hour
-        val run = newOnes() ?: djRun(songs, themes.toList(), played, now(), hour, random) ?: return null
-        themes.addLast(run.theme)
-        while (themes.size > 6) themes.removeFirst()
-        played += run.songs.map { it.track.id }
-        return run
+        repeat(TRIES) {
+            val pool = songs.filterNot { it.track.id in unplayable }
+            val run = newOnes() ?: djRun(pool, themes.toList(), played, now(), hour, random) ?: return null
+            themes.addLast(run.theme)
+            while (themes.size > 6) themes.removeFirst()
+            played += run.songs.map { it.track.id }
+            val good = playableOf(run.songs, playable)
+            // When none of them can, it is more likely the connection than the songs.
+            if (good.isNotEmpty()) unplayable += (run.songs - good.toSet()).map { it.track.id }
+            if (good.size >= 2) return DjRun(run.theme, good, run.values)
+        }
+        return null
     }
 
     /** Now and then, but never twice close together, songs the listener hasn't got. */

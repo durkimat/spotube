@@ -894,6 +894,7 @@
     <string name="spottyfly_dj_talk_usual">Every song</string>
     <string name="spottyfly_dj_talk_less">Every four songs</string>
     <string name="spottyfly_dj_at">Song %1$d of %2$d</string>
+    <string name="spottyfly_dj_stuck">Couldn't get any of those to play just now. Check your connection and try again.</string>
     <string name="spottyfly_dj_too_few">The DJ needs a few songs to work with. Play, like or download some first.</string>
     <string name="spottyfly_dj_silent">Shown but not spoken: the voice only comes from this phone, and needs its text-to-speech switched on.</string>
     <string name="spottyfly_dj_deadpan">The deadpan unit</string>

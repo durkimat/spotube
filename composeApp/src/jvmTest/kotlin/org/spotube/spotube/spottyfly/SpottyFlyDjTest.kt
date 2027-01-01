@@ -6,6 +6,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.runTest
 import org.spotube.plugin_interfaces.plugin_apis.metadata.artist.MetadataArtist
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 
@@ -62,6 +64,20 @@ class SpottyFlyDjTest {
         assertTrue(said.all { it.endsWith("Next, Two!") })
         assertTrue(said.any { it.startsWith("That was One.") })
         assertTrue(List(30) { lines.between(DjCharacter.Host, "Two", "Band", null, null) }.all { it == "Next, Two!" })
+    }
+
+    @Test
+    fun onlySongsThatCanBePlayedAreKept() = runTest {
+        val songs = listOf(song("1", "One"), song("2", "Two"), song("3", "Three"), song("4", "Four"))
+        val good = playableOf(songs) {
+            when (it.id) {
+                "2" -> false
+                "3" -> error("source broke")
+                "4" -> awaitCancellation()
+                else -> true
+            }
+        }
+        assertEquals(listOf("1"), good.map { it.track.id })
     }
 
     @Test
