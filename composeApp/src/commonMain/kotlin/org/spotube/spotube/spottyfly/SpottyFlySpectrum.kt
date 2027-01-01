@@ -21,6 +21,33 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /**
+ * Where a song has got to, in microseconds, between a player's own updates. ExoPlayer moves its position on only
+ * every quarter of a second or so, which alone would move the analyser's bars about four times a second.
+ */
+internal class PlayClock {
+    private var told = -1L
+    private var since = Duration.ZERO
+
+    /** [position] as the player has it at [now], a steady clock: carried on by the time since it last moved. */
+    fun at(position: Long, now: Duration): Long {
+        if (position != told) {
+            told = position
+            since = now
+        }
+        return position + (now - since).inWholeMicroseconds.coerceAtMost(MOST_CARRIED_US)
+    }
+
+    fun reset() {
+        told = -1
+    }
+
+    private companion object {
+        /** No further than this on a position that has stopped moving. */
+        const val MOST_CARRIED_US = 500_000L
+    }
+}
+
+/**
  * Levels for the spectrum analyser, taken from the player's own decoded audio, so no microphone or
  * recording permission is needed and the phone's volume makes no difference. Work is only done while
  * something is drawing it.
@@ -53,6 +80,7 @@ object SpottyFlySpectrum {
 
     @Volatile private var written = 0
     @Volatile private var lookedAt = Duration.ZERO
+    private val clock = PlayClock()
     private val pending = DoubleArray(SIZE)
     private var filled = 0
     private val window = DoubleArray(SIZE) { 0.5 - 0.5 * cos(2 * PI * it / (SIZE - 1)) }
@@ -73,7 +101,12 @@ object SpottyFlySpectrum {
     /** The levels, 0 to 1, for what is being heard now; null when nothing is playing here. */
     fun now(): FloatArray? {
         lookedAt = start.elapsedNow()
-        val position = heard() ?: return null
+        val told = heard()
+        if (told == null) {
+            clock.reset()
+            return null
+        }
+        val position = clock.at(told, lookedAt)
         var best: Frame? = null
         for (frame in frames) {
             if (frame != null && frame.at <= position && (best == null || frame.at > best.at)) best = frame

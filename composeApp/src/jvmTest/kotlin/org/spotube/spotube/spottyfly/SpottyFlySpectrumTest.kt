@@ -4,6 +4,9 @@
 
 package org.spotube.spotube.spottyfly
 
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.test.assertEquals
 import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.sin
@@ -47,5 +50,18 @@ class SpottyFlySpectrumTest {
         assertNull(SpottyFlySpectrum.now())
         position = null
         assertNull(SpottyFlySpectrum.now())
+    }
+
+    @Test
+    fun keepsTimeBetweenThePlayersOwnUpdates() {
+        val clock = PlayClock()
+        // A player that moves its position on four times a second, looked at sixty times a second.
+        val seen = (0..120).map { frame -> clock.at(position = frame / 15 * 250_000L, now = (frame * 1000 / 60).milliseconds) }
+        seen.zipWithNext { before, after -> assertTrue(after - before in 10_000L..25_000L, "$before then $after") }
+        // One that stops moving isn't run on for ever, and a seek is taken at once.
+        assertEquals(2_500_000L, clock.at(2_000_000L, 60.seconds))
+        assertEquals(9_000_000L, clock.at(9_000_000L, 61.seconds))
+        clock.reset()
+        assertEquals(9_000_000L, clock.at(9_000_000L, 90.seconds))
     }
 }
