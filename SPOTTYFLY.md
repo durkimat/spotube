@@ -23,6 +23,10 @@ Never keep two of the same thing, unless each does something the other can't.
 ## Deliberately different
 
 - Our screens, navigation and theme.
+- On a phone our interface is the only one: no switch back to theirs (wide screens still show theirs).
+- Their name is shown only as a credit. A new string or label of theirs that a listener sees says SpottyFly
+  (English; their translations are left as they are).
+- No GitHub search for their themes (`THEME_DISCOVERY_OFFERED`).
 - No blacklist (`BLACKLIST_OFFERED` in `BlacklistRepository`): their screens that offer it need the same check.
 - A long press on a song row is noticed by `spottyFlyLongPress`, as the row's tile takes its own taps.
 - Renaming an account playlist uses our sheet (`SpottyFlyManage.kt`): theirs would also set who can see it.
@@ -57,6 +61,11 @@ Never keep two of the same thing, unless each does something the other can't.
   `PlayerQueueContent`, `LyricsView` and `PlayerHeartButton`.
   Its studio is drawn over the shell (hook in `App.kt`; the status bar is handled in `SpottyFlyHost`), and it asks
   their `CrossfadeService` for a blend through `atLeast` (`SpottyFlyBlend`).
+- The DJ's own voices (`SpottyFlyVoicePack.kt`, `FileVoicePacks.kt`, `AndroidSpottyFlyOwnVoice.kt`): a Piper voice
+  run by sherpa-onnx 1.12 (2.0 can't read it). `voice/fetch.sh` must be run before the Android app can be built;
+  only arm64 is included, other phones keep their own voice. The voice is `hamish-voice.zip`, an asset of the
+  `test-108` release (never delete it; its checksum is in `AndroidSpottyFlyVoiceDownload.kt`): the model, English
+  pronunciation data with "och" added (`voice/och.md`) and its notice.
 - Asking the DJ (`SpottyFlyAi.kt`, `SpottyFlyAiScreen.kt`, `SpottyFlyDj.request`): a hosted model with the
   listener's key turns a request into song names. `AI_DJ_PLUGIN`, never in `BUILT_IN_PLUGINS`; hooks in
   `PluginScreen` and `PluginCard`. Its key is in `spottyfly/aidj.json`, in the backup.
@@ -158,6 +167,7 @@ Never keep two of the same thing, unless each does something the other can't.
 
 ## Must keep working
 
+- A DJ with a downloaded voice falls back to the phone's voice if it is missing or fails.
 - A song cast over AirPlay shows its full length, and its words follow past the first ten seconds.
 - Repeat one repeats while casting.
 - Updating keeps an included plugin's sign-in and whether it is switched off. Switching one off never leaves

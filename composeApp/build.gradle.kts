@@ -332,6 +332,8 @@ kotlin {
                 implementation(libs.compose.uiToolingPreview)
                 // SpottyFly: Tailscale, for reaching HolyArrs from anywhere. Built by tailnet/build.sh.
                 implementation(files("../tailnet/tailnet.aar"))
+                // SpottyFly: the engine for the DJ's downloadable voice. Fetched by voice/fetch.sh.
+                implementation(files("../voice/libs/sherpa-onnx.aar"))
                 implementation(libs.androidx.activity.compose)
                 implementation(libs.androidx.car.app)
                 implementation(libs.androidx.work)

@@ -19,13 +19,26 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** The DJ's lines read by the phone's own speech engine, using a voice that needs no connection. */
-class AndroidSpottyFlyVoice(private val context: Context) : SpottyFlyVoice {
+/** Room before a sentence of the downloaded voice, so that one opening with "Och" isn't run into. */
+private const val OWN_BREATH = 550L
+
+/**
+ * The DJ's lines read by the DJ's own downloaded voice where there is one, and otherwise by the phone's own speech
+ * engine, using a voice that needs no connection.
+ */
+class AndroidSpottyFlyVoice(private val context: Context, private val packs: FileVoicePacks? = null) : SpottyFlyVoice {
+    private val sherpa = SherpaVoice()
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var engine: TextToSpeech? = null
     private var ready = CompletableDeferred<Boolean>()
     private val waiting = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
@@ -69,7 +82,40 @@ class AndroidSpottyFlyVoice(private val context: Context) : SpottyFlyVoice {
             .sortedWith(compareBy<Voice> { it.locale.country != "GB" }.thenBy { it.name })
     }.getOrDefault(emptyList())
 
+    /** Null if the DJ has no voice of its own here, or it failed, to say the line the phone's way. */
+    private suspend fun sayOwn(text: String, style: SpottyFlyVoiceStyle): Boolean? {
+        val own = style.own ?: return null
+        val pack = packs?.takeIf { it.state.value.ready && canRunOwnVoices } ?: return null
+        val turn = stopped.get()
+        return try {
+            pack.touch()
+            val sentences = spokenPhrases(text, style).map { it.text }
+            coroutineScope {
+                // Each sentence is made while the one before is being heard.
+                var next = async { sherpa.speak(pack.folder, own, sentences.first()) }
+                sentences.indices.forEach { at ->
+                    val (samples, rate) = next.await()
+                    if (at < sentences.lastIndex) next = async { sherpa.speak(pack.folder, own, sentences[at + 1]) }
+                    if (turn == stopped.get()) play(samples, rate, 0f, turn)
+                    if (at < sentences.lastIndex) delay(OWN_BREATH)
+                }
+            }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // A missing library is an Error, not an Exception.
+            Logger.withTag("SpottyFly").w(e) { "The DJ's own voice failed" }
+            null
+        }
+    }
+
+    override fun rest() {
+        background.launch { sherpa.release() }
+    }
+
     override suspend fun say(text: String, style: SpottyFlyVoiceStyle): Boolean {
+        sayOwn(text, style)?.let { return it }
         val speech = engine() ?: return false
         val choice = voices(speech)
         val wanted = choice.filter { it.locale.country == style.country }.ifEmpty { choice }

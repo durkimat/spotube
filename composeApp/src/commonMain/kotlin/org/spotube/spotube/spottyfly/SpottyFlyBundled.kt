@@ -74,10 +74,9 @@ internal fun bundledStep(installed: String?, addedBefore: Boolean, bundled: Stri
 
 @OptIn(ExperimentalResourceApi::class)
 @Composable
-internal fun InstallBundledPlugins(prefs: SpottyFlyPrefs, enabled: Boolean) {
+internal fun InstallBundledPlugins(prefs: SpottyFlyPrefs) {
     val plugins: PluginManager = koinInject()
-    LaunchedEffect(enabled) {
-        if (!enabled) return@LaunchedEffect
+    LaunchedEffect(Unit) {
         plugins.state.filterIsInstance<PluginManagerStates.Data>().first()
         for (plugin in BUNDLED) {
             try {

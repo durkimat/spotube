@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.koin.compose.getKoin
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -532,6 +533,7 @@ private fun Tools(showing: Showing, choose: (Showing) -> Unit) {
 @Composable
 private fun DjSheet(dj: SpottyFlyDj, state: DjState, accent: Color, close: () -> Unit) {
     var changing by remember { mutableStateOf(false) }
+    val voices = getKoin().getOrNull<SpottyFlyVoicePacks>()
     SpottyFlySheet(stringResource(state.character.label), close) {
         if (changing) {
             DjCharacter.entries.forEach { character ->
@@ -540,7 +542,7 @@ private fun DjSheet(dj: SpottyFlyDj, state: DjState, accent: Color, close: () ->
                         character,
                         Modifier.size(52.dp).clip(CircleShape).clickable {
                             dj.choose(character)
-                            close()
+                            if (keepsOpen(character, voices)) changing = false else close()
                         },
                     )
                     DeviceRow(
@@ -549,7 +551,7 @@ private fun DjSheet(dj: SpottyFlyDj, state: DjState, accent: Color, close: () ->
                         selected = character == state.character,
                     ) {
                         dj.choose(character)
-                        close()
+                        if (keepsOpen(character, voices)) changing = false else close()
                     }
                 }
             }
@@ -558,6 +560,14 @@ private fun DjSheet(dj: SpottyFlyDj, state: DjState, accent: Color, close: () ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             SpottyFlyDjFace(state.character, Modifier.size(52.dp))
             Words(stringResource(Res.string.spottyfly_dj_help), 13, Modifier.padding(start = 14.dp), color = SOFT)
+        }
+        if (voices != null && state.character.own != null) {
+            val pack by voices.state.collectAsState()
+            DeviceRow(
+                stringResource(Res.string.spottyfly_dj_own_voice, stringResource(state.character.label)),
+                ownVoiceDetail(pack, voices.megabytes),
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+            ) { if (pack.ready) dj.choose(state.character) else voices.download() }
         }
         AskBox(accent, state.asking) {
             dj.request(it)
@@ -589,6 +599,21 @@ private fun DjSheet(dj: SpottyFlyDj, state: DjState, accent: Color, close: () ->
             close()
             dj.stop()
         }
+    }
+}
+
+/** A DJ with a voice still to fetch keeps the sheet up, so that it is offered there and then. */
+private fun keepsOpen(character: DjCharacter, voices: SpottyFlyVoicePacks?) =
+    character.own != null && voices?.state?.value?.ready == false
+
+@Composable
+internal fun ownVoiceDetail(pack: PackState, megabytes: Int): String {
+    val fraction = pack.fraction
+    return when {
+        pack.ready -> stringResource(Res.string.spottyfly_dj_own_voice_ready)
+        fraction != null -> stringResource(Res.string.spottyfly_dj_own_voice_getting, (fraction * 100).toInt())
+        pack.failed -> stringResource(Res.string.spottyfly_dj_own_voice_failed)
+        else -> stringResource(Res.string.spottyfly_dj_own_voice_get, megabytes)
     }
 }
 

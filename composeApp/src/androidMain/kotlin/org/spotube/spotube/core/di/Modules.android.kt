@@ -37,7 +37,21 @@ actual val platformModules = module {
     single { Paths() }
     single<org.spotube.spotube.spottyfly.SpottyFlyBackground> { org.spotube.spotube.spottyfly.AndroidSpottyFlyBackground(get()) }
     single<org.spotube.spotube.spottyfly.SpottyFlyDevice> { org.spotube.spotube.spottyfly.AndroidSpottyFlyDevice(get()) }
-    single<org.spotube.spotube.spottyfly.SpottyFlyVoice> { org.spotube.spotube.spottyfly.AndroidSpottyFlyVoice(get()) }
+    single<org.spotube.spotube.spottyfly.SpottyFlyVoice> { org.spotube.spotube.spottyfly.AndroidSpottyFlyVoice(get(), get()) }
+    single {
+        val http = get<org.spotube.spotube.core.network.HttpClientFactory>().default
+        org.spotube.spotube.spottyfly.FileVoicePacks(
+            dir = java.io.File(get<Paths>().getApplicationDataDirPath(), "spottyfly/voices"),
+            url = org.spotube.spotube.spottyfly.VOICE_URL,
+            sha256 = org.spotube.spotube.spottyfly.VOICE_SHA256,
+            megabytes = org.spotube.spotube.spottyfly.VOICE_MEGABYTES,
+            fetch = { url, into, progress -> org.spotube.spotube.spottyfly.fetchVoice(http, url, into, progress) },
+            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()),
+        )
+    }
+    if (org.spotube.spotube.spottyfly.canRunOwnVoices) {
+        single<org.spotube.spotube.spottyfly.SpottyFlyVoicePacks> { get<org.spotube.spotube.spottyfly.FileVoicePacks>() }
+    }
     single<org.spotube.spotube.spottyfly.SpottyFlyConverter> { org.spotube.spotube.spottyfly.AndroidSpottyFlyConverter(get()) }
     single<org.spotube.spotube.spottyfly.SpottyFlyTailnetEngine> { org.spotube.spotube.spottyfly.AndroidSpottyFlyTailnet(get()) }
     single<org.spotube.spotube.spottyfly.SpottyFlyBackup> { org.spotube.spotube.spottyfly.AndroidSpottyFlyBackup(get()) }

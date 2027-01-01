@@ -154,7 +154,7 @@ fun HomeScreen(viewModel: HomeScreenViewModel) {
             title = {
                 if (isSmallScreen) {
                     Text(
-                        "Spotube",
+                        "SpottyFly",
                         style = AppTheme.typography.headlineLarge.copy(
                             fontFamily = FontFamily(
                                 listOf(Font(Res.font.cookie_regular, weight = FontWeight.Normal))

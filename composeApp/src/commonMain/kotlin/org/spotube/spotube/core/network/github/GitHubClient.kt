@@ -125,7 +125,7 @@ data class GitHubResponse(
 class GitHubClient(
     private val httpClient: HttpClient,
     private val store: GitHubCacheStore,
-    private val userAgent: String = "Spotube",
+    private val userAgent: String = "SpottyFly",
     private val clock: Clock = Clock.System,
 ) {
     private val logger = Logger.withTag("GitHubClient")

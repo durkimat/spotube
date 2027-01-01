@@ -63,6 +63,7 @@ Do this for every new or changed screen, menu, sheet or field, before saying it 
   fetched from a website comes with the steps and a button that opens the page.
 - Short choices are picked, not typed (the sleep timer is a scrolling wheel in 5 minute steps up to 120).
 - A liked song is a heart, and so is saving an album, playlist or artist, and following a podcast. No unexplained symbols such as a bare "+".
+- Spotube is named only where it is credited. There is no switch back to its layout and no search for its themes.
 - Screens taken from Spotube wear our icons and say SpottyFly: every two-tone icon of theirs has one of ours in
   `SpottyFlyIcons.replacing`, so a new one of theirs needs adding there after a merge.
 - All words come from string resources (ours are in `spottyfly_strings.xml`), in plain English. Default country: UK.
@@ -320,6 +321,11 @@ and to have fun with it; in time to mix like one (beats, intros, blends).
   tempo and beats are measured for it (`beats.rs`), and the two-player crossfade is not exact enough to mix to.
 - It never queues or announces a song that no source can play: each set is checked first.
 - The voice is the phone's own text-to-speech, preferring one that works offline. It speaks only from the phone.
+- A DJ can have a voice of its own instead, downloaded when wanted and run on the phone (build 108, Hamish first: a
+  man from Perth, speaker p241 of the VCTK voice, slow and steady, "och" with the sound of "loch", and a clear
+  pause between sentences). The owner picked it by ear; small (int8) versions of a voice had audible artefacts, so
+  the full one is used. The row that offers it is in the DJ's sheet and under Settings, Playback.
+- A downloaded voice unused for two days is cleared away. The one the chosen DJ speaks with always stays.
 - Pace matters most to being understood (owner, 1 Jan). No sentence is much quicker than the phone's own normal
   speech, those with a song or artist name or a spelled out word go slower, and there is a short breath between
   sentences (`SpottyFlyPace.kt`).

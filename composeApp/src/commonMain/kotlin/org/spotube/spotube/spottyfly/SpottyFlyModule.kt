@@ -291,6 +291,7 @@ val spottyFlyModule = module {
             },
             pools = { DJ_POOLS.mapValues { getStringArray(it.value) } },
             voice = getOrNull(),
+            packs = getOrNull(),
             duck = player::setDuck,
             elsewhere = { speakers.state.value.activeSpeaker != null },
             notChosen = { scope.get<SpottyFlyChoices>().skipNext() },

@@ -95,7 +95,7 @@ class MediaBrowseHelper(
             .setMediaId(MEDIA_ID_ROOT)
             .setMediaMetadata(
                 MediaMetadata.Builder()
-                    .setTitle("Spotube")
+                    .setTitle("SpottyFly")
                     .setIsBrowsable(true)
                     .setIsPlayable(false)
                     .build()

@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.settings.sections
 
+import org.spotube.spotube.spottyfly.THEME_DISCOVERY_OFFERED
 import org.spotube.spotube.modules.settings.spottyFlyCard
 import org.spotube.spotube.spottyfly.LocalSpottyFly
 import org.spotube.spotube.spottyfly.RoundButton
@@ -182,7 +183,7 @@ internal fun ThemesPanel() {
                 )
             }
         }
-        ThemeDiscoverSection(
+        if (THEME_DISCOVERY_OFFERED) ThemeDiscoverSection(
             state = state.discover,
             onOpen = viewModel::openRepo,
             onRetry = viewModel::retryDiscover,

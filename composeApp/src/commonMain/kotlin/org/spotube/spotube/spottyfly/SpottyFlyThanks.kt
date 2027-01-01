@@ -52,6 +52,13 @@ internal val SPOTUBE_PROJECT = SpottyFlyProject(
     "https://github.com/team-spotube/spotube", Res.drawable.spotube_logo,
 )
 
+internal val VOICE_PROJECTS = listOf(
+    SpottyFlyProject("VCTK voice", Res.string.spottyfly_about_vctk, "CC BY 4.0", "https://datashare.ed.ac.uk/handle/10283/3443"),
+    SpottyFlyProject("sherpa-onnx", Res.string.spottyfly_about_sherpa, "Apache-2.0", "https://github.com/k2-fsa/sherpa-onnx"),
+    SpottyFlyProject("ONNX Runtime", Res.string.spottyfly_about_onnx, "MIT", "https://github.com/microsoft/onnxruntime"),
+    SpottyFlyProject("eSpeak NG", Res.string.spottyfly_about_espeak, "GPL-3.0", "https://github.com/espeak-ng/espeak-ng"),
+)
+
 internal val CASTING_PROJECTS = listOf(
     SpottyFlyProject(
         "airplay2-sender-cpp", Res.string.spottyfly_about_airplay, "Apache-2.0",
@@ -150,6 +157,8 @@ private fun LazyListScope.spottyFlyCreditSections() {
             onClick = { openUrlInBrowser(SOURCE_URL) },
         )
     }))
+    settingsSectionHeader(Res.string.spottyfly_about_voices)
+    settingsSectionCard(items = VOICE_PROJECTS.map { credit -> { ProjectRow(credit) } })
     settingsSectionHeader(Res.string.spottyfly_about_casting)
     settingsSectionCard(items = CASTING_PROJECTS.map { credit -> { ProjectRow(credit) } })
     settingsSectionHeader(Res.string.spottyfly_about_works_with)

@@ -601,7 +601,7 @@
     <string name="settings_jam_server_url">Server URL</string>
     <string name="settings_jam_server_url_invalid">Enter a URL starting with https://</string>
     <string name="settings_jam_server_diagnostics_subtitle">Check the room server before starting a room.</string>
-    <string name="settings_jam_server_note">Jam uses Spotube’s free room server. To self-host, deploy the server from github.com/team-spotube/jam-server and enter its URL.</string>
+    <string name="settings_jam_server_note">Jam uses the free room server at jam.spotube.cc, run by others. To host your own, set up a Jam room server and enter its address.</string>
     <string name="settings_jam_server_test">Test connection</string>
     <string name="settings_jam_server_testing">Testing…</string>
     <string name="settings_jam_server_test_ok">Connected in %1$d ms</string>
@@ -1389,7 +1389,7 @@
     <string name="plugin_error_builtin_add">Built-in plugins are already included and can't be added again.</string>
     <string name="plugin_error_builtin_remove">Built-in plugins can't be removed.</string>
     <string name="plugin_error_api_version_invalid">%1$s declares an invalid apiVersion (%2$s). Expected semantic versioning compatible with %3$s.</string>
-    <string name="plugin_error_app_api_version_invalid">Spotube plugin API version %1$s is invalid.</string>
+    <string name="plugin_error_app_api_version_invalid">SpottyFly plugin API version %1$s is invalid.</string>
     <string name="plugin_error_api_incompatible">%1$s targets plugin API %2$s, but SpottyFly supports plugin API %3$s, which isn't compatible. Install a plugin built for the same major API version.</string>
     <string name="plugin_error_api_too_new">%1$s needs plugin API %2$s, but this version of SpottyFly only supports %3$s. Update SpottyFly to use this plugin.</string>
     <string name="plugin_error_api_webview_outdated">%1$s targets plugin API %2$s, from before WebView plugins had to declare which sites they read cookies from. Install a version built for plugin API 0.1 or newer.</string>

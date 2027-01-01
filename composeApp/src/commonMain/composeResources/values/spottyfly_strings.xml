@@ -69,8 +69,6 @@
     <string name="spottyfly_tab_library">Your Library</string>
     <string name="spottyfly_tab_library_short">Library</string>
     <string name="spottyfly_tab_create">Create</string>
-    <string name="spottyfly_setting_title">SpottyFly interface</string>
-    <string name="spottyfly_setting_subtitle">Turn off to use the standard Spotube layout</string>
     <string name="spottyfly_liked_songs">Liked Songs</string>
     <string name="spottyfly_featured">Featured</string>
     <string name="spottyfly_offline">You are offline. Downloaded music still plays.</string>
@@ -910,6 +908,16 @@
     <string name="spottyfly_dj_help">What can I do for you?</string>
     <string name="spottyfly_dj_steer">Steer the set</string>
     <string name="spottyfly_dj_change">Change DJ</string>
+    <string name="spottyfly_dj_own_voice">%1$s’s own voice</string>
+    <string name="spottyfly_dj_own_voice_get">Download, %1$d MB. Until then the phone’s voice is used.</string>
+    <string name="spottyfly_dj_own_voice_getting">Downloading… %1$d%%</string>
+    <string name="spottyfly_dj_own_voice_ready">Downloaded. Tap to hear it.</string>
+    <string name="spottyfly_dj_own_voice_failed">The download didn’t finish. Tap to try again.</string>
+    <string name="spottyfly_about_voices">DJ voices</string>
+    <string name="spottyfly_about_vctk">Speakers recorded by the University of Edinburgh (VCTK), made into a voice by the Piper project</string>
+    <string name="spottyfly_about_sherpa">Runs the voice on the phone</string>
+    <string name="spottyfly_about_onnx">The model engine underneath</string>
+    <string name="spottyfly_about_espeak">Works out how words are said; “och” added here</string>
     <string name="spottyfly_dj_visits">DJ: passing visits</string>
     <string name="spottyfly_dj_visits_about">While the DJ is on, it now and then flies across other screens</string>
     <string name="spottyfly_dj_too_few">The DJ needs a few songs to work with. Play, like or download some first.</string>

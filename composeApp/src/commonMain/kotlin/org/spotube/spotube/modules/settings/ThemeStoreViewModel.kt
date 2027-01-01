@@ -17,6 +17,7 @@
 
 package org.spotube.spotube.modules.settings
 
+import org.spotube.spotube.spottyfly.THEME_DISCOVERY_OFFERED
 import org.spotube.spotube.core.network.github.GitHubRateLimitedException
 import org.spotube.spotube.core.network.github.isGitHubAssetUrl
 
@@ -270,7 +271,7 @@ class ThemeStoreViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), ThemeStoreUiState())
 
     init {
-        loadDiscover()
+        if (THEME_DISCOVERY_OFFERED) loadDiscover()
         // Persist once edits settle: the theme recompiles on the saved value, so one drag costs one compile.
         @OptIn(FlowPreview::class)
         viewModelScope.launch {
@@ -502,7 +503,7 @@ class ThemeStoreViewModel(
     }
 
     private suspend fun millenniumCard(selectedId: String, palette: MillenniumPalette) = ThemeCardUi(
-        id = MILLENNIUM_ID, name = "", version = null, author = "Spotube Team", description = null, logo = null,
+        id = MILLENNIUM_ID, name = "", version = null, author = null, description = null, logo = null,
         isMillennium = true, swatchColor = palette.accentHex(), selected = MILLENNIUM_ID == selectedId,
         repository = MILLENNIUM_REPO, bugs = "$MILLENNIUM_REPO/issues", homepage = null, contact = null,
         license = "AGPL-3.0", licenseText = null, fontFiles = 0, icons = 0, problems = emptyList(),
@@ -531,7 +532,7 @@ class ThemeStoreViewModel(
     )
 
     private fun modernCard(selectedId: String, overrides: Map<String, String>) = ThemeCardUi(
-        id = BuiltInThemes.MODERN_ID, name = "", version = null, author = "Spotube Team", description = null, logo = null,
+        id = BuiltInThemes.MODERN_ID, name = "", version = null, author = null, description = null, logo = null,
         isModern = true, selected = BuiltInThemes.MODERN_ID == selectedId,
         repository = SPOTUBE_REPO, bugs = "$SPOTUBE_REPO/issues", homepage = null, contact = null,
         license = "AGPL-3.0", licenseText = null, fontFiles = 0, icons = 0, problems = emptyList(),

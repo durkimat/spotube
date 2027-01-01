@@ -65,13 +65,15 @@ data class CrashReport(
     }
 
     companion object {
-        private const val FIRST_LINE = "Spotube crash report"
+        private const val FIRST_LINE = "SpottyFly crash report"
+        /** Reports written before the name changed are still read. */
+        private const val OLD_FIRST_LINE = "Spotube crash report"
         private const val INFO_PREFIX = "info."
         private const val TRACE_MARKER = "--- stack trace ---"
 
         /** Null when [text] isn't a crash report. A cut-off report keeps whatever fields it has. */
         internal fun decode(id: String, text: String): CrashReport? {
-            if (!text.startsWith(FIRST_LINE)) return null
+            if (!text.startsWith(FIRST_LINE) && !text.startsWith(OLD_FIRST_LINE)) return null
             val head = text.substringBefore("\n$TRACE_MARKER")
             val fields = head.lineSequence().drop(1).mapNotNull { line ->
                 val separator = line.indexOf(": ")

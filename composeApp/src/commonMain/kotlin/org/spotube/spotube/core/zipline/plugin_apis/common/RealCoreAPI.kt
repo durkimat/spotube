@@ -30,7 +30,7 @@ class RealCoreAPI : CoreAPI {
     }
 
     override fun supportMarkdownText(currentVersion: SemVer): String {
-        return "Keep supporting Spotube!"
+        return "Built into SpottyFly. The projects it is built on are credited in Settings, About."
     }
 
     override val requiresAuthentication = false

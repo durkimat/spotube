@@ -392,7 +392,7 @@ class DiagnosticsRecorder(
     }
 
     private fun header(): String = buildString {
-        append("# Spotube diagnostics log\n")
+        append("# SpottyFly diagnostics log\n")
         LogFormat.appendInfo(this, "session", sessionId)
         LogFormat.appendInfo(this, "started", LogFormat.timestamp(startedAtMs))
         val info = wantedInfo.value

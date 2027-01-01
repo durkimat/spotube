@@ -155,12 +155,11 @@ fun SpottyFlyHost(
     content: @Composable () -> Unit,
 ) {
     val prefs: SpottyFlyPrefs = koinInject()
-    val enabled by prefs.enabled.collectAsState()
-    val active = enabled && !(currentWindowWidthBreakpoint() isAtLeast WindowBreakpoints.Expanded)
+    val active = !(currentWindowWidthBreakpoint() isAtLeast WindowBreakpoints.Expanded)
     val ui = remember { SpottyFlyUi() }
     MatchingIcon()
-    InstallTheme(prefs, enabled)
-    InstallBundledPlugins(prefs, enabled)
+    InstallTheme(prefs)
+    InstallBundledPlugins(prefs)
     val calm = rememberCalmStyle(active)
     // The DJ's studio is dark whatever the theme.
     val studio by org.koin.compose.koinInject<SpottyFlyDj>().state.collectAsState()
@@ -223,12 +222,12 @@ private fun MatchingIcon() {
 
 @OptIn(ExperimentalResourceApi::class)
 @Composable
-private fun InstallTheme(prefs: SpottyFlyPrefs, enabled: Boolean) {
+private fun InstallTheme(prefs: SpottyFlyPrefs) {
     val themes: ThemePackageRepository = koinInject()
     val settings: SettingsRepository = koinInject()
-    LaunchedEffect(enabled) {
+    LaunchedEffect(Unit) {
         // Added to the theme list only; picking it is up to the user.
-        if (!enabled || prefs.calmVersion >= CALM_THEME_VERSION) return@LaunchedEffect
+        if (prefs.calmVersion >= CALM_THEME_VERSION) return@LaunchedEffect
         try {
             // An older copy is replaced, but one the user removed stays removed.
             val wanted = prefs.calmVersion == 0 ||
@@ -243,8 +242,8 @@ private fun InstallTheme(prefs: SpottyFlyPrefs, enabled: Boolean) {
     }
     // Home servers and speakers are unreachable on Android 17 without it, so it is asked for once at the start.
     val askForNetwork = rememberLocalNetworkPermissionRequester(onAnswered = {})
-    LaunchedEffect(enabled) {
-        if (enabled && !prefs.askedForNetwork) {
+    LaunchedEffect(Unit) {
+        if (!prefs.askedForNetwork) {
             prefs.askedForNetwork = true
             askForNetwork()
         }
@@ -255,8 +254,8 @@ private fun InstallTheme(prefs: SpottyFlyPrefs, enabled: Boolean) {
         autoDownload.opened()
         onPauseOrDispose {}
     }
-    LaunchedEffect(enabled) {
-        if (!enabled || prefs.themeInstalled) return@LaunchedEffect
+    LaunchedEffect(Unit) {
+        if (prefs.themeInstalled) return@LaunchedEffect
         try {
             themes.install(themes.prepare(Res.readBytes("files/spottyfly-theme.zip")))
             settings.updateSettings(settings.getCurrentSettings().copy(selectedThemeId = THEME_ID))

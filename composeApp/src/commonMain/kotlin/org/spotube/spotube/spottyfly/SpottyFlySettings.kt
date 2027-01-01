@@ -4,6 +4,8 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.koin.compose.getKoin
+import org.spotube.spotube.modules.settings.components.SettingCardItem
 import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,18 +53,6 @@ import org.koin.compose.koinInject
 import org.spotube.spotube.modules.settings.components.SwitchSettingCard
 import org.spotube.spotube.modules.settings.sections.settingsSectionCard
 
-/** Switches between SpottyFly's interface and the standard one. Kept with the themes, both ways. */
-@Composable
-internal fun SpottyFlyInterfaceSwitch(prefs: SpottyFlyPrefs = koinInject()) {
-    val enabled by prefs.enabled.collectAsState()
-    SwitchSettingCard(
-        title = stringResource(Res.string.spottyfly_setting_title),
-        subtitle = stringResource(Res.string.spottyfly_setting_subtitle),
-        checked = enabled,
-        onCheckedChange = prefs::setEnabled,
-    )
-}
-
 /** SpottyFly's own playback choices, at the head of the playback settings. */
 internal fun LazyListScope.spottyFlyPlaybackSection() {
     settingsSectionCard(
@@ -97,7 +87,7 @@ internal fun LazyListScope.spottyFlyPlaybackSection() {
                 )
             })
     )
-    settingsSectionCard(items = listOf({ DjWho() }, { DjTalk() }, { DjVisits() }))
+    settingsSectionCard(items = listOf({ DjWho() }, { DjOwnVoice() }, { DjTalk() }, { DjVisits() }))
 }
 
 @Composable
@@ -110,6 +100,20 @@ private fun DjWho(dj: SpottyFlyDj = koinInject()) {
         optionLabel = { stringResource(it.label) },
         optionHelp = { stringResource(it.about) },
         onOptionSelected = dj::choose,
+    )
+}
+
+/** Shown only while the DJ chosen has a voice of its own. */
+@Composable
+private fun DjOwnVoice(dj: SpottyFlyDj = koinInject()) {
+    val voices = getKoin().getOrNull<SpottyFlyVoicePacks>() ?: return
+    val state by dj.state.collectAsState()
+    if (state.character.own == null) return
+    val pack by voices.state.collectAsState()
+    SettingCardItem(
+        title = stringResource(Res.string.spottyfly_dj_own_voice, stringResource(state.character.label)),
+        subtitle = ownVoiceDetail(pack, voices.megabytes),
+        onClick = { if (pack.ready) dj.choose(state.character) else voices.download() },
     )
 }
 

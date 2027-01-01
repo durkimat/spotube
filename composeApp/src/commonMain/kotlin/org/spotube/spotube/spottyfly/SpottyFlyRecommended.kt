@@ -24,6 +24,9 @@ import org.spotube.spotube.modules.plugin.PluginManager
 import org.spotube.spotube.modules.settings.components.SettingCardItem
 import spotube.composeapp.generated.resources.*
 
+/** The GitHub search for themes made for Spotube isn't offered either. A theme file can still be added. */
+internal const val THEME_DISCOVERY_OFFERED = false
+
 /** SpottyFly picks its plugins, so Spotube's search of GitHub for more isn't offered. Adding by address is. */
 internal const val DISCOVERY_OFFERED = false
 

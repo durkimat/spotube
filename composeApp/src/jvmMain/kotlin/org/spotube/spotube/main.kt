@@ -269,7 +269,7 @@ fun main(args: Array<String>) {
                     exitApplication()
                 }
             },
-            title = "Spotube",
+            title = "SpottyFly",
             icon = painterResource(Res.drawable.spotube_logo),
             visible = isWindowVisible
         ) {

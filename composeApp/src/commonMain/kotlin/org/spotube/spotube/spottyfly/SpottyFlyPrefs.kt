@@ -16,16 +16,7 @@ import okio.SYSTEM
  * clash with ours. Each switch is a marker file in [dir].
  */
 class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem = FileSystem.SYSTEM) {
-    private val standard = dir / "use_standard_interface"
     private val themed = dir / "theme_installed"
-
-    private val _enabled = MutableStateFlow(!fileSystem.exists(standard))
-    val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
-
-    fun setEnabled(value: Boolean) {
-        if (value) fileSystem.delete(standard) else mark(standard)
-        _enabled.value = value
-    }
 
     private val foldFile = dir / "folded_sections"
     private val _folds = MutableStateFlow(

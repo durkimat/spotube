@@ -43,6 +43,8 @@ interface SpottyFlyVoice {
     /** Returns once it has been said; false when the phone couldn't. */
     suspend fun say(text: String, style: SpottyFlyVoiceStyle): Boolean
     fun stop()
+    /** Lets go of anything large held ready while the DJ was on. */
+    fun rest() {}
 }
 
 /**
@@ -55,6 +57,8 @@ data class SpottyFlyVoiceStyle(
     val windUp: Float = 1f,
     /** Song and artist names that may be in the line. */
     val names: List<String> = emptyList(),
+    /** The DJ's own downloaded voice, used instead of the phone's once it is there. */
+    val own: OwnVoice? = null,
 )
 
 /** Seconds that songs blend into each other for while the DJ is on; 0 when it is off. */
@@ -176,6 +180,8 @@ internal class SpottyFlyDj(
     private val ai: (suspend (AiAsk) -> AiAnswer)? = null,
     /** A song by its name, from the listener's sources. */
     private val find: suspend (Wanted) -> MetadataTrack? = { null },
+    /** Downloaded voices; null where there can be none. */
+    private val packs: SpottyFlyVoicePacks? = null,
 ) {
     private val file = dir / "dj.json"
     private var kept = runCatching { Json.decodeFromString<DjKept>(fileSystem.read(file) { readUtf8() }) }
@@ -189,6 +195,14 @@ internal class SpottyFlyDj(
         )
     )
     val state: StateFlow<DjState> = _state.asStateFlow()
+
+    init {
+        tidyVoices()
+    }
+
+    private fun tidyVoices() {
+        packs?.tidy(wanted = _state.value.character.own != null)
+    }
 
     private var lines: DjLines? = null
     private val banned = kept.banned.toMutableSet()
@@ -488,6 +502,7 @@ internal class SpottyFlyDj(
         watching?.cancel()
         talking?.cancel()
         voice?.stop()
+        voice?.rest()
         plan.clear()
         queue.setEndlessPlaybackSuppressed(false)
         blend.seconds.value = 0
@@ -497,7 +512,10 @@ internal class SpottyFlyDj(
     }
 
     fun choose(character: DjCharacter) = change {
+        // The one being left counts as used up to now.
+        if (_state.value.character.own != null) packs?.touch()
         _state.update { it.copy(character = character) }
+        tidyVoices()
         val sample = lines().pick("${character.key}_sample") ?: return@change
         if (_state.value.on) _state.update { it.copy(line = sample) }
         speak(sample)
@@ -678,11 +696,13 @@ internal class SpottyFlyDj(
                         names = plan.flatMap { it.run.songs }.flatMap { song ->
                             listOf(spokenTitle(song.track.title), song.track.artists.firstOrNull()?.name.orEmpty())
                         },
+                        own = character.own,
                     ),
                 ) == true
                 _state.update { it.copy(silent = !said) }
             } finally {
                 _state.update { it.copy(talking = false) }
+                if (!_state.value.on) voice?.rest()
                 // Also when cut off, so the music is never left quiet.
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { duck(1f) }
             }

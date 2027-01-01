@@ -393,7 +393,7 @@ class ThemeEngineTest {
         val major = SchemaVersion.Current.major
         val (refused, why) = parseProblems("""{"schema":"${major + 1}.0.0"}""")
         assertNull(refused)
-        assertTrue(why.single().contains("newer Spotube"))
+        assertTrue(why.single().contains("newer SpottyFly"))
 
         val (newer, warn) = parseProblems("""{"schema":"$major.${SchemaVersion.Current.minor + 1}.0"}""")
         assertNotNull(newer)
