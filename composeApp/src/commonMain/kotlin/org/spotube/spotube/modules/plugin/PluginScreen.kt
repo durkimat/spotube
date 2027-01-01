@@ -17,6 +17,8 @@
 
 package org.spotube.spotube.modules.plugin
 
+import org.spotube.spotube.spottyfly.SpottyFlyAiFields
+import org.spotube.spotube.spottyfly.SpottyFlyAi
 import spotube.composeapp.generated.resources.spottyfly_plugins_services
 import org.spotube.spotube.spottyfly.DISCOVERY_OFFERED
 import org.spotube.spotube.spottyfly.SpottyFlyPluginSwitch
@@ -360,6 +362,21 @@ internal fun PluginScreenContent(
         onAccount = {},
         onDismiss = { tailscaleShown = false })
 
+    // SpottyFly: and the AI DJ.
+    var aiDjShown by remember { mutableStateOf(false) }
+    val aiDjReady = koinInject<SpottyFlyAi>().account.collectAsStateWithLifecycle().value.ready
+    if (aiDjShown) PluginInfoDialog(
+        plugin = AI_DJ_PLUGIN,
+        cookieDomains = emptyList(),
+        logoPath = null,
+        supportText = null,
+        isLoadingSupport = false,
+        onRemove = null,
+        // Its own fields take the key.
+        account = null,
+        onAccount = {},
+        onDismiss = { aiDjShown = false })
+
     // SpottyFly: and the podcast directories.
     var podcastPage by remember { mutableStateOf<PluginEntry?>(null) }
     val podcastIndex: SpottyFlyPodcastIndex = koinInject()
@@ -554,6 +571,7 @@ internal fun PluginScreenContent(
                                 onShelf = { shelfShown = true },
                                 onPodcasts = { podcastPage = it },
                                 onTailscale = { tailscaleShown = true },
+                                onAiDj = { aiDjShown = true },
                                 onSpeakers = { assistantShown = true },
                                 onInstall = { viewModel.showInstallSheet() },
                                 installModifier = if (!onboarding) {
@@ -693,9 +711,21 @@ internal fun PluginScreenContent(
                                             onInfo = { tailscaleShown = true },
                                             onRemove = {})
                                     }
+                                    if (aiDjReady) {
+                                        if (holyArrsReady || shelfReady || tailnetJoined) PluginRowSeparator()
+                                        PluginCard(
+                                            item = PluginListItem(
+                                                plugin = AI_DJ_PLUGIN,
+                                                isSelected = false,
+                                                authState = PluginAuthState(),
+                                                logoPath = null,
+                                                isBuiltIn = true),
+                                            onInfo = { aiDjShown = true },
+                                            onRemove = {})
+                                    }
                                     val directories = listOfNotNull(APPLE_PODCASTS_PLUGIN, PODCAST_INDEX_PLUGIN.takeIf { indexReady })
                                     directories.forEachIndexed { index, directory ->
-                                        if (index > 0 || holyArrsReady || shelfReady || tailnetJoined) PluginRowSeparator()
+                                        if (index > 0 || holyArrsReady || shelfReady || tailnetJoined || aiDjReady) PluginRowSeparator()
                                         PluginCard(
                                             item = PluginListItem(
                                                 plugin = directory,
@@ -1130,6 +1160,7 @@ private fun PluginInfoDialog(
 
             if (plugin.id == HOLYARRS_PLUGIN.id) SpottyFlyHolyArrsFields()
             if (plugin.id == TAILSCALE_PLUGIN.id) SpottyFlyTailnetFields()
+            if (plugin.id == AI_DJ_PLUGIN.id) SpottyFlyAiFields()
             if (plugin.id == AUDIOBOOKSHELF_PLUGIN.id) SpottyFlyShelfFields()
             if (plugin.id == APPLE_PODCASTS_PLUGIN.id) SpottyFlyAppleFields()
             if (plugin.id == PODCAST_INDEX_PLUGIN.id) SpottyFlyPodcastIndexFields()

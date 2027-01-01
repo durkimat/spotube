@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.modules.plugin.AI_DJ_PLUGIN
 import spotube.composeapp.generated.resources.spottyfly_plugin_on_help
 import spotube.composeapp.generated.resources.spottyfly_plugin_on
 import org.spotube.millennium.composables.MillenniumSwitch
@@ -125,11 +126,13 @@ internal fun SpottyFlyStatusCard(plugin: PluginEntry, signInNeeded: Boolean) {
     val shelf by koinInject<SpottyFlyAudiobookshelf>().account.collectAsState()
     val index by koinInject<SpottyFlyPodcastIndex>().account.collectAsState()
     val joined by koinInject<SpottyFlyTailnet>().joined.collectAsState()
+    val ai by koinInject<SpottyFlyAi>().account.collectAsState()
     val setUp = when (plugin.id) {
         HOLYARRS_PLUGIN.id -> holyArrs.ready
         AUDIOBOOKSHELF_PLUGIN.id -> shelf.signedIn
         PODCAST_INDEX_PLUGIN.id -> index.ready
         TAILSCALE_PLUGIN.id -> joined
+        AI_DJ_PLUGIN.id -> ai.ready
         else -> !signInNeeded
     }
     val testing by checks.testing.collectAsState()

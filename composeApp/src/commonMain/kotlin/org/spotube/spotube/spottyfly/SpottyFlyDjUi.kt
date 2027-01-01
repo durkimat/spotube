@@ -13,6 +13,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +45,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -55,6 +66,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.ChevronDown
 import compose.icons.feathericons.SkipForward
@@ -117,7 +129,7 @@ internal fun SpottyFlyDjStudio(dj: SpottyFlyDj = koinInject()) {
             .background(Brush.verticalGradient(listOf(Color(0xFF1B0F26), Color.Black)))
             // Nothing behind is to be touched through it.
             .clickable(remember { MutableInteractionSource() }, indication = null) {}
-            .statusBarsPadding().navigationBarsPadding(),
+            .statusBarsPadding().navigationBarsPadding().imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
@@ -133,9 +145,9 @@ internal fun SpottyFlyDjStudio(dj: SpottyFlyDj = koinInject()) {
             state.theme?.let {
                 Words(stringResource(it.label), 13, Modifier.padding(top = 2.dp), FontWeight.Bold, accent)
             }
-            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(if (state.of > 6) 4.dp else 8.dp)) {
                 repeat(state.of) {
-                    Box(Modifier.width(28.dp).height(4.dp).clip(CircleShape).background(if (it < state.at) accent else CHIP))
+                    Box(Modifier.width(if (state.of > 6) 14.dp else 28.dp).height(4.dp).clip(CircleShape).background(if (it < state.at) accent else CHIP))
                 }
             }
         }
@@ -164,6 +176,7 @@ internal fun SpottyFlyDjStudio(dj: SpottyFlyDj = koinInject()) {
                 14, Modifier.padding(20.dp), color = SOFT, lines = 4,
             )
         }
+        AskBox(state, accent) { dj.request(it) }
         if (state.on) {
             if (state.silent) {
                 Words(stringResource(Res.string.spottyfly_dj_silent), 12, Modifier.padding(horizontal = 20.dp), color = SOFT, lines = 3)
@@ -194,6 +207,59 @@ internal fun SpottyFlyDjStudio(dj: SpottyFlyDj = koinInject()) {
             Spacer(Modifier.height(20.dp))
         }
     }
+}
+
+/** Where the listener says what they fancy, once an AI service is set up to make sense of it. */
+@Composable
+private fun AskBox(state: DjState, accent: Color, ai: SpottyFlyAi = koinInject(), send: (String) -> Unit) {
+    val account by ai.account.collectAsState()
+    if (!account.ready) {
+        Words(
+            stringResource(Res.string.spottyfly_ai_not_set_up), 12,
+            Modifier.padding(horizontal = 20.dp, vertical = 6.dp), color = SOFT, lines = 3,
+        )
+        return
+    }
+    val words = rememberTextFieldState()
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun go() {
+        val asked = words.text.toString().trim()
+        if (asked.isEmpty() || state.asking) return
+        keyboard?.hide()
+        words.clearText()
+        send(asked)
+    }
+    val hint = stringResource(Res.string.spottyfly_ai_ask)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        BasicTextField(
+            words,
+            Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(CHIP).padding(horizontal = 16.dp, vertical = 12.dp),
+            textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
+            cursorBrush = SolidColor(accent),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            onKeyboardAction = { go() },
+            decorator = { field ->
+                Box {
+                    if (words.text.isEmpty()) Words(hint, 15, color = SOFT)
+                    field()
+                }
+            },
+        )
+        Chip(stringResource(Res.string.spottyfly_ai_send), true, accent) { go() }
+    }
+    val note = when {
+        state.asking -> Res.string.spottyfly_ai_thinking
+        state.askEmpty -> Res.string.spottyfly_ai_none_found
+        state.askProblem != null -> state.askProblem.words
+        state.on && state.theme == DjTheme.Asked -> Res.string.spottyfly_ai_picks
+        else -> null
+    }
+    if (note != null) Words(stringResource(note), 12, Modifier.padding(horizontal = 20.dp), color = SOFT, lines = 3)
 }
 
 @Composable

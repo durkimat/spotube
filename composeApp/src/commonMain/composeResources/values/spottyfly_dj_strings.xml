@@ -197,13 +197,13 @@
         <item>Dropping those crumbs. Picking up new ones.</item>
     </string-array>
     <string-array name="spottyfly_dj_host_sample">
-        <item>LADIES! AND! GENTLEMEN! It's MEEEE! Your host! Calm down! No, don't!</item>
+        <item>LADIES! AND! GENTLEMEN! It's M, E, E, E! Your host! Calm down! No, don't!</item>
     </string-array>
     <string-array name="spottyfly_dj_host_hello">
         <item>WELCOME! To the greatest show! On this particular phone!</item>
         <item>It's time! To play! That! Muuusiiic! I'll be your host, your judge, and your buzzer!</item>
         <item>HELLOOOO studio audience! All one of you! Take a bow!</item>
-        <item>Live! From inside your pocket! It's MEEEE!</item>
+        <item>Live! From inside your pocket! It's M, E, E, E!</item>
         <item>Good EVENING, contestant! Or morning! We film these in advance! We do not!</item>
         <item>Come on DOWN! You're already holding the phone, so that was easy!</item>
         <item>Are you READY? I said, ARE! YOU! READY! I can't hear you! Genuinely! No microphone!</item>
@@ -712,5 +712,26 @@
         <item>This set: more like the last one.</item>
         <item>Here's the idea: more like the last one.</item>
         <item>Coming up, a set of this: more like the last one.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_theme_asked">
+        <item>You asked. I dug. Here it comes.</item>
+        <item>A request. I love a request. It saves me thinking.</item>
+        <item>Your wish, filtered through my tiny brain.</item>
+        <item>Made to order. No refunds.</item>
+        <item>I had help with this one. Don't tell anyone.</item>
+        <item>Coming right up, hot off the decks.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_plain_asked">
+        <item>This set: what you asked for.</item>
+        <item>Here's the idea: your request.</item>
+        <item>Coming up, picked to order.</item>
+    </string-array>
+    <string-array name="spottyfly_dj_ask_yes">
+        <item>Ooh, a request!</item>
+        <item>Say no more.</item>
+        <item>I hear you. With my whole tiny ears.</item>
+        <item>Leave it with me.</item>
+        <item>Done. Well, doing.</item>
+        <item>Excellent choice of words.</item>
     </string-array>
 </resources>

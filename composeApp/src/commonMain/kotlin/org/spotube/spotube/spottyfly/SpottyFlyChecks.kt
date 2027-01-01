@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.modules.plugin.AI_DJ_PLUGIN
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
@@ -177,6 +178,7 @@ internal class SpottyFlyChecks(
     private val index: SpottyFlyPodcastIndex,
     private val broadcast: SpottyFlyBroadcast,
     private val tailnet: SpottyFlyTailnet,
+    private val ai: SpottyFlyAi,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
 ) {
     private val current = MutableStateFlow(ChecksState())
@@ -329,6 +331,14 @@ internal class SpottyFlyChecks(
             }
             APPLE_PODCASTS_PLUGIN.id -> if (broadcast.saved.value.apple) attempt(id, HealthAspect.Search) {
                 checkNotNull(broadcast.appleShows("news")) { "Apple Podcasts is unreachable" }
+            }
+            AI_DJ_PLUGIN.id -> if (ai.account.value.ready) attempt(id, HealthAspect.Server) {
+                when (ai.check()) {
+                    null -> Unit
+                    AiProblem.Refused, AiProblem.NotSetUp -> error("The AI service refused the key")
+                    AiProblem.Busy -> error("429: the AI service is busy")
+                    else -> error("The AI service is unreachable")
+                }
             }
             TAILSCALE_PLUGIN.id -> if (tailnet.joined.value) attempt(id, HealthAspect.Server) {
                 check(!tailnet.failedLast) { "Tailscale failed to connect" }

@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <!-- SpottyFly's own mark: a record with a spark. -->
+    <path android:fillColor="#1B0F26" android:pathData="M0,0h48v48h-48z"/>
+    <path android:fillColor="#2E2E3A" android:pathData="M21,12a15,15 0 1,0 0.1,0z"/>
+    <path android:fillColor="#1DB954" android:pathData="M21,21.500a5.5,5.5 0 1,0 0.1,0z"/>
+    <path android:fillColor="#1B0F26" android:pathData="M21,25.500a1.5,1.5 0 1,0 0.1,0z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M35,5l2.4,6.6 6.6,2.4 -6.6,2.4 -2.4,6.6 -2.4,-6.6 -6.6,-2.4 6.6,-2.4z"/>
+</vector>

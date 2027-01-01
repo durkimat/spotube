@@ -77,28 +77,26 @@ class AndroidSpottyFlyVoice(private val context: Context) : SpottyFlyVoice {
         else speech.language = Locale.UK
         if (style.windUp != 1f) sayWoundUp(speech, text, style)?.let { return it }
         // A sentence at a time, so that one that drifts can change sides.
-        val parts = sentences(text)
+        val parts = spokenPhrases(text, style)
         var last: CompletableDeferred<Boolean>? = null
         parts.forEachIndexed { at, part ->
             val id = "dj${count++}"
             val done = CompletableDeferred<Boolean>().also { waiting[id] = it }
             // Each sentence its own pitch and pace; both are taken up when the sentence is queued.
-            val swing = style.swing[at % style.swing.size]
-            speech.setPitch(style.pitch * swing)
-            speech.setSpeechRate(style.speed * (1 + (swing - 1) / 2))
+            speech.setPitch(style.pitch * part.swing)
+            speech.setSpeechRate(part.rate)
             val extras = Bundle().apply {
                 if (style.drifts) putFloat(TextToSpeech.Engine.KEY_PARAM_PAN, if (at % 2 == 0) -0.8f else 0.8f)
             }
-            val queued = speech.speak(part, if (at == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, extras, id)
+            val queued = speech.speak(part.text, if (at == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, extras, id)
             if (queued != TextToSpeech.SUCCESS) finish(id, false)
+            if (part.pauseMs > 0) speech.playSilentUtterance(part.pauseMs, TextToSpeech.QUEUE_ADD, "pause$id")
             last = done
         }
         val said = last?.let { withTimeoutOrNull(60_000) { it.await() } }
         if (said != true) Logger.withTag("SpottyFly").w { "The phone's voice didn't finish a line" }
         return said == true
     }
-
-    private fun sentences(text: String) = text.split(Regex("(?<=[.!?])\\s+")).filter { it.isNotBlank() }
 
     /**
      * The line spoken slowly into a file, then played fast and with a wingbeat in it: high the way a sped up tape
@@ -108,14 +106,14 @@ class AndroidSpottyFlyVoice(private val context: Context) : SpottyFlyVoice {
         val turn = stopped.get()
         val files = mutableListOf<File>()
         return try {
-            val spoken = sentences(text).mapIndexed { at, part ->
+            val phrases = spokenPhrases(text, style)
+            val spoken = phrases.map { part ->
                 val id = "dj${count++}"
                 val file = File(context.cacheDir, "$id.wav").also(files::add)
                 val done = CompletableDeferred<Boolean>().also { waiting[id] = it }
-                val swing = style.swing[at % style.swing.size]
-                speech.setPitch(style.pitch * swing)
-                speech.setSpeechRate(style.speed / style.windUp * (1 + (swing - 1) / 2))
-                if (speech.synthesizeToFile(part, Bundle(), file, id) != TextToSpeech.SUCCESS) finish(id, false)
+                speech.setPitch(style.pitch * part.swing)
+                speech.setSpeechRate(part.rate / style.windUp)
+                if (speech.synthesizeToFile(part.text, Bundle(), file, id) != TextToSpeech.SUCCESS) finish(id, false)
                 val made = withTimeoutOrNull(20_000) { done.await() }
                 if (turn != stopped.get()) return true
                 val sound = if (made == true) withContext(Dispatchers.IO) { readWav(file.readBytes()) } else null
@@ -126,6 +124,7 @@ class AndroidSpottyFlyVoice(private val context: Context) : SpottyFlyVoice {
                 val rate = (sound.sampleRate * style.windUp).toInt()
                 val pan = if (style.drifts) (if (at % 2 == 0) -0.8f else 0.8f) else 0f
                 play(wingbeat(sound.samples, rate), rate, pan, turn)
+                delay(phrases[at].pauseMs)
             }
             true
         } catch (e: CancellationException) {

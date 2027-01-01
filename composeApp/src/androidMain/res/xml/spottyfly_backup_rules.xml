@@ -40,6 +40,7 @@
     <include domain="file" path="spottyfly/audiobookshelf.json" requireFlags="clientSideEncryption" />
     <include domain="file" path="spottyfly/holyarrs.json" requireFlags="clientSideEncryption" />
     <include domain="file" path="spottyfly/podcastindex.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="spottyfly/aidj.json" requireFlags="clientSideEncryption" />
     <include domain="file" path="spottyfly/holyarrs_wishes.json" requireFlags="clientSideEncryption" />
     <include domain="file" path="spottyfly/source_choices" requireFlags="clientSideEncryption" />
     <include domain="file" path="spottyfly/download_copies" requireFlags="clientSideEncryption" />

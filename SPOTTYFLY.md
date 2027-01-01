@@ -54,6 +54,9 @@ Never keep two of the same thing, unless each does something the other can't.
   text-to-speech, `AudioPlayerInterface.setDuck`; endless playback is held off while it is on.
   Its studio is drawn over the shell (hook in `App.kt`; the status bar is handled in `SpottyFlyHost`), and it asks
   their `CrossfadeService` for a blend through `atLeast` (`SpottyFlyBlend`).
+- Asking the DJ (`SpottyFlyAi.kt`, `SpottyFlyAiScreen.kt`, `SpottyFlyDj.request`): a hosted model with the
+  listener's key turns a request into song names. `AI_DJ_PLUGIN`, never in `BUILT_IN_PLUGINS`; hooks in
+  `PluginScreen` and `PluginCard`. Its key is in `spottyfly/aidj.json`, in the backup.
 - Search results must name the song (`SpottyFlyMatch.kt`). Hook: `StreamingUrlRepository.resolveUncached`.
   `forgetUncheckedSongs` once drops cached songs that backup sources supplied before this.
 - Tempo and beat detection (`rust/beats.rs`), added to their track analysis (`audio_analysis.rs`, `AudioAnalysis`,

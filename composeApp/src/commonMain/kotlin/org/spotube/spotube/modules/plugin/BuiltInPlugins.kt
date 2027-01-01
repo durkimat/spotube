@@ -19,6 +19,7 @@ package org.spotube.spotube.modules.plugin
 
 import org.spotube.spotube.spottyfly.SPOTIFY_ID
 import org.jetbrains.compose.resources.DrawableResource
+import spotube.composeapp.generated.resources.plugin_logo_ai_dj
 import spotube.composeapp.generated.resources.Res
 import spotube.composeapp.generated.resources.plugin_logo_holyarrs
 import spotube.composeapp.generated.resources.plugin_logo_audiobookshelf
@@ -141,6 +142,24 @@ val TAILSCALE_PLUGIN = PluginEntry(
     bugs = "",
     license = "BSD-3-Clause")
 
+/**
+ * SpottyFly: the DJ's requests, answered by an AI service with the listener's own key. Like [HOLYARRS_PLUGIN] it isn't a
+ * plugin and is never in [BUILT_IN_PLUGINS].
+ */
+val AI_DJ_PLUGIN = PluginEntry(
+    name = "AI DJ",
+    version = "1.0.0",
+    apiVersion = PLUGIN_API_VERSION,
+    description = "Ask the DJ for what you fancy. An AI service you choose, reached with your own key, picks the " +
+        "songs from what you like.",
+    author = "SpottyFly",
+    capabilities = listOf(PluginCapability.NETWORK_REQUESTS),
+    abilities = emptyList(),
+    contact = "",
+    repository = "",
+    bugs = "",
+    license = "")
+
 val BUILT_IN_PLUGINS = listOf(
     NEWPIPE_YOUTUBE_BUILT_IN_PLUGIN,
     LRCLIB_BUILT_IN_PLUGIN)
@@ -159,6 +178,7 @@ fun builtInPluginLogo(plugin: PluginEntry): DrawableResource? = when (plugin.id)
     APPLE_PODCASTS_PLUGIN.id -> Res.drawable.plugin_logo_apple_podcasts
     PODCAST_INDEX_PLUGIN.id -> Res.drawable.plugin_logo_podcast_index
     TAILSCALE_PLUGIN.id -> Res.drawable.plugin_logo_tailscale
+    AI_DJ_PLUGIN.id -> Res.drawable.plugin_logo_ai_dj
     // SpottyFly: the bundled Spotify plugin carries no logo of its own.
     SPOTIFY_ID -> Res.drawable.plugin_logo_spotify
     else -> null

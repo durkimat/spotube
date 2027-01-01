@@ -4,6 +4,7 @@
 
 package org.spotube.spotube.spottyfly
 
+import org.spotube.spotube.modules.plugin.AI_DJ_PLUGIN
 import kotlinx.coroutines.flow.filterNotNull
 import org.spotube.spotube.core.i18n.getStringArray
 import org.spotube.spotube.spottyfly.library.SpottyFlyCollection
@@ -243,7 +244,34 @@ val spottyFlyModule = module {
         val player = get<AudioPlayerInterface>()
         val speakers = get<SpottyFlySpeakers>()
         fun online() = network.status.value == NetworkStatus.Online
+        val ai = get<SpottyFlyAi>()
         SpottyFlyDj(
+            ai = { ask ->
+                ai.ask(ask).also { answer ->
+                    val health = scope.get<SpottyFlyHealth>()
+                    fun failed(why: String) = health.failed(AI_DJ_PLUGIN.id, HealthAspect.Server, why)
+                    when ((answer as? AiAnswer.Failed)?.problem) {
+                        null -> health.worked(AI_DJ_PLUGIN.id, HealthAspect.Server)
+                        AiProblem.Refused -> failed("The AI service refused the key")
+                        AiProblem.NoCredit -> failed("The account has no credit")
+                        AiProblem.Busy -> failed("429: the AI service is busy")
+                        AiProblem.Unreachable -> failed("The AI service is unreachable")
+                        AiProblem.NotSetUp, AiProblem.Unclear -> Unit
+                    }
+                }
+            },
+            find = { wanted ->
+                val search = scope.get<SearchRepository>()
+                suspend fun look(query: String) = matchSong(wanted, search.searchTracks(query).items.map { it.data })
+                try {
+                    // Some catalogues only search titles, so that is tried on its own too.
+                    look("${wanted.title} ${wanted.artist}") ?: look(wanted.title)
+                } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+            },
             dir = "${get<Paths>().getApplicationDataDirPath()}/spottyfly".toPath(),
             queue = get(),
             pool = {
@@ -276,6 +304,9 @@ val spottyFlyModule = module {
             },
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
         )
+    }
+    single {
+        SpottyFlyAi(get<HttpClientFactory>().default, "${get<Paths>().getApplicationDataDirPath()}/spottyfly/aidj.json".toPath())
     }
     single(createdAtStart = true) {
         val http = get<HttpClientFactory>().default
@@ -329,7 +360,7 @@ val spottyFlyModule = module {
     single {
         SpottyFlyChecks(
             get(), get(), get<HttpClientFactory>().default, CoroutineScope(SupervisorJob() + Dispatchers.Default),
-            get(), get(), get(), get(), get(), get(),
+            get(), get(), get(), get(), get(), get(), get(),
         )
     }
     single(createdAtStart = true) {

@@ -71,6 +71,7 @@ internal fun SpottyFlyServices(
     onShelf: () -> Unit,
     onPodcasts: (PluginEntry) -> Unit,
     onTailscale: () -> Unit,
+    onAiDj: () -> Unit,
     onSpeakers: () -> Unit,
     onInstall: () -> Unit,
     /** Where the tutorial points for adding a plugin. */
@@ -157,6 +158,8 @@ internal fun SpottyFlyServices(
     builtIn(PODCAST_INDEX_PLUGIN, podcasts, index.ready, stringResource(Res.string.spottyfly_rec_podcast_index)) {
         onPodcasts(PODCAST_INDEX_PLUGIN)
     }
+    val ai by koinInject<SpottyFlyAi>().account.collectAsState()
+    builtIn(AI_DJ_PLUGIN, stringResource(Res.string.spottyfly_ai_kind), ai.ready, stringResource(Res.string.spottyfly_ai_about), onAiDj)
     if (tailnet.offered) {
         builtIn(TAILSCALE_PLUGIN, away, joined, stringResource(Res.string.spottyfly_rec_tailscale), onTailscale)
     }

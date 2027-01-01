@@ -41,6 +41,7 @@
         <include domain="file" path="spottyfly/audiobookshelf.json" />
         <include domain="file" path="spottyfly/holyarrs.json" />
         <include domain="file" path="spottyfly/podcastindex.json" />
+        <include domain="file" path="spottyfly/aidj.json" />
         <include domain="file" path="spottyfly/holyarrs_wishes.json" />
         <include domain="file" path="spottyfly/source_choices" />
         <include domain="file" path="spottyfly/download_copies" />
@@ -90,6 +91,7 @@
         <include domain="file" path="spottyfly/audiobookshelf.json" />
         <include domain="file" path="spottyfly/holyarrs.json" />
         <include domain="file" path="spottyfly/podcastindex.json" />
+        <include domain="file" path="spottyfly/aidj.json" />
         <include domain="file" path="spottyfly/holyarrs_wishes.json" />
         <include domain="file" path="spottyfly/source_choices" />
         <include domain="file" path="spottyfly/download_copies" />

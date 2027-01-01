@@ -41,6 +41,8 @@ internal enum class DjTheme(val key: String, val label: StringResource) {
     /** Songs from a source that the listener doesn't have yet; made by the DJ itself, as it needs a connection. */
     Fresh("fresh", Res.string.spottyfly_dj_fresh),
     // Asked for by the listener, never the DJ's own idea.
+    /** What they asked for in their own words, chosen by the AI they set up. */
+    Asked("asked", Res.string.spottyfly_dj_asked),
     Older("older", Res.string.spottyfly_dj_older),
     Newer("newer", Res.string.spottyfly_dj_newer),
     Livelier("livelier", Res.string.spottyfly_dj_livelier),
@@ -112,7 +114,7 @@ private fun songsFor(theme: DjTheme, pool: List<DjSong>, now: Long, hour: Int, r
         DjTheme.Hour -> of(pool.filter { song -> song.hours.count { kotlin.math.abs(it - hour) <= 1 } >= 2 })
         DjTheme.Wildcard -> of(pool)
         // Made on request, by [moodRun].
-        DjTheme.Fresh, DjTheme.Older, DjTheme.Newer, DjTheme.Livelier, DjTheme.Chilled, DjTheme.More -> null
+        DjTheme.Asked, DjTheme.Fresh, DjTheme.Older, DjTheme.Newer, DjTheme.Livelier, DjTheme.Chilled, DjTheme.More -> null
     }
 }
 
@@ -143,7 +145,7 @@ internal fun djRun(
     val unplayed = pool.filter { it.track.id !in played }
     val from = if (unplayed.size >= DJ_RUN) unplayed else pool
     // The plain lucky dip is kept rarer than the ideas, and last when nothing else can be made.
-    val asked = DjMood.entries.map { it.theme }
+    val asked = DjMood.entries.map { it.theme } + DjTheme.Asked
     val ideas = DjTheme.entries.filter { it != DjTheme.Fresh && it != DjTheme.Wildcard && it !in asked }
     val order = (ideas.filterNot { it in recentThemes }.shuffled(random) + ideas.filter { it in recentThemes }.shuffled(random))
         .toMutableList()

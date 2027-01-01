@@ -31,7 +31,7 @@ internal val SETTINGS_FILES = listOf(
     "download_on_mobile_data", "favourites.json", "folded_sections", "foryou.json", "library.json", "home.json", "played.json", "foreign.json", "library_grid", "library_order",
     "library_sources", "lyrics_sources", "playlists.json", "profile.json", "music_assistant", "no_online_info", "quality", "sources",
     "theme_installed", "use_standard_interface", "download_lists.json", "download_failures.json",
-    "home_categories", "audiobookshelf.json", "holyarrs.json", "holyarrs_wishes.json", "podcastindex.json", "source_choices", "download_copies", "history.json",
+    "home_categories", "audiobookshelf.json", "holyarrs.json", "holyarrs_wishes.json", "podcastindex.json", "aidj.json", "source_choices", "download_copies", "history.json",
 ).map { "spottyfly/$it" }
 
 /** Folders taken whole, and replaced whole. */

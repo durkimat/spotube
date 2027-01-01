@@ -306,8 +306,26 @@ and to have fun with it; in time to mix like one (beats, intros, blends).
   tempo and beats are measured for it (`beats.rs`), and the two-player crossfade is not exact enough to mix to.
 - It never queues or announces a song that no source can play: each set is checked first.
 - The voice is the phone's own text-to-speech, preferring one that works offline. It speaks only from the phone.
+- Pace matters most to being understood (owner, 1 Jan). No sentence is much quicker than the phone's own normal
+  speech, those with a song or artist name or a spelled out word go slower, and there is a short breath between
+  sentences (`SpottyFlyPace.kt`).
 - The Fly sounds like an insect, in the manner of Pinky and Perky, not a child: spoken slowly, then played half as
   fast again with a wingbeat in it (`SpottyFlyBuzz.kt`).
+
+## Asking the DJ (AI DJ)
+
+Built in build 106, so that "songs for the shower" means a set that suits the occasion and the listener, not songs
+with "shower" in their names.
+
+- The listener chooses the service (Google Gemini or Anthropic Claude) and uses their own key. Nothing is built in.
+  It is a service on the Plugins page like any other, with our own mark.
+- The page stays clean: no paragraphs of terms. What is sent and each service's rules are behind "Privacy and
+  terms", with a link to the full terms.
+- What is sent: the request, the time of day, up to 60 songs of theirs, and a birth year only if given. No names or
+  account details.
+- The service only names songs. Each is found on the listener's own sources and checked like any other before it
+  plays; the first ones start while the rest are still being found.
+- The Ask box is in the studio. Without a key the DJ works as before, with a line saying where to set it up.
 
 ## Only the song asked for
 

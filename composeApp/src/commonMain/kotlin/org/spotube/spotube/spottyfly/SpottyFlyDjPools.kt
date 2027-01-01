@@ -99,5 +99,8 @@ internal val DJ_POOLS: Map<String, StringArrayResource> by lazy {
         "plain_livelier" to Res.array.spottyfly_dj_plain_livelier,
         "plain_chilled" to Res.array.spottyfly_dj_plain_chilled,
         "plain_more" to Res.array.spottyfly_dj_plain_more,
+        "theme_asked" to Res.array.spottyfly_dj_theme_asked,
+        "plain_asked" to Res.array.spottyfly_dj_plain_asked,
+        "ask_yes" to Res.array.spottyfly_dj_ask_yes,
     )
 }
