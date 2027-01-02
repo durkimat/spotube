@@ -45,4 +45,19 @@ class SpottyFlyMatchTest {
         repeat(2) { forgetUncheckedSongs(marker, suppliers, "main", { gone += it }) }
         assertEquals(listOf("backup"), gone)
     }
+
+    @Test
+    fun onlyTheArtistsOwnAccountCounts() {
+        fun by(uploader: String?, artist: String = "Justin Timberlake") = byTheArtist(listOf(artist), uploader)
+        assertTrue(by("Justin Timberlake"))
+        assertTrue(by("JustinTimberlakeVEVO"))
+        assertTrue(by("Justin Timberlake Official"))
+        assertTrue(by("\"Chance The Rapper\"", "Chance the Rapper"))
+        assertTrue(by("AURORA", "AURORA, Someone Else"))
+        assertFalse(by("Sample Nightcore"))
+        assertFalse(by("Justin Timberlake Karaoke"))
+        assertFalse(by("coldplay songs", "Coldplay"))
+        assertFalse(by(null))
+    }
 }
+

@@ -4,6 +4,8 @@ import org.spotube.plugin_interfaces.plugin_apis.audio.AudioQuality
 import org.spotube.plugin_interfaces.plugin_apis.audio.AudioSource
 import org.spotube.plugin_interfaces.plugin_apis.audio.AudioStream
 import org.spotube.plugin_interfaces.plugin_apis.audio.StreamProtocol
+import org.spotube.plugin_interfaces.plugin_apis.metadata.artist.MetadataArtist
+import org.spotube.spotube.spottyfly.SOUNDCLOUD_AUDIO_ID
 import org.spotube.plugin_interfaces.plugin_apis.metadata.track.MetadataTrack
 import org.spotube.spotube.core.audioplayer.QueueEntry
 import org.spotube.spotube.modules.settings.UserSettings
@@ -90,7 +92,7 @@ class StreamingUrlRepositoryBehaviorTest {
         protocol = StreamProtocol.PROGRESSIVE,
         bitrate = bitrate)
 
-    private class Harness(cacheTtlMs: Long = 30_000) {
+    private class Harness(cacheTtlMs: Long = 30_000, artistsOnly: Boolean = true) {
         val queue = FakeStreamingAudioPlayerQueue()
         val matchedTracksRepository = FakeTrackSourceRepository()
         val settings = FakeUserSettingsSource()
@@ -100,12 +102,50 @@ class StreamingUrlRepositoryBehaviorTest {
             audioPlayerQueue = queue,
             matchedTracksRepository = matchedTracksRepository,
             settingsRepository = settings,
-            streamUrlCacheTtlMs = cacheTtlMs)
+            streamUrlCacheTtlMs = cacheTtlMs,
+            soundCloudArtistsOnly = { artistsOnly })
 
         fun selectPlugin(pluginId: String, audioAPI: FakeAudioAPI = FakeAudioAPI()): FakeAudioPluginService {
             val service = FakeAudioPluginService(pluginId, audioAPI)
             pluginSource.setPlugin(service)
             return service
+        }
+    }
+
+    // ---------- SoundCloud: the artist's own uploads only ----------
+
+    private val sung = track("t1", "Mirrors").copy(
+        artists = listOf(MetadataArtist.Basic(id = "jt", name = "Justin Timberlake", thumbnails = emptyList(), externalUri = "")),
+    )
+
+    private fun upload(id: String, by: String, confidence: Float = 0.7f) = streamedSource(
+        id, listOf(stream("https://example.com/$id.opus")), confidence,
+    ).copy(title = "Justin Timberlake - Mirrors", artist = by)
+
+    @Test
+    fun `SoundCloud plays the artist's own upload and passes over a fan's`() = runTest {
+        val h = Harness()
+        h.selectPlugin(SOUNDCLOUD_AUDIO_ID).audioAPI.onGetStreamsByTrack = {
+            listOf(upload("fan", "Sample Nightcore"), upload("own", "Justin Timberlake"))
+        }
+
+        assertEquals("https://example.com/own.opus", h.repository.resolveStreamInfo(sung)?.url)
+    }
+
+    @Test
+    fun `an old SoundCloud match to a fan's upload is not played again`() = runTest {
+        val h = Harness()
+        h.matchedTracksRepository.saveTrackSource(sung, upload("fan", "Sample Nightcore").toBasic(), SOUNDCLOUD_AUDIO_ID)
+        h.selectPlugin(SOUNDCLOUD_AUDIO_ID).audioAPI.onGetStreamsByTrack = { emptyList() }
+
+        assertNull(h.repository.resolveStreamInfo(sung))
+    }
+
+    @Test
+    fun `with the rule off or on another source a fan's upload plays as before`() = runTest {
+        for ((harness, plugin) in listOf(Harness(artistsOnly = false) to SOUNDCLOUD_AUDIO_ID, Harness() to "pluginA")) {
+            harness.selectPlugin(plugin).audioAPI.onGetStreamsByTrack = { listOf(upload("fan", "Sample Nightcore")) }
+            assertEquals("https://example.com/fan.opus", harness.repository.resolveStreamInfo(sung)?.url)
         }
     }
 

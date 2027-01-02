@@ -447,6 +447,16 @@ val spottyFlyModule = module {
                 val main = plugins.selectedAudioPlugin.filterNotNull().first()
                 forgetUncheckedSongs(marker, sources.copies.value, main.pluginId, cache::invalidateCacheEntry)
             }
+            // Audio kept from SoundCloud may be anyone's upload: it goes when the stricter rule starts, or restarts.
+            val strict = "${get<Paths>().getApplicationDataDirPath()}/spottyfly/soundcloud_checked".toPath()
+            CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+                prefs.soundCloudArtistsOnly.collect { on ->
+                    forgetSoundCloudSongs(strict, on, sources.copies.value) { id ->
+                        cache.invalidateCacheEntry(id)
+                        get<StreamingUrlRepository>().invalidateCachedStreamUrl(id)
+                    }
+                }
+            }
         }
     }
     single {

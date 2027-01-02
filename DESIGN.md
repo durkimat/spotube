@@ -373,6 +373,10 @@ with "shower" in their names.
   the song is skipped if none has it. Silence is better than the wrong audio: the owner kept hearing a French radio
   programme in place of a Passenger song.
 - A match the listener picks from the alternatives is played as picked.
+- **SoundCloud** (owner, 2 Jan): anyone can upload there, and it matched a Justin Timberlake song to someone's
+  copy. By default it only supplies a song from the artist's own account; a switch on SoundCloud Audio's page turns
+  that off. Tried on 30 songs: 20 got something before, nearly all fan uploads, and 2 do now. A "verified account and
+  right length" rule was tried too and still let a cover through.
 
 ## Audiobooks and podcasts
 

@@ -205,23 +205,33 @@ internal fun SpottyFlyConfigured(saved: List<Pair<String, String>>, change: () -
 @Composable
 internal fun SpottyFlyPluginSwitch(plugin: PluginEntry, enabled: Boolean) {
     val plugins: PluginManager = koinInject()
+    PluginSwitchPanel(
+        stringResource(Res.string.spottyfly_plugin_on), stringResource(Res.string.spottyfly_plugin_on_help), enabled,
+    ) { plugins.setPluginEnabled(plugin, it) }
+}
+
+/** SoundCloud's own setting, on its page. */
+@Composable
+internal fun SpottyFlySoundCloudSetting(prefs: SpottyFlyPrefs = koinInject()) {
+    val on by prefs.soundCloudArtistsOnly.collectAsState()
+    PluginSwitchPanel(
+        stringResource(Res.string.spottyfly_soundcloud_artists), stringResource(Res.string.spottyfly_soundcloud_artists_help), on,
+    ) { prefs.setSoundCloudArtistsOnly(it) }
+}
+
+@Composable
+private fun PluginSwitchPanel(title: String, help: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     PluginPanel {
         Row(
-            Modifier.fillMaxWidth().clickable { plugins.setPluginEnabled(plugin, !enabled) }.padding(14.dp),
+            Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(Res.string.spottyfly_plugin_on), style = AppTheme.typography.titleSmall)
-                Text(
-                    stringResource(Res.string.spottyfly_plugin_on_help),
-                    style = AppTheme.typography.bodySmall,
-                    color = AppTheme.colors.onSurfaceVariant,
-                )
+                Text(title, style = AppTheme.typography.titleSmall)
+                Text(help, style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurfaceVariant)
             }
-            MillenniumSwitch(
-                checked = enabled, onCheckedChange = { plugins.setPluginEnabled(plugin, it) }, contentSpacing = 0.dp,
-            )
+            MillenniumSwitch(checked = checked, onCheckedChange = onChange, contentSpacing = 0.dp)
         }
     }
 }

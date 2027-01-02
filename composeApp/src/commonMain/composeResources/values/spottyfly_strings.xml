@@ -906,6 +906,8 @@
     <string name="spottyfly_dj_title">DJ · %1$s</string>
     <string name="spottyfly_dj_tap">Tap the DJ</string>
     <string name="spottyfly_dj_help">What can I do for you?</string>
+    <string name="spottyfly_soundcloud_artists">Artists’ own uploads only</string>
+    <string name="spottyfly_soundcloud_artists_help">Skips fan copies, karaoke and mash-ups. Far fewer songs then play from SoundCloud.</string>
     <string name="spottyfly_dj_mood">How are you? What are you in the mood for?</string>
     <string name="spottyfly_dj_lively">Lively</string>
     <string name="spottyfly_dj_bedtime">Bedtime</string>

@@ -113,7 +113,7 @@ class AlternativeTracksRepository(
         val basic = when (source) {
             is AudioSource.Streamed -> source.toBasic()
             is AudioSource.Basic -> source
-        }
+        }.copy(confidence = 1f) // SpottyFly: marked as picked by hand, which no rule overrides.
 
         logger.i { "Selecting alternative source for track $trackId: ${basic.id} (${basic.title})" }
         matchedTracksRepository.saveTrackSource(track, basic, audioPlugin.pluginId)

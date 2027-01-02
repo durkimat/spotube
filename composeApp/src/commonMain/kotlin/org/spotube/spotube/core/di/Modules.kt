@@ -440,7 +440,8 @@ val sharedModules = module {
             sources = get(),
             collection = get(),
             owned = get<org.spotube.spotube.spottyfly.SpottyFlyHolyArrs>()::find,
-            ownedThere = { get<org.spotube.spotube.spottyfly.SpottyFlyHolyArrs>().reachable.value })
+            ownedThere = { get<org.spotube.spotube.spottyfly.SpottyFlyHolyArrs>().reachable.value },
+            soundCloudArtistsOnly = { get<org.spotube.spotube.spottyfly.SpottyFlyPrefs>().soundCloudArtistsOnly.value })
     }
     singleOf(::CacheManager)
     singleOf(::AlternativeTracksRepository)

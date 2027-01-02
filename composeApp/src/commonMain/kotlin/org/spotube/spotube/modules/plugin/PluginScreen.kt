@@ -1136,6 +1136,9 @@ private fun PluginInfoDialog(
             }
 
             if (spottyFlyIncluded(plugin.id)) SpottyFlyPluginSwitch(plugin, enabled = !switchedOff)
+            if (plugin.id == org.spotube.spotube.spottyfly.SOUNDCLOUD_AUDIO_ID) {
+                org.spotube.spotube.spottyfly.SpottyFlySoundCloudSetting()
+            }
 
             if (account?.requiresAuth == true && !switchedOff) {
                 MillenniumButton(

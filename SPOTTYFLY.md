@@ -73,6 +73,9 @@ Never keep two of the same thing, unless each does something the other can't.
   built-in lines as the fallback.
 - Search results must name the song (`SpottyFlyMatch.kt`). Hook: `StreamingUrlRepository.resolveUncached`.
   `forgetUncheckedSongs` once drops cached songs that backup sources supplied before this.
+- SoundCloud's artists-only rule (`isFromTheRightUploader`, `SpottyFlyMatch.kt`). Hooks:
+  `StreamingUrlRepository` (cached and searched matches), `AlternativeTracksRepository.selectAlternative` (a pick is
+  marked with confidence 1), `Modules.kt`, `PluginScreen`.
 - Tempo and beat detection (`rust/beats.rs`), added to their track analysis (`audio_analysis.rs`, `AudioAnalysis`,
   `TRACK_ANALYSIS_VERSION` 3: keep it above theirs after a merge).
 - Home, Search categories, "For you" mixes from ListenBrainz and from what was heard here.

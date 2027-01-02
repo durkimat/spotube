@@ -53,6 +53,45 @@ internal fun namesSong(title: String, artists: List<String>, foundTitle: String,
     return names.isEmpty() || names.any { it in credit || it in found }
 }
 
+/** The SoundCloud source that comes with the app: anyone can upload there, so it has a stricter rule. */
+internal val SOUNDCLOUD_AUDIO_ID by lazy { BUNDLED.first { it.name == "SoundCloud Audio" }.id }
+
+/**
+ * Whether [uploader] is one of [artists] themselves. A fan's karaoke or remix is often titled with the artist's name,
+ * and needn't say what it is, so the title proves nothing.
+ */
+internal fun byTheArtist(artists: List<String>, uploader: String?): Boolean {
+    val by = squashed(uploader.orEmpty()).removePrefix("the")
+    return artists.flatMap { it.split(joined) + it }.map { squashed(it).removePrefix("the") }.filter { it.isNotEmpty() }
+        .any { by == it || by == "official$it" || by.removePrefix(it) in OWN_ACCOUNT }
+}
+
+/** Once each time the rule is switched [on], throws away what SoundCloud supplied before. */
+internal suspend fun forgetSoundCloudSongs(
+    marker: Path,
+    on: Boolean,
+    suppliers: Map<String, SpottyFlyCopy>,
+    fileSystem: FileSystem = FileSystem.SYSTEM,
+    forget: suspend (trackId: String) -> Unit,
+) {
+    if (!on) {
+        fileSystem.delete(marker, mustExist = false)
+        return
+    }
+    if (fileSystem.exists(marker)) return
+    suppliers.filterValues { it.pluginId == SOUNDCLOUD_AUDIO_ID }.keys.forEach { forget(it) }
+    marker.parent?.let(fileSystem::createDirectories)
+    fileSystem.write(marker) {}
+}
+
+private val OWN_ACCOUNT = setOf("official", "music", "vevo", "topic")
+
+/** Whether [result] from [pluginId] may be played for [track] without being picked by hand. */
+internal fun isFromTheRightUploader(
+    track: MetadataTrack, result: AudioSource, pluginId: String, artistsOnly: Boolean,
+): Boolean = !artistsOnly || pluginId != SOUNDCLOUD_AUDIO_ID || result.id == track.id ||
+    byTheArtist(track.artists.map { it.name }, result.artist)
+
 /**
  * Once, after updating from a build that didn't check results: throws away cached songs that came from a backup
  * source, as any of them may be something else. They are fetched again, checked, when next played.

@@ -102,7 +102,9 @@ class StreamingUrlRepository(
     /** SpottyFly: finds a song in the listener's own HolyArrs library. */
     private val owned: (suspend (MetadataTrack) -> org.spotube.spotube.spottyfly.SpottyFlyOwnedSong?)? = null,
     /** SpottyFly: whether that library answered when last asked. */
-    private val ownedThere: () -> Boolean = { true }) : KoinComponent {
+    private val ownedThere: () -> Boolean = { true },
+    /** SpottyFly: whether SoundCloud may only supply a song from its artist's own account. */
+    private val soundCloudArtistsOnly: () -> Boolean = { true }) : KoinComponent {
 
     private data class InFlightKey(
         val trackId: String,
@@ -523,7 +525,12 @@ class StreamingUrlRepository(
         trackId: String = track.id,
         onError: () -> Unit = {},
     ): StreamInfo? {
-        val source = matches.getTrackSource(track, audioPlugin.pluginId)
+        // SpottyFly: a match made before the stricter SoundCloud rule is looked for again; one picked by hand stays.
+        val source = matches.getTrackSource(track, audioPlugin.pluginId)?.takeIf {
+            it.confidence >= 1f || org.spotube.spotube.spottyfly.isFromTheRightUploader(
+                track, it, audioPlugin.pluginId, soundCloudArtistsOnly(),
+            )
+        }
 
         if (source != null) {
             logger.d { "Attempting stream resolution for track $trackId using cached source" }
@@ -573,7 +580,11 @@ class StreamingUrlRepository(
         cacheAlternatives(trackId, sources, audioPlugin.pluginId)
 
         // SpottyFly: a search answers even when it hasn't got the song, so only results that name it are played.
-        val matching = sources.filter { org.spotube.spotube.spottyfly.isTheSong(track, it) }
+        val matching = sources.filter {
+            org.spotube.spotube.spottyfly.isTheSong(track, it) && org.spotube.spotube.spottyfly.isFromTheRightUploader(
+                track, it, audioPlugin.pluginId, soundCloudArtistsOnly(),
+            )
+        }
         if (matching.size < sources.size) logger.i {
             "[Resolve $trackId] ${audioPlugin.pluginId}: ${sources.size - matching.size} of ${sources.size} " +
                 "results are not this song"

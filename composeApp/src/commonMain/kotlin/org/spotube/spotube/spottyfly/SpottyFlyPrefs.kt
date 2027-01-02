@@ -161,6 +161,17 @@ class SpottyFlyPrefs(private val dir: Path, private val fileSystem: FileSystem =
             fileSystem.write(libraryOrderFile) { writeUtf8(value.joinToString("\n")) }
         }
 
+    private val soundCloudAnyFlag = dir / "soundcloud_any_uploader"
+    private val _soundCloudArtistsOnly = MutableStateFlow(!fileSystem.exists(soundCloudAnyFlag))
+
+    /** Whether SoundCloud may only supply a song from its artist's own account: on unless switched off. */
+    val soundCloudArtistsOnly: StateFlow<Boolean> = _soundCloudArtistsOnly.asStateFlow()
+
+    fun setSoundCloudArtistsOnly(value: Boolean) {
+        setFlag(soundCloudAnyFlag, !value)
+        _soundCloudArtistsOnly.value = value
+    }
+
     private val offlineFlag = dir / "offline"
     private val _offline = MutableStateFlow(fileSystem.exists(offlineFlag))
 
