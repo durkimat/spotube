@@ -125,9 +125,8 @@
     <string name="spottyfly_mobile_title">Download using mobile data</string>
     <string name="spottyfly_mobile_subtitle">When off, playlists and albums download on Wi-Fi only</string>
     <string name="spottyfly_devices_title">Connect to a device</string>
-    <string name="spottyfly_devices_phone">This phone</string>
-    <string name="spottyfly_this_phone">Phone speaker</string>
-    <string name="spottyfly_automatic">Automatic</string>
+    <string name="spottyfly_this_phone">This phone</string>
+    <string name="spottyfly_this_phone_help">Car, headphones or speaker, as Android chooses</string>
     <string name="spottyfly_bluetooth">Bluetooth</string>
     <string name="spottyfly_bluetooth_help">Pair or connect a speaker, including an Echo</string>
     <string name="spottyfly_devices_assistant">Music Assistant</string>

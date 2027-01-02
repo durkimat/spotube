@@ -29,6 +29,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.spotube.millennium.theme.MillenniumTheme
+import org.spotube.spotube.core.audioplayer.output.AudioOutput
 import org.spotube.spotube.core.audioplayer.output.AudioOutputKind
 import org.spotube.spotube.modules.shell.output.AudioOutputViewModel
 import org.spotube.spotube.modules.shell.output.label
@@ -106,23 +107,23 @@ internal fun SpottyFlyDevicesDialog(onDismiss: () -> Unit) {
                     }
                 }
 
-                Section(stringResource(Res.string.spottyfly_devices_phone))
-                val items = outputState.items
-                if (items.isEmpty() || outputState.usesSystemPicker) {
-                    DeviceRow(stringResource(Res.string.spottyfly_this_phone), null) {
-                        scope.launch { speakers.backToPhone() }
-                        onDismiss()
-                    }
-                } else items.forEach { item ->
-                    // The phone reports its own speaker by model number.
-                    val builtIn = item.kind == AudioOutputKind.SPEAKER
+                // "This phone" follows Android (the car, headphones or the speaker). The phone's own speaker isn't
+                // offered by itself: picking it forced the sound out of the phone in the car, and was remembered.
+                val others = outputState.items.takeUnless { outputState.usesSystemPicker }.orEmpty()
+                    .filter { !it.isSystemDefault && it.kind != AudioOutputKind.SPEAKER }
+                DeviceRow(
+                    stringResource(Res.string.spottyfly_this_phone),
+                    stringResource(Res.string.spottyfly_this_phone_help),
+                    selected = state.active == null && others.none { it.selected },
+                ) {
+                    outputs.select(AudioOutput.SYSTEM_DEFAULT_ID)
+                    scope.launch { speakers.backToPhone() }
+                    onDismiss()
+                }
+                others.forEach { item ->
                     DeviceRow(
-                        when {
-                            item.isSystemDefault -> stringResource(Res.string.spottyfly_automatic)
-                            builtIn -> stringResource(Res.string.spottyfly_this_phone)
-                            else -> item.name.ifBlank { stringResource(item.kind.label) }
-                        },
-                        if (item.isSystemDefault || builtIn) null else stringResource(item.kind.label),
+                        item.name.ifBlank { stringResource(item.kind.label) },
+                        stringResource(item.kind.label),
                         selected = state.active == null && item.selected,
                     ) {
                         outputs.select(item.id)

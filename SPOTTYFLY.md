@@ -175,6 +175,8 @@ Never keep two of the same thing, unless each does something the other can't.
 - A DJ with a downloaded voice falls back to the phone's voice if it is missing or fails.
 - A song cast over AirPlay shows its full length, and its words follow past the first ten seconds.
 - Repeat one repeats while casting.
+- Sound goes to the car or headphones unless a listener picked another device: the phone's own speaker is never
+  forced, nor picked again from a saved choice (`isForcedSpeaker` in `AudioOutputService`, theirs, changed).
 - Updating keeps an included plugin's sign-in and whether it is switched off. Switching one off never leaves
   nothing able to play.
 

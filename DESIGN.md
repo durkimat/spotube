@@ -564,6 +564,8 @@ Podcast Index takes the listener's own key: its terms forbid one built into open
   there's no need to disconnect and choose it again.
 - Cast to AirPlay, DLNA, Google Cast and Music Assistant. Ask each device what formats it takes, transcode where
   needed, start at the best quality and step down quietly on errors.
+- "This phone" in the speakers sheet plays wherever Android sends sound (car, headphones, speaker). There is no
+  separate "Automatic", and the phone's speaker can't be forced: that silenced the car (owner, 2 Jan).
 - Phone volume buttons control the speaker, with fine steps at low volume and a quiet start.
 - Lyrics work for every way of playing, including casting and local files.
 - Scrolled by hand, the lyrics go back to following three seconds after the finger is lifted and the list is still,

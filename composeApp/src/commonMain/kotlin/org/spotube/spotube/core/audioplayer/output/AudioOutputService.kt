@@ -33,6 +33,12 @@ import org.spotube.spotube.core.diagnostics.Breadcrumbs
 import org.spotube.spotube.modules.settings.UserSettingsStore
 
 /**
+ * SpottyFly: a saved pick of the phone's own speaker (Android's ids, see `AndroidAudioOutputs`). It is never picked
+ * again: it was meant as "play here", and kept the sound on the phone in the car.
+ */
+internal fun isForcedSpeaker(id: String): Boolean = id.startsWith("android:speaker:")
+
+/**
  * The output the user picks in the app (Koin, created at start): passed to the player and saved as
  * `UserSettings.audioOutputId`, then picked again after a restart (or when the device comes back)
  * as soon as the player lists it.
@@ -57,7 +63,7 @@ class AudioOutputService(
             }
             scope.launch {
                 combine(settings.userSettings.map { it.audioOutputId }.distinctUntilChanged(), control.outputs) { saved, outputs ->
-                    saved?.takeIf { id -> outputs.any { it.id == id } }
+                    saved?.takeIf { id -> !isForcedSpeaker(id) && outputs.any { it.id == id } }
                 }.distinctUntilChanged().collect { available ->
                     if (available != null && control.selectedId.value != available) control.select(available)
                 }
